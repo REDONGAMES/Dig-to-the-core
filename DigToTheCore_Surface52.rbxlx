@@ -2,7 +2,8 @@
 local players=game.Players
 local site=workspace.Core52
 local event=game.ReplicatedStorage.SelectPlot
-local plots,owners,boost,belts={},{},{},{}
+local plotRules = require(script.Parent.PlotRules)
+local plots,boost,belts={},{},{}
 for _,p in ipairs(site:GetChildren()) do
  if p:FindFirstChild("DigSite") then
   plots[p.Name]=p
@@ -27,14 +28,14 @@ for _,p in ipairs(site:GetChildren()) do
  end
 end
 local function enter(player)
- local p=owners[player]
+ local p=plotRules.getOwnedSlot(player.UserId)
  local ch=player.Character
  if ch and p then ch:PivotTo(p.Owner.CFrame*CFrame.new(0,-15,-21)*CFrame.Angles(0,math.pi,0)) end
 end
 event.OnServerEvent:Connect(function(player,id)
+ if typeof(id) ~= "string" or player.Parent ~= players then return end
  local p=plots[id]
- if not p or owners[player] or p:GetAttribute("Occupant")~="" then return end
- owners[player]=p
+ if not p or not plotRules.claim(player.UserId, p) then return end
  p:SetAttribute("Occupant",player.Name)
  p.Owner.Display.Caption.Text=player.DisplayName
  player:SetAttribute("Site",id)
@@ -42,10 +43,9 @@ event.OnServerEvent:Connect(function(player,id)
  enter(player)
 end)
 players.PlayerRemoving:Connect(function(player)
- local p=owners[player]
+ local p=plotRules.release(player.UserId)
  if p then
   p:SetAttribute("Occupant","") p.Owner.Display.Caption.Text="PLOT  "..p.Name:sub(-1)
-  owners[player]=nil
  end
  boost[player]=nil
 end)
@@ -64,11 +64,11 @@ while task.wait(.1) do
    end
    if riding and not boost[pl] then boost[pl]=hum.WalkSpeed hum.WalkSpeed+=8
    elseif not riding and boost[pl] then hum.WalkSpeed=boost[pl] boost[pl]=nil end
+   local ownedPlot=plotRules.getOwnedSlot(pl.UserId)
    for _,p in pairs(plots) do
-    local v=pos-p.DigSite.Position
-    if owners[pl]==p then
+    if ownedPlot==p then
      if (pos-p.Owner.Position).Magnitude<28 then open[p]=true end
-    elseif math.abs(v.X)<124 and math.abs(v.Z)<124 then
+    elseif plotRules.areaAt(p.DigSite, pos) ~= nil then
      ch:PivotTo(p.Owner.CFrame*CFrame.new(0,-15,21))
     end
    end
@@ -76,6 +76,60 @@ while task.wait(.1) do
  end
  for _,p in pairs(plots) do p:SetAttribute("Open",open[p] or false) end
 end
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX10276"><Properties><string name="Name">PlotRules</string><ProtectedString name="Source"><![CDATA[
+--!strict
+
+local PlotRules = {}
+
+type Area = "DigArea" | "RestrictedArea"
+
+-- The plot itself is marked by DigSite. Design v0.52 짠1.23 adds a 50-stud margin for entry.
+local RESTRICTED_MARGIN = 50
+
+local slotByUserId: { [number]: Folder } = {}
+local userIdBySlot: { [Folder]: number } = {}
+
+function PlotRules.getOwnedSlot(userId: number): Folder?
+	return slotByUserId[userId]
+end
+
+function PlotRules.claim(userId: number, slot: Folder): boolean
+	if slotByUserId[userId] ~= nil or userIdBySlot[slot] ~= nil then
+		return false
+	end
+
+	slotByUserId[userId] = slot
+	userIdBySlot[slot] = userId
+	return true
+end
+
+function PlotRules.release(userId: number): Folder?
+	local slot = slotByUserId[userId]
+	if slot == nil then
+		return nil
+	end
+
+	slotByUserId[userId] = nil
+	userIdBySlot[slot] = nil
+	return slot
+end
+
+function PlotRules.areaAt(digSite: BasePart, worldPosition: Vector3): Area?
+	local position = digSite.CFrame:PointToObjectSpace(worldPosition)
+	local halfSize = digSite.Size / 2
+	local x, z = math.abs(position.X), math.abs(position.Z)
+
+	if x <= halfSize.X and z <= halfSize.Z then
+		return "DigArea"
+	end
+	if x <= halfSize.X + RESTRICTED_MARGIN and z <= halfSize.Z + RESTRICTED_MARGIN then
+		return "RestrictedArea"
+	end
+	return nil
+end
+
+return table.freeze(PlotRules)
 ]]></ProtectedString></Properties></Item></Item><Item class="StarterGui" referent="RBX10277"><Properties><string name="Name">StarterGui</string></Properties><Item class="ScreenGui" referent="RBX10278"><Properties><string name="Name">SiteSelect</string><bool name="ResetOnSpawn">false</bool></Properties><Item class="LocalScript" referent="RBX10279"><Properties><string name="Name">Choose</string><ProtectedString name="Source"><![CDATA[
 local player=game.Players.LocalPlayer
 local gui=script.Parent
