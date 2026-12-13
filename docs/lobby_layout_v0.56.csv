@@ -1,0 +1,13 @@
+﻿id,facility,center_x,center_z,width,depth,x_min,x_max,z_min,z_max,shape,status
+01,빠른 입장,0,-140,56,36,-28,28,-158,-122,rectangle,proposed
+02,서버 선택,-105,-112,48,36,-129,-81,-130,-94,rectangle,proposed
+03,파티 입장,105,-112,48,36,81,129,-130,-94,rectangle,proposed
+04,중앙 순환 광장,0,0,112,112,-56,56,-56,56,circle,proposed
+05,지구본 기단,0,0,40,40,-20,20,-20,20,circle,proposed
+06,명예의 전당,-113,0,96,96,-161,-65,-48,48,circle,proposed
+07,후원 분수,-113,22,20,20,-123,-103,12,32,circle,proposed
+08,장비 쇼룸,115,0,80,64,75,155,-32,32,rectangle,proposed
+09,폭포 쉼터,-111,103,88,74,-155,-67,66,140,rectangle,proposed
+10,출석 달력,78,100,46,36,55,101,82,118,rectangle,proposed
+11,가입 보상,140,100,40,36,120,160,82,118,rectangle,proposed
+12,스폰 광장,0,126,68,68,-34,34,92,160,circle,proposed
