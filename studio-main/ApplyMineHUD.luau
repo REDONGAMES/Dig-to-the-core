@@ -1787,12 +1787,12 @@ sync()
 stage(game.ReplicatedStorage, "ModuleScript", "MineScale", [===[local scale={Studs=20000, Kilometers=6400}
 -- Visual palette from the six ground samples. Keep four progression zones.
 local palette={
-    Soil={material=Enum.Material.Ground,hex="AF6131"},
-    Stone={material=Enum.Material.Rock,hex="A5A1AA"},
-    Upper={material=Enum.Material.Slate,hex="80594B"},
-    Lower={material=Enum.Material.Basalt,hex="35282A"},
-    Liquid={material=Enum.Material.Water,hex="EE481B",liquid=true},
-    Iron={material=Enum.Material.Glacier,hex="878590"},
+    Soil={material=Enum.Material.Ground,hex="BB7243",variant="DTC_Strata_Soil"},
+    Stone={material=Enum.Material.Rock,hex="A1A3AC",variant="DTC_Strata_Stone"},
+    Upper={material=Enum.Material.Slate,hex="78635D",variant="DTC_Strata_Upper"},
+    Lower={material=Enum.Material.Basalt,hex="44383E",variant="DTC_Strata_Lower"},
+    Liquid={material=Enum.Material.Water,hex="E5562A",liquid=true},
+    Iron={material=Enum.Material.Glacier,hex="626771",variant="DTC_Strata_Iron"},
 }
 scale.Palette=palette
 scale.MantleSplit=7250

@@ -126,7 +126,12 @@ for _,layer in ipairs({scale.Palette.Soil,scale.Palette.Stone,scale.Palette.Uppe
     if not layer.liquid then
         while slot<=62 and terrain:GetMaterialSlot(slot) do slot+=1 end
         assert(slot<=62,"No free terrain material slot")
-        terrain:SetMaterialSlot(slot,layer.material,"",Color3.fromHex(layer.hex))
+        local variant = layer.variant and game:GetService("MaterialService"):FindFirstChild(layer.variant)
+        if variant and variant:IsA("MaterialVariant") and variant.BaseMaterial == layer.material then
+            terrain:SetMaterialSlot(slot,layer.material,variant.Name,Color3.new(1,1,1))
+        else
+            terrain:SetMaterialSlot(slot,layer.material,"",Color3.fromHex(layer.hex))
+        end
         slots[layer]=slot
         slot+=1
     end
@@ -568,28 +573,13 @@ local scale=require(layers)
 local terrain=workspace.Terrain
 -- Some renderers use the base tint even for custom terrain slots.
 -- Mirror it only while visiting a mine and restore the prior map palette on exit.
-local originalTints
-local function setMinePalette(active)
-    if active and not originalTints then
-        originalTints={}
-        for _,entry in pairs(scale.Palette) do
-            if not entry.liquid then
-                originalTints[entry.material]=terrain:GetMaterialColor(entry.material)
-                terrain:SetMaterialColor(entry.material,Color3.fromHex(entry.hex))
-            end
-        end
-    elseif not active and originalTints then
-        for material,color in pairs(originalTints) do terrain:SetMaterialColor(material,color) end
-        originalTints=nil
-    end
-end
 local waterDefaults
 local function setLiquidView(enabled)
     if enabled and not waterDefaults then
         waterDefaults={terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize}
         terrain.WaterColor=Color3.fromHex(scale.Layers[3].hex)
         terrain.WaterTransparency=.18
-        terrain.WaterReflectance=.13
+        terrain.WaterReflectance=.19
         terrain.WaterWaveSize=.22
     elseif not enabled and waterDefaults then
         terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize=table.unpack(waterDefaults)
@@ -655,7 +645,6 @@ game:GetService("RunService").Heartbeat:Connect(function()
     local root = ch and ch:FindFirstChild("HumanoidRootPart")
     gui.Enabled = root~=nil and player:GetAttribute("Site")~=nil
     local depth=root and -root.Position.Y or 0
-    setMinePalette(gui.Enabled)
     setLiquidView(gui.Enabled and depth>=scale.Layers[2].bottom-100 and depth<=scale.Layers[3].bottom+100)
     if not gui.Enabled then return end
     local active = ch:FindFirstChild("마스터 곡괭이")
