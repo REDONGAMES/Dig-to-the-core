@@ -11,12 +11,21 @@ api.load(p)
 assert(api.ActiveTool(p)=="Master")
 api.ToolAction(p,"toolBuy","Spade")
 assert(not state().Tools.levels.Spade and state().Coins==0)
-api.ChangeCurrency(p,"Coins",500)
-local balance=500
+api.ChangeCurrency(p,"Coins",2000)
+local balance=2000
+for row,track in catalog.tracks do
+ for i=2,#track do
+  api.ToolAction(p,"toolBuy",track[i])
+  assert(state().Coins==balance and not state().Tools.levels[track[i]])
+ end
+ assert(catalog.offer(state().Tools.levels,row)==track[1])
+end
 for _,id in catalog.order do
  if id~="Master" then
   api.ToolAction(p,"toolBuy",id)
-  balance-=catalog.tools[id].cost
+  local item=catalog.tools[id]
+  assert(catalog.offer(state().Tools.levels,item.row)==catalog.tracks[item.row][item.stage+1])
+  balance-=item.cost
   api.ToolAction(p,"toolBuy",id)
  end
  assert(state().Coins==balance and api.ActiveTool(p)==id)

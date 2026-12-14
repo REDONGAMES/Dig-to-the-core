@@ -291,7 +291,8 @@ local function excavate(m, hit, player, spec)
     if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y < -DEPTH then return 0 end
     local center = pos-hit.Normal*1.8
     extend(m,math.max(0,-center.Y))
-    local delta = V(10,10,10)
+    local reach=math.max(spec.soil,spec.rock)+4
+    local delta = V(reach,reach,reach)
     local region = Region3.new(center-delta,center+delta):ExpandToGrid(4)
     local origin = region.CFrame.Position-region.Size/2
     local cells=terrain:ReadVoxelChannels(region,4,{"SolidMaterialIndex","SolidOccupancy","LiquidOccupancy"})
@@ -386,7 +387,10 @@ local function dress(tool,id,level)
     tool:SetAttribute("SwingInterval",tools.interval(id,level))
     local handle=tool.Handle
     local head=tool:FindFirstChild("Twin steel head")
-    if head then head.Transparency=id=="Spade" and 1 or 0 end
+    local spec=tools.tools[id]
+    if head then head.Transparency=(spec.row==1 or spec.row==3) and 1 or 0 end
+    local shaft=tool:FindFirstChild("Ash handle")
+    if shaft then shaft.Transparency=spec.row==3 and 1 or 0 end
     local old=tool:FindFirstChild("Fittings")
     if old then old:Destroy() end
     local model=Instance.new("Model")
@@ -401,17 +405,38 @@ local function dress(tool,id,level)
         local joint=Instance.new("WeldConstraint")
         joint.Part0=handle joint.Part1=p joint.Parent=p
         p.Parent=model
+        return p
     end
-    if id=="Spade" then
-        part(V(1.24,.16,1.28),CFrame.new(0,0,-2.12),"90ADBD")
-        part(V(1.26,.19,.19),CFrame.new(0,0,-2.76),"E4F0FB")
+    if spec.row==1 then
+        local w=1.24+.32*(spec.stage-1)
+        part(V(w,.16,1.28),CFrame.new(0,0,-2.12),spec.stage==3 and "478692" or "90ADBD")
+        part(V(w+.02,.19,.19),CFrame.new(0,0,-2.76),"E4F0FB")
         for _,s in {-1,1} do
-            part(V(.2,.19,1.21),CFrame.new(s*.68,.05,-2.12)*CFrame.Angles(0,0,s*.48),"5E7D93")
+            part(V(.2,.19,1.21),CFrame.new(s*(w/2+.06),.05,-2.12)*CFrame.Angles(0,0,s*.48),"5E7D93")
         end
         part(V(.34,.34,.86),CFrame.new(0,0,-1.65),"344758")
-    elseif id=="Steel" then
+    elseif spec.row==2 then
+        local accent=({"B57A46","66E4F8","64FFCD"})[spec.stage]
         part(V(.78,.64,.69),CFrame.new(0,0,-1.77),"245578")
-        for _,s in {-1,1} do part(V(.11,.66,.71),CFrame.new(s*.31,0,-1.77),"66E4F8") end
+        for _,s in {-1,1} do
+            part(V(.11,.66,.71),CFrame.new(s*.31,0,-1.77),accent)
+            if spec.stage==3 then part(V(.4,.48,.45),CFrame.new(s*.79,0,-1.74)*CFrame.Angles(0,s*.15,0),accent) end
+        end
+    elseif spec.row==3 then
+        local function drum(z,d,len,c)
+            part(V(len,d,d),CFrame.new(0,0,z)*CFrame.Angles(0,math.pi/2,0),c).Shape=Enum.PartType.Cylinder
+        end
+        local accent=({"F7902E","24D8DC","FF5359"})[spec.stage]
+        drum(-.34,.32,1.45,"27374B")
+        drum(-1.37,1.06,1.04,accent)
+        for _,z in {-.92,-1.76} do drum(z,1.12,.15,"23334B") end
+        drum(-1.99,.68,.34,"617791")
+        drum(-2.64,.24,1.08,"394960")
+        for i=0,23 do
+            local t=i*math.pi/4
+            local radius=.33-i*.009
+            part(V(.18,.25,.11),CFrame.Angles(0,0,t)*CFrame.new(radius,0,-2.14-i*.043)*CFrame.Angles(-.25,0,0),"D1E4ED")
+        end
     end
     for i=1,level-1 do part(V(.39,.39,.09),CFrame.new(0,0,-.58-i*.15),"FFBC48") end
     model.Parent=tool

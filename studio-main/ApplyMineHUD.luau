@@ -20,18 +20,44 @@ local function stage(parent, class, name, source)
     end)
     return item
 end
-stage(shared, "ModuleScript", "ToolCatalog", [===[-- Base radius in studs, swing interval in seconds. Prices use personal coins.
+stage(shared, "ModuleScript", "ToolCatalog", [===[-- All purchase rows and server-side prerequisites use the same ordered tracks.
 local shop={
- order={"Master","Spade","Steel"},
+ tracks={
+  {"Spade","LargeSpade","PowerSpade"},
+  {"Pick","Steel","DiamondPick"},
+  {"Drill","TurboDrill","CoreDrill"},
+ },
  tools={
-  Master={name="마스터 곡괭이",hint="모든 지형에 균형 잡힌 성능",cost=0,soil=4.5,rock=4.5,interval=.22},
-  Spade={name="굴착 삽",hint="넓은 흙 굴착 · 암석에 약함",cost=8,soil=6,rock=3,interval=.22},
-  Steel={name="강철 곡괭이",hint="좁은 범위 · 빠른 암석 굴착",cost=18,soil=3.7,rock=4.4,interval=.16},
+  Master={name="마스터 곡괭이",cost=0,soil=4.5,rock=4.5,interval=.22},
+  Spade={name="일반 삽",cost=8,soil=6,rock=3,interval=.22},
+  LargeSpade={name="큰 삽",cost=20,soil=7,rock=3.4,interval=.20},
+  PowerSpade={name="강화 삽",cost=45,soil=8,rock=4,interval=.18},
+  Pick={name="일반 곡괭이",cost=10,soil=3.6,rock=4.2,interval=.19},
+  Steel={name="강철 곡괭이",cost=18,soil=3.7,rock=4.4,interval=.16},
+  DiamondPick={name="다이아 곡괭이",cost=55,soil=4.1,rock=5.2,interval=.14},
+  Drill={name="일반 드릴",cost=25,soil=3.5,rock=3.8,interval=.135},
+  TurboDrill={name="터보 드릴",cost=60,soil=4,rock=4.2,interval=.115},
+  CoreDrill={name="코어 드릴",cost=120,soil=4.5,rock=4.6,interval=.10},
  },
  upgrades={5,12,25,50},
  bags={10,20,40},
  bagPrices={10,30},
 }
+shop.order={"Master"}
+for row,track in ipairs(shop.tracks) do
+ for stage,id in ipairs(track) do
+  local item=shop.tools[id]
+  item.row=row
+  item.stage=stage
+  table.insert(shop.order,id)
+ end
+end
+function shop.offer(levels,row)
+ local track=shop.tracks[row]
+ for _,id in ipairs(track) do
+  if not levels[id] then return id end
+ end
+end
 function shop.interval(id,level)
  return math.round(shop.tools[id].interval*1000/(1+.15*(level-1)))/1000
 end
@@ -339,6 +365,8 @@ function api.load(pl)
   return
  end
  data.Tools=data.Tools or startingTools()
+ -- Steel predates the entry-level pickaxe.
+ if data.Tools.levels.Steel and not data.Tools.levels.Pick then data.Tools.levels.Pick=1 end
  data.TerrainRemainder=data.TerrainRemainder or {}
  data.BestDepth=data.BestDepth or 0
  if game:GetService("RunService"):IsStudio() and not persistent and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
@@ -455,6 +483,8 @@ function api.ToolAction(pl,op,id,expected)
   if not cost or id~=gear.active or expected~=lv then return end
   message=shop.tools[id].name.." 강화 완료  ·  Lv."..(lv+1)
  elseif op=="toolBuy" and lv==0 then
+  local row=shop.tools[id].row
+  if not row or shop.offer(gear.levels,row)~=id then return end
   cost=shop.tools[id].cost
   message=shop.tools[id].name.." 구매 및 장착 완료"
  elseif op=="toolEquip" and lv>0 and gear.active~=id then
@@ -1691,13 +1721,21 @@ local function workshopPanel()
   return l
  end
  local function toolIcon(kind,x,y)
-  local blue=kind=="Steel"
-  local spade=kind=="Spade"
+  local row=shop.tools[kind].row
+  local blue=row==2
+  local spade=row==1
   local frame=rect(a,x,y,44,44,blue and "C8F0FF" or spade and "D2F4DB" or "FFEAB7",11)
   local g=rect(frame,0,0,44,44,nil,36)
   rect(g,19,9,7,31,ink,3)
   rect(g,21,10,3,28,"D59247",1)
-  if spade then
+  if row==3 then
+   rect(g,18,1,9,21,ink,3)
+   for j=1,3 do rect(g,17,j*4,11,3,"ABC6E2",1,-18) end
+   rect(g,10,16,25,18,ink,5)
+   rect(g,12,18,21,13,"FA8634",4)
+   for j=1,3 do rect(g,13+j*4,21,2,7,ink,1) end
+   rect(g,17,34,11,7,ink,2)
+  elseif spade then
    rect(g,12,4,21,17,ink,5)
    rect(g,14,6,17,12,"85B7C6",4)
    rect(g,16,32,13,7,ink,3)
@@ -1726,7 +1764,24 @@ local function workshopPanel()
  local close=btn(a,"Close",521,11,42,40,function()show(nil)end)
  rect(close,0,2,42,40,ink,12);rect(close,2,1,38,36,"FA5366",10)
  for _,r in {-45,45} do rect(close,10,16,22,5,white,2,r) end
- label("업그레이드",26,68,214,31,18,"205187")
+ label("업그레이드",26,68,118,31,18,"205187")
+ local owned={}
+ for _,key in ipairs(shop.order) do
+  if gear.levels[key] then table.insert(owned,key) end
+ end
+ if #owned>1 then
+  local pos=table.find(owned,id)
+  local function cycle(dir,x)
+   local b=btn(a,dir<0 and "PrevOwned" or "NextOwned",x,65,33,34,function()
+    remote:FireServer("toolEquip",owned[(pos-1+dir)%#owned+1])
+   end)
+   rect(b,1,2,31,30,"25588A",8)
+   text(b,dir<0 and "‹" or "›",0,-2,33,34,26,white)
+  end
+  cycle(-1,139)
+  label(pos.." / "..#owned,177,68,44,30,13,ink)
+  cycle(1,225)
+ end
  label("도구 구매",282,68,255,31,18,"205187")
  rect(a,23,101,236,125,white,12)
  toolIcon(id,34,112)
@@ -1741,18 +1796,21 @@ local function workshopPanel()
  local price=shop.bagPrices[tier]
  label("가방  "..capacity().."칸"..(price and " → "..shop.bags[tier+1].."칸" or ""),36,238,208,29,16)
  action("UpgradeBag",price and "확장   "..price.." 코인" or "최대 용량",33,274,216,price and "bagUpgrade",id,tier,price)
- for i,key in ipairs(shop.order) do
+ for row,track in ipairs(shop.tracks) do
+  local offer=shop.offer(gear.levels,row)
+  local key=offer or track[#track]
   local item=shop.tools[key]
-  local owned=gear.levels[key]
-  local y=101+75*(i-1)
+  local y=101+75*(row-1)
   rect(a,273,y,281,69,white,12)
   toolIcon(key,282,y+12)
-  label(item.name,334,y+7,119,24,15)
-  label(item.hint,334,y+37,215,23,12,"486480")
-  local op=if key==id then nil elseif owned then "toolEquip" else "toolBuy"
-  action("Select"..key,not op and "장착 중" or owned and "장착" or item.cost.." 코인",452,y+4,95,op,key,0,owned and 0 or item.cost)
+  label(item.name,334,y+7,116,24,15).Name="Offer"..row
+  local stat=if row==1 then "흙 반경 "..item.soil.."스터드"
+   elseif row==2 then "암석 반경 "..item.rock.."스터드"
+   else "초당 굴착 "..(math.round(10/item.interval)/10).."회"
+  label(item.stage.."단계  ·  "..stat,334,y+37,215,23,12,"486480")
+  action("Select"..key,offer and item.cost.." 코인" or "구매 완료",452,y+4,95,offer and "toolBuy",key,0,item.cost)
  end
- local note=text(a,feedback or "도구를 구매하면 바로 장착돼요.",18,323,542,29,14,feedback and "12588A" or "536E85")
+ local note=text(a,feedback or "구매하면 바로 장착되고 다음 단계가 열려요.",18,323,542,29,14,feedback and "12588A" or "536E85")
  note.Name="WorkshopNotice"
 end
 
