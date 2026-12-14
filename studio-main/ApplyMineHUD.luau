@@ -1152,7 +1152,7 @@ local function depthGauge()
  dot(flag,0,-6,66,DARK);dot(flag,3,-3,60,"49707A");dot(flag,5,-1,56,NAVY)
  depthText=text(flag,"0",2,5,62,29,17,WHITE)
  layerText=text(flag,"지각 km",3,30,60,18,11,CYAN)
- layerText.Name="CurrentLayer"
+ layerText.Name="BestLayer"
  portraitMarker(flag)
 end
 local recipes=require(game.ReplicatedStorage:WaitForChild("RelicRecipes"))
@@ -1654,17 +1654,17 @@ local function popup()
   rect(globe,75,15,4,62,DARK,1)
   local pin=rect(globe,70,8,14,14)
   rect(pin,0,0,14,14,DARK,2,45);rect(pin,3,3,8,8,CYAN,1,45)
-  local currentTitle=text(a,"현재 깊이",184,75,219,26,15,"C2D5D9")
+  local recordTitle=text(a,"최대 굴착 깊이",184,75,219,26,15,"C2D5D9")
   local depth=text(a,"",184,99,219,44,29)
   rect(a,201,153,185,14,DARK,6)
   local fill=rect(a,204,156,1,8,CYAN,4)
   local ratio=text(a,"",184,172,219,27,15,CYAN)
   local remain=text(a,"",184,201,219,26,15)
   refreshCore=function(f)
-   pin.Position=off(70,8+62*(prev or 0)/total)
-   currentTitle.Text="현재 깊이  ·  "..zone(prev or 0)
-   depth.Text=scaleDepth.format(prev or 0).." km"
-   ratio.Text="최고 "..scaleDepth.format(best).." km  ·  "..percentText.Text
+   pin.Position=off(70,8+62*f)
+   recordTitle.Text="최대 굴착 깊이  ·  "..zone(best)
+   depth.Text=scaleDepth.format(best).." km"
+   ratio.Text="진행도  "..percentText.Text
    fill.Visible=f>0;fill.Size=off(179*f,8)
    remain.Text=best>=total and "지구 중심 도착" or "중심까지 "..scaleDepth.format(total-best).." km"
   end
@@ -1679,18 +1679,18 @@ local function update()
  if not flag then return end
  local d=math.clamp(distance(),0,total)
  local record=math.clamp(me:GetAttribute("BestDigDepth") or 0,0,total)
- if prev~=d or best~=record then
+ if prev~=record then
   best=record
-  prev=d
+  prev=record
   local pct=math.clamp(best/total,0,1)
-  flag.Position=off(-80,-9+trackLength*d/total)
+  flag.Position=off(-80,-9+trackLength*pct)
   progressFill.Size=off(130*pct,8);progressFill.Visible=pct>0
-  depthText.Name="CurrentKilometers" percentText.Name="BestPercent"
-  depthText.Text=scaleDepth.format(d)
-  layerText.Text=zone(d).." km"
+  depthText.Name="BestKilometers" percentText.Name="BestPercent"
+  depthText.Text=scaleDepth.format(best)
+  layerText.Text=zone(best).." km"
   depthText.TextSize=#depthText.Text>=7 and 12 or #depthText.Text>=6 and 14 or 17
   if #depthText.Text>=8 then depthText.TextSize=11 end
-  percentText.Text=pct==0 and "0%" or pct>=1 and "100%" or pct<.0001 and "<0.01%" or string.format("%.2f%%",math.min(99.99,pct*100))
+  percentText.Text=pct==0 and "0%" or pct>=1 and "100%" or pct<.0001 and "<0.01%" or string.format("%.2f%%",math.min(9999,math.round(best*10000/total))/100)
   if refreshCore then refreshCore(pct) end
  end
  local hum=me.Character and me.Character:FindFirstChildOfClass("Humanoid")
