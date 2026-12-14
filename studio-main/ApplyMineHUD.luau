@@ -1608,7 +1608,10 @@ local function brightPanel()
   else dot(a,200,85,86,ink);emblem(group(a,209,94,1.06),"Up") end
   star(a,180,127,white);star(a,309,97,white)
 
-  text(a,lobby and "로비 맵으로 이동할까요?" or "지상으로 올라갈까요?",22,184,442,38,22,ink)
+  text(a,lobby and "로비로 이동할까요?" or "지상으로 올라갈까요?",22,184,442,38,22,ink)
+  if lobby then
+   text(a,"진행상황은 저장됩니다",22,219,442,22,16,"246457").Name="LobbySaveNotice"
+  end
   action("취소",42,248,176,function()show(nil)end,false)
   action("이동하기",231,248,213,function()
    if not lobby and not owns then return end
