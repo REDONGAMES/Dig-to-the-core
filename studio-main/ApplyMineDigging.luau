@@ -142,7 +142,13 @@ local function surfaceAt(depth)
 end
 
 local function fillSection(m,top,height)
-    -- Extend the surface below the sand by a voxel to support all four corners.
+    -- Only the top voxel row supports the sand rim. Deeper backing
+    -- voxels outside the dig limit would leave a second face on the wall.
+    if top==0 and height>4 then
+        fillSection(m,0,4)
+        fillSection(m,4,height-4)
+        return
+    end
     local radius=top==0 and 80 or 76
     local width=radius*2/4
     local region=Region3.new(V(m.cx-radius,-top-height,m.cz-radius),V(m.cx+radius,-top,m.cz+radius))
@@ -204,7 +210,9 @@ for _,m in ipairs(all) do
             v.Transparency,v.CanCollide,v.CanQuery = 1,false,false
         end
     end
-    -- Keep the inner faces on the exact plot boundary. Only Terrain is excavated.
+    -- A flat voxel face can land exactly on the 75-stud boundary.
+    -- Keep the opaque face slightly in front, including at chunk seams.
+    local wallHalf = HALF-.25
     local thickness = 16
     local function bedrock(center, size)
         local part = slab(p,center,size)
@@ -223,9 +231,9 @@ for _,m in ipairs(all) do
         local wall = top-bottom
         local y = (top+bottom)/2
         for _,sign in ipairs({-1,1}) do
-            local offset = sign*(HALF+thickness/2)
-            bedrock(V(m.x+offset,y,m.z),V(thickness,wall,2*(HALF+thickness)))
-            bedrock(V(m.x,y,m.z+offset),V(2*HALF,wall,thickness))
+            local offset = sign*(wallHalf+thickness/2)
+            bedrock(V(m.x+offset,y,m.z),V(thickness,wall,2*(wallHalf+thickness)))
+            bedrock(V(m.x,y,m.z+offset),V(2*wallHalf,wall,thickness))
         end
     end
     local floor = slab(p,V(m.x,-DEPTH-2,m.z),V(154,4,154))
