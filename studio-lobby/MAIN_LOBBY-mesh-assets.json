@@ -1,10 +1,1462 @@
 {
   "placeId": "85006610134536",
   "universeId": "10786765218",
-  "savedVersion": 8,
+  "savedVersion": 18,
   "sourceFile": "MAIN_LOBBY.rbxl",
-  "sourceSha256": "76FB9599AA75E35ABB5B29F448DA0BE79F3C184D4F2A3AA080A53BDFF3B446CC",
+  "sourceSha256": "3C7B83FD8CD2083EECE72BFF893406EFC7EC9099225A2182A75778DD4AEF8A4A",
   "meshes": {
+    "rbxasset://AurumCascade14/Banks0.mesh": {
+      "assetId": "129844214350328",
+      "sha256": "cbfaed948c4c09cc3bdc268fa41c16d59475cb08ffea4c815ea61a73909f71fd"
+    },
+    "rbxasset://AurumCascade14/Foam0.mesh": {
+      "assetId": "121425495985064",
+      "sha256": "6772c0a7a5df05b73a952e4dcbc84229bc4642fccadfca5f757235cd979ba86c"
+    },
+    "rbxasset://AurumCascade14/Foam1.mesh": {
+      "assetId": "92572463810825",
+      "sha256": "fc11f8b135d126e41f016f7f75a87679b0b853ad97ef7a39d15dd2a99f66a9e7"
+    },
+    "rbxasset://AurumCascade14/Headwater0.mesh": {
+      "assetId": "99047248364347",
+      "sha256": "055ee6edb2e266292e3af5842c05e2d5ebc815cd7f878dfcd62ca7b538648205"
+    },
+    "rbxasset://AurumCascade14/Lace0.mesh": {
+      "assetId": "84887162287706",
+      "sha256": "13c2eefee2d7803832cd1b1b50b144247985b3b96a42aa631e724da4a1dde521"
+    },
+    "rbxasset://AurumCascade14/Lip0.mesh": {
+      "assetId": "78894983231178",
+      "sha256": "a1b0c0c2a2e9311f57db8329521b6a0dd32f3f899fd0bd760d4b2d3e5ffe676b"
+    },
+    "rbxasset://AurumCascade14/Outcrop0.mesh": {
+      "assetId": "113493496220502",
+      "sha256": "0f63d9ea8d581d354b6a854f9b9e333d7fcb2a401244c32e3e21baf61ef4e0c8"
+    },
+    "rbxasset://AurumCascade14/Veil0.mesh": {
+      "assetId": "71194795544969",
+      "sha256": "512ea635ffd4a68ba675638843b024caa922e7c0965f7fa67d70244d8e9b020d"
+    },
+    "rbxasset://AurumChampions14/ABronze0.mesh": {
+      "assetId": "75107838107135",
+      "sha256": "84ede9ae484a1136a576491e9f96db4db8d99cc18e7a2a589c396cc0620a0e78"
+    },
+    "rbxasset://AurumChampions14/ABronze1.mesh": {
+      "assetId": "94883147023072",
+      "sha256": "098f8e0ef88a8a88e3033fedf793d92478c7433a6a016514d6efa51867562503"
+    },
+    "rbxasset://AurumChampions14/ALight0.mesh": {
+      "assetId": "74172056934686",
+      "sha256": "9a5053012f261c3b2fac28a31e3f4b3d673ec491401579c5bb5a67cf9bec039f"
+    },
+    "rbxasset://AurumChampions14/BBronze0.mesh": {
+      "assetId": "122662065298809",
+      "sha256": "48998a34df431fe5d301f777a0cbd77434cad12036029f9a52f2138dea02e795"
+    },
+    "rbxasset://AurumChampions14/BBronze1.mesh": {
+      "assetId": "89214392211803",
+      "sha256": "cbae8ce7f672ac8fd98d82e9cf8d57a5366388fbd03dcf1600b3847b3f196942"
+    },
+    "rbxasset://AurumChampions14/BLight0.mesh": {
+      "assetId": "103240779306259",
+      "sha256": "9f58b4876af769178037d7a7e42236b3ea82c1de28945a0e77f4ae4d4a654ba3"
+    },
+    "rbxasset://AurumChampions14/CBronze0.mesh": {
+      "assetId": "125321729991336",
+      "sha256": "18b4f30ece0c98d3de7b737a060f909d3159fe1b952c37784b3a343776c6a838"
+    },
+    "rbxasset://AurumChampions14/CBronze1.mesh": {
+      "assetId": "71941727731304",
+      "sha256": "9d9d39814e0f473564da9e8df0e82661fd79f29e491941f2a2eda4032ed6746c"
+    },
+    "rbxasset://AurumChampions14/CLight0.mesh": {
+      "assetId": "90525116958959",
+      "sha256": "1267c7d8ac682b7165565ee5bb84f25538b9b6f5e593f21b5b22b227ce708686"
+    },
+    "rbxasset://AurumChampions14/DBronze0.mesh": {
+      "assetId": "113425625056946",
+      "sha256": "23005bddd6eebab5c498a3548f83dac9f4180392d7180a42683f8547704529de"
+    },
+    "rbxasset://AurumChampions14/DBronze1.mesh": {
+      "assetId": "96229702625643",
+      "sha256": "1449b9ffb4e16450fbafe077536d5011b9f95825585f8c0474fc797ce1835a3c"
+    },
+    "rbxasset://AurumChampions14/DLight0.mesh": {
+      "assetId": "108443259232542",
+      "sha256": "3fd2b39d3af013b751ede6a6575f21a2d5b0744501c98bd2aa1746d4f615e4ad"
+    },
+    "rbxasset://AurumChampions14/EBronze0.mesh": {
+      "assetId": "78828267988468",
+      "sha256": "7b1c06beb2c8e94d0902fff65322d102b06bd1fc12ffee7c6e1e19dadf16bd3b"
+    },
+    "rbxasset://AurumChampions14/EBronze1.mesh": {
+      "assetId": "103130880685854",
+      "sha256": "eb0073d71ae3e49a55a381016b0fdda958b15c3d6fd2f9eb460bfb26a4fd7f09"
+    },
+    "rbxasset://AurumChampions14/ELight0.mesh": {
+      "assetId": "70689129876034",
+      "sha256": "6430d10e055b97a689f934eb0ef86cb5c51b06f91cba69cb2dc6ea2d21d96f91"
+    },
+    "rbxasset://AurumExhibit/Browse0.mesh": {
+      "assetId": "70515606088144",
+      "sha256": "d041e39ab3ca2fd8ea238354f176361db9ba1d8202e66180e28b22f0a3812a89"
+    },
+    "rbxasset://AurumExhibit/BrowseGuide0.mesh": {
+      "assetId": "130666766583948",
+      "sha256": "1a6653163c3edb457a595f739db11cbc6e12bb8bcd246b1f5960300cd2c2d6e1"
+    },
+    "rbxasset://AurumExhibit/Caldera0.mesh": {
+      "assetId": "118642050937363",
+      "sha256": "0f15fbd89eb3b6d71ed398ac5b2b2a1e6d197a5abe390f0036fc4ff728a2672b"
+    },
+    "rbxasset://AurumExhibit/Caldera1.mesh": {
+      "assetId": "120457927923915",
+      "sha256": "ec1e416d07eb573f87f926067516345e6c0fdd97d1fc7b3166d2105e5ac0cd8a"
+    },
+    "rbxasset://AurumExhibit/Caldera2.mesh": {
+      "assetId": "121063255900949",
+      "sha256": "2e83509d16d4bd06459ad771986fa251aa371c1c96655cf827a73b1216e1ef76"
+    },
+    "rbxasset://AurumExhibit/Caldera3.mesh": {
+      "assetId": "125407124425113",
+      "sha256": "247bff09740ebb407b743cd90855141046f115c5bfef1ee8db860e28c3f428da"
+    },
+    "rbxasset://AurumExhibit/Caldera4.mesh": {
+      "assetId": "103810285062953",
+      "sha256": "71754144431b60f635c1ad83829edb7b8d4470bcaeffa3b46cf26736acff4b5f"
+    },
+    "rbxasset://AurumExhibit/Caldera5.mesh": {
+      "assetId": "130640949678019",
+      "sha256": "8de629c99b31d245183b663b30b3715b24bba8198a473873a5fd2f120251ecca"
+    },
+    "rbxasset://AurumExhibit/Daily0.mesh": {
+      "assetId": "102163670829819",
+      "sha256": "605e11a5239b9086194479ebc2f15433a2ad0934c239299718ff9d9be023c0c7"
+    },
+    "rbxasset://AurumExhibit/Daily1.mesh": {
+      "assetId": "89456943850694",
+      "sha256": "72e6cc012e175423fcae8eab45cd6fc2ea261c71010653a423b03ab3a402d9ce"
+    },
+    "rbxasset://AurumExhibit/Daily2.mesh": {
+      "assetId": "79216184885449",
+      "sha256": "ed3477cbfeba25e255616922e151e7b4ee48c8fd6d65bdb45c3f43c91bcab24d"
+    },
+    "rbxasset://AurumExhibit/Daily3.mesh": {
+      "assetId": "96843531685178",
+      "sha256": "549bc119e183ac57086191dc6357e61e5a979bd6cec3a53ad1e1e1fd27241629"
+    },
+    "rbxasset://AurumExhibit/Daily4.mesh": {
+      "assetId": "138065477300982",
+      "sha256": "b05d9d6a4093cbfe06f8adcda0afa21c09a071b7e155759b18836dc98536d04b"
+    },
+    "rbxasset://AurumExhibit/Daily5.mesh": {
+      "assetId": "73923634450057",
+      "sha256": "e01fb5aae665583636141e1ad00795de999e45773606be243b7ac059c8ba4f2c"
+    },
+    "rbxasset://AurumExhibit/Daily6.mesh": {
+      "assetId": "107372436429833",
+      "sha256": "909ccc54f2e0cb41d1fd2f9b5b6168b07a01af963b817bb94a5746cffc015f18"
+    },
+    "rbxasset://AurumExhibit/Daily7.mesh": {
+      "assetId": "75466768859295",
+      "sha256": "2dbc746a35b0083bd8a2709475cc68cfdad8ad9bddcdbd0d392cea6ec0f5af02"
+    },
+    "rbxasset://AurumExhibit/Daily8.mesh": {
+      "assetId": "103431580982544",
+      "sha256": "1357cab0378c79303220b91a8c97da822f5658e9efc9a562a2408bb2d42ea48a"
+    },
+    "rbxasset://AurumExhibit/Eclipse0.mesh": {
+      "assetId": "73715384281241",
+      "sha256": "61251c925c9e74d88a944e4f3c723c7c993a182620ac9f35607c1628c33e7f53"
+    },
+    "rbxasset://AurumExhibit/Eclipse1.mesh": {
+      "assetId": "119986615192854",
+      "sha256": "cf72f5c94ddabd0c99c88be94e5c81eacb7b648dd14b25da5c69a60e493a1459"
+    },
+    "rbxasset://AurumExhibit/Eclipse2.mesh": {
+      "assetId": "85417255853870",
+      "sha256": "4c4a7de6528dcc3f3f6f65c8eeb0eea458c7e42def2988f96e24fcd3b3e4fc30"
+    },
+    "rbxasset://AurumExhibit/Eclipse3.mesh": {
+      "assetId": "90942705963803",
+      "sha256": "c21c45ca818c6332fce700534b5a58e6001a03ac9bd1e4fb94e49c2853b6ec54"
+    },
+    "rbxasset://AurumExhibit/Eclipse4.mesh": {
+      "assetId": "103769174890328",
+      "sha256": "cb545dc10a82efbaf4c68ca88d67f1679370661ad531bfda2f478170e775d7aa"
+    },
+    "rbxasset://AurumExhibit/Eclipse5.mesh": {
+      "assetId": "106169878956822",
+      "sha256": "ac456929a6f820457192a119ec16ddad8d6e0867321507472610e298eae3d413"
+    },
+    "rbxasset://AurumExhibit/Eclipse6.mesh": {
+      "assetId": "110366563089661",
+      "sha256": "4ba0b29cf59cd4258ce64489d65c6881fd6a0d14bdaa618526c1035f7e23eb85"
+    },
+    "rbxasset://AurumExhibit/Eclipse7.mesh": {
+      "assetId": "113053853059109",
+      "sha256": "c9f40b086e70c8be0113be98eb5dc9c0889493d81b990b96dbeb3ee75fe1b193"
+    },
+    "rbxasset://AurumExhibit/Eclipse8.mesh": {
+      "assetId": "109937047472873",
+      "sha256": "ce0fb9e7e0a5376cd0891bdd72127b3b0426f4c58da72a7204c6537b269d6d7f"
+    },
+    "rbxasset://AurumExhibit/Foundation0.mesh": {
+      "assetId": "135156461322862",
+      "sha256": "5899fe056062c8eba6eeebc02d8793e0e34c5584274d6d00b6024566e57c8361"
+    },
+    "rbxasset://AurumExhibit/Helios0.mesh": {
+      "assetId": "107548638624766",
+      "sha256": "2b7673d76c3c0a11a3a9e29a4d785fd12d5f6bd36b9e5985e075cfd0f1a6e6bc"
+    },
+    "rbxasset://AurumExhibit/Helios1.mesh": {
+      "assetId": "72212358654329",
+      "sha256": "348a2aa0c6e391a15fc9752b2868756a36181ab28554ae106deae08c52fcbdc6"
+    },
+    "rbxasset://AurumExhibit/Helios2.mesh": {
+      "assetId": "124955926595262",
+      "sha256": "142ab262f84467ebd34a8949642d725b319bcaad2e34d0ef2917c0758f1cafb7"
+    },
+    "rbxasset://AurumExhibit/Mesas0_11_0.mesh": {
+      "assetId": "137303388888029",
+      "sha256": "eff6884793a827f5334908e38757eab39df302dd119ed8a212fe6a8ec046702c"
+    },
+    "rbxasset://AurumExhibit/Mesas0_12_0.mesh": {
+      "assetId": "113940476549782",
+      "sha256": "810baf3105968f26f6d69926c7328d604e7fc3dc5562cb67a48d5c6d0fd3f6a1"
+    },
+    "rbxasset://AurumExhibit/Mesas0_13_0.mesh": {
+      "assetId": "131639472589768",
+      "sha256": "6eb242bc7691d117ff82f7014d161e10b113946bfe16fe18fdc284e79e8ca3ef"
+    },
+    "rbxasset://AurumExhibit/Mesas0_16_0.mesh": {
+      "assetId": "75305107333676",
+      "sha256": "e276fd327d03f14604da50bc071c4992035dff52e84be4e1b3318ca6df180702"
+    },
+    "rbxasset://AurumExhibit/Mesas0_17_0.mesh": {
+      "assetId": "122290011444298",
+      "sha256": "04d3aebf2f1c5c075bea85595a1ab4b94b7199d20f6320caa7908e9b15e8501e"
+    },
+    "rbxasset://AurumExhibit/Mesas0_19_0.mesh": {
+      "assetId": "77421184040320",
+      "sha256": "42d8dd9033e742fd20a62c444ed23658493bd2d8e5efaa93ab110b788ef07c1e"
+    },
+    "rbxasset://AurumExhibit/Mesas0_20_0.mesh": {
+      "assetId": "137129528840299",
+      "sha256": "6f8e7f7a5ab6f0df905154b9c12bab2ae174f0b315f43429f0585047717e1bc2"
+    },
+    "rbxasset://AurumExhibit/Mesas0_23_0.mesh": {
+      "assetId": "101748094848866",
+      "sha256": "559a2d7344e61c948761df161f91a180ec76b9196de01c0f2ce7277c28cd1633"
+    },
+    "rbxasset://AurumExhibit/Mesas0_26_0.mesh": {
+      "assetId": "97503145194847",
+      "sha256": "716ee999ef814b8eed6b22ccdfe1c1494f424077e5461d33858f2c63f0ed980e"
+    },
+    "rbxasset://AurumExhibit/Mesas0_28_0.mesh": {
+      "assetId": "110977694846772",
+      "sha256": "7fc1e4b3a1811203362fb1470c522816e6709eaff0edcdff9e693727da5c3e8c"
+    },
+    "rbxasset://AurumExhibit/Mesas0_29_0.mesh": {
+      "assetId": "73460282077392",
+      "sha256": "c6167c117da8d8522cfee575c500030da258f835f7ee92e53cdb26ee71774db4"
+    },
+    "rbxasset://AurumExhibit/Mesas0_31_0.mesh": {
+      "assetId": "77495920546154",
+      "sha256": "c1f4ddb35f5eb0c5bd24a6d69bb4a2aa946467fa40422386c201893333a0c3ec"
+    },
+    "rbxasset://AurumExhibit/Mesas0_32_0.mesh": {
+      "assetId": "120587229612001",
+      "sha256": "00cbfdb2069a93ad1ee072ef8afd05919fa812a373cc417d38dea591e0d4f6b9"
+    },
+    "rbxasset://AurumExhibit/Mesas0_34_0.mesh": {
+      "assetId": "96726495402977",
+      "sha256": "e2adadf93afa7335c00c83e89b3eb68fcf51bb50e13c614a867de482d0b9aff6"
+    },
+    "rbxasset://AurumExhibit/Mesas0_35_0.mesh": {
+      "assetId": "128819731304896",
+      "sha256": "e44538c26adf89719a1dd2e809544e14994da3024d1c73273129c674ab1d3644"
+    },
+    "rbxasset://AurumExhibit/Mesas0_38_0.mesh": {
+      "assetId": "139689380384488",
+      "sha256": "5482a226bd6ed30eaa2d9329737a903ae3693a16a666224247ff212a22265231"
+    },
+    "rbxasset://AurumExhibit/Mesas0_40_0.mesh": {
+      "assetId": "102031146595456",
+      "sha256": "ac79b3ea51811f71df5f17fe8a69fefd5be3adb7601f5e08695bc78c8d65083a"
+    },
+    "rbxasset://AurumExhibit/Mesas0_41_0.mesh": {
+      "assetId": "132662283065375",
+      "sha256": "1f3cd6a5fdfc334dee490845e76eaa2edb191f65428f62c1b2ee28d54960b168"
+    },
+    "rbxasset://AurumExhibit/Mesas0_44_0.mesh": {
+      "assetId": "136117904694371",
+      "sha256": "78fa1c4690ae2046d16eb90e47ea25ad08f50e17ed14ab1554d245b04b0b5618"
+    },
+    "rbxasset://AurumExhibit/Mesas0_47_0.mesh": {
+      "assetId": "103066996489072",
+      "sha256": "d1837f1b4415a38834f4ec22af1517dd2b9159c5d14f5a4c76bbfd3336dc24d3"
+    },
+    "rbxasset://AurumExhibit/Mesas0_49_0.mesh": {
+      "assetId": "76697963000079",
+      "sha256": "050ea6e3f4586c6058bcc3300efc73d85daa195775756845f5ffa5e1becf8194"
+    },
+    "rbxasset://AurumExhibit/Mesas0_50_0.mesh": {
+      "assetId": "81252035374470",
+      "sha256": "0593548a7f17be6d887595a97e576c22a9c00ff29499b8985871c27c7e5a66bf"
+    },
+    "rbxasset://AurumExhibit/Mesas0_52_0.mesh": {
+      "assetId": "100093677815427",
+      "sha256": "a7f77c3d449cd93dd57d9715c34a9a61632b1a03b258219d0c4c95b9e6917f05"
+    },
+    "rbxasset://AurumExhibit/Mesas0_53_0.mesh": {
+      "assetId": "101736524870694",
+      "sha256": "3eaea7bcd47d8399790b45cc401a73e1df43900cf7b8b4645628b8468d787475"
+    },
+    "rbxasset://AurumExhibit/Mesas0_56_0.mesh": {
+      "assetId": "108403284777877",
+      "sha256": "45758b0fb85025f5a4f3cf715a28874c304f30e869b5550e3a06617495db36c6"
+    },
+    "rbxasset://AurumExhibit/Mesas0_58_0.mesh": {
+      "assetId": "114207174497332",
+      "sha256": "dd4594d149205e98e87f6adef6586dd9d01c423b3614bff03338bb62325d8ae8"
+    },
+    "rbxasset://AurumExhibit/Mesas0_59_0.mesh": {
+      "assetId": "80960060332686",
+      "sha256": "3ae9983abf982882d742128d69f8ab10052c26cbe8be707068fc79278210791e"
+    },
+    "rbxasset://AurumExhibit/Mesas0_61_0.mesh": {
+      "assetId": "136702189027836",
+      "sha256": "9a3258b27bb4cca549201e0f293bf3375586df813c18de37cd10a0a474f020ef"
+    },
+    "rbxasset://AurumExhibit/Mesas0_62_0.mesh": {
+      "assetId": "130964476941926",
+      "sha256": "994ec1cf162d57d9b55087e81a8daa45f623e1b1a6e11ead1b6c9c54d505d92e"
+    },
+    "rbxasset://AurumExhibit/Mesas0_63_0.mesh": {
+      "assetId": "81141148482657",
+      "sha256": "da985c718ba3cb256840a3b53581976970e15908139d91a30cf5977718f488ed"
+    },
+    "rbxasset://AurumExhibit/Mesas0_64_0.mesh": {
+      "assetId": "138954362544766",
+      "sha256": "de6107f045a1fe623f12f8edbff4de587084192d4c9529c24e43314f6788ee03"
+    },
+    "rbxasset://AurumExhibit/Mesas0_65_0.mesh": {
+      "assetId": "92766940942002",
+      "sha256": "0adece47d8f0eb62ea1d91fec6042030aa6f4d838eb9d556c91ae70bb2cc3b04"
+    },
+    "rbxasset://AurumExhibit/Mesas0_67_0.mesh": {
+      "assetId": "95900550489629",
+      "sha256": "71bf13806b9d8180fd88ccf2e65971ba9ffd2ac0223beda208a8537ec5ecad66"
+    },
+    "rbxasset://AurumExhibit/Mesas0_68_0.mesh": {
+      "assetId": "90604886858434",
+      "sha256": "b62f41b10123072611fa533ecc2c0a6b29021d24c013d2512fa0caf894674a71"
+    },
+    "rbxasset://AurumExhibit/Mesas0_71_0.mesh": {
+      "assetId": "109056842216815",
+      "sha256": "a978368e158d323533b0e2d9b7f3acecfe3eb5d61501484dba6acbdf0e5d6b2f"
+    },
+    "rbxasset://AurumExhibit/Mesas0_72_0.mesh": {
+      "assetId": "84791822833217",
+      "sha256": "8816202c067c077be325854de78cb37d8059dfc86a97dc855f79713d57c5d931"
+    },
+    "rbxasset://AurumExhibit/Mesas0_74_0.mesh": {
+      "assetId": "101136888358301",
+      "sha256": "c0d9518837ec1fedf6b3212be63806bd1c8e81eea8a779693343b9d4b3055310"
+    },
+    "rbxasset://AurumExhibit/Mesas0_75_0.mesh": {
+      "assetId": "105330433438526",
+      "sha256": "0b6ff420083f4a4b911f87c92f3e570c5c1bb1dd3cd0174672f33758d6aa0524"
+    },
+    "rbxasset://AurumExhibit/Mesas0_76_0.mesh": {
+      "assetId": "127290930014277",
+      "sha256": "8a0d388729ddb9337f68acac88b0c1192fd235c21178ebcd18e4ac108ae06533"
+    },
+    "rbxasset://AurumExhibit/Mesas0_78_0.mesh": {
+      "assetId": "96762351906318",
+      "sha256": "454c65f9f56bd5125aa0df0adccf1f1304389de3d7c3d60535b4ba33ddf7231b"
+    },
+    "rbxasset://AurumExhibit/Mesas0_79_0.mesh": {
+      "assetId": "122565839239354",
+      "sha256": "9100cd70535ad50612c307ef3c4a6b5e0667dfdb85bdfc68019c5a751ed323bd"
+    },
+    "rbxasset://AurumExhibit/Mesas0_81_0.mesh": {
+      "assetId": "120845301222989",
+      "sha256": "9ac94ea250c368d2f02d981cc2c72e137847fb0756b2f2be7a4970bc614e3d2f"
+    },
+    "rbxasset://AurumExhibit/Mesas0_82_0.mesh": {
+      "assetId": "138363689604578",
+      "sha256": "c3f2e94f8ac951a8e994c0fc147ce4a0164e00c5467adc4e7b5aaec08cfaaf0e"
+    },
+    "rbxasset://AurumExhibit/Mesas0_9_0.mesh": {
+      "assetId": "91516355012912",
+      "sha256": "5ae964cb083b5922a475f8615bf8d80a920caf2039c9def933dc4b47202a8e9e"
+    },
+    "rbxasset://AurumExhibit/Mesas1_11_0.mesh": {
+      "assetId": "74493191090667",
+      "sha256": "7e69d0d530d55019eea417e62a869fd65329a1d45451b89fd5e5b8615195908a"
+    },
+    "rbxasset://AurumExhibit/Mesas1_12_0.mesh": {
+      "assetId": "85704028922480",
+      "sha256": "8c0edbdf899511c4c4e53a3312e0874c4ea5037f9438cbd34171f16ae50e7185"
+    },
+    "rbxasset://AurumExhibit/Mesas1_13_0.mesh": {
+      "assetId": "125220490945858",
+      "sha256": "ec9ab4bfcf2b15e147a8fc7bd417803a6149ad773278962c60248d718daadc97"
+    },
+    "rbxasset://AurumExhibit/Mesas1_15_0.mesh": {
+      "assetId": "119680413764528",
+      "sha256": "84182645c71ae706a2384c34a229039f035b114f57f91f9f37522d9665c017c7"
+    },
+    "rbxasset://AurumExhibit/Mesas1_16_0.mesh": {
+      "assetId": "71279093641868",
+      "sha256": "79b277fe6d74358adc9a00624622a3919158a6f87caaa635b171de3ae341385c"
+    },
+    "rbxasset://AurumExhibit/Mesas1_17_0.mesh": {
+      "assetId": "81917290704239",
+      "sha256": "a6b180ee0622a59dd45ad725d77b69456c48afb62577db28b2cf14e6069abb23"
+    },
+    "rbxasset://AurumExhibit/Mesas1_19_0.mesh": {
+      "assetId": "72595131062008",
+      "sha256": "2f0b8084f0da11df6c87d0874b122e821e4123a1121c6b5dbc0d01b229e27e47"
+    },
+    "rbxasset://AurumExhibit/Mesas1_20_0.mesh": {
+      "assetId": "90437379211291",
+      "sha256": "f7b775680e84125dd0e3fdafa13f841702d645322f282663516662435fc2f865"
+    },
+    "rbxasset://AurumExhibit/Mesas1_21_0.mesh": {
+      "assetId": "71520747455943",
+      "sha256": "5d30cb2cd6d337301267f92e5bf2589c852599e4ebe1ee86dd784f95b2c31c3e"
+    },
+    "rbxasset://AurumExhibit/Mesas1_23_0.mesh": {
+      "assetId": "111377598528774",
+      "sha256": "db3109aed0e7dcbc39339b5708e8a0b61fb34ae5b7608728c0d671f9cb2fe1fd"
+    },
+    "rbxasset://AurumExhibit/Mesas1_24_0.mesh": {
+      "assetId": "105966997613707",
+      "sha256": "3222b17c23fc1102eb1eea5a3d3ec5e057ae4e6c81902da5292abf529561215f"
+    },
+    "rbxasset://AurumExhibit/Mesas1_25_0.mesh": {
+      "assetId": "73204878684435",
+      "sha256": "5bd78234a0abf0a5f268c8c3144eb77ba2a9f4a0eaf499491a3531edcbbf88c0"
+    },
+    "rbxasset://AurumExhibit/Mesas1_28_0.mesh": {
+      "assetId": "76029899239330",
+      "sha256": "e6afbfa5ac32d7bc8a0bde0510f125789ea0b9d2e75914e161a98cc3ad3910e9"
+    },
+    "rbxasset://AurumExhibit/Mesas1_29_0.mesh": {
+      "assetId": "116928565177359",
+      "sha256": "aee2bdf54ed24b61b3439655dd2403a12bf9e1e2d684a06999ef25289d5433f5"
+    },
+    "rbxasset://AurumExhibit/Mesas1_31_0.mesh": {
+      "assetId": "131145070604338",
+      "sha256": "200938962197215b4defb75adda3cfc473a8683b58073fb727a443fe06c1c6ca"
+    },
+    "rbxasset://AurumExhibit/Mesas1_32_0.mesh": {
+      "assetId": "78266152501313",
+      "sha256": "2b0ffa0348fcf61dae62db895896c5a416ffb5c9d86c5f47e85d3cd8f7dfce3c"
+    },
+    "rbxasset://AurumExhibit/Mesas1_33_0.mesh": {
+      "assetId": "90201359351497",
+      "sha256": "66e7adea1e421a2096f130685927f6f3db7725291b90a210f8ec0768ed73bed6"
+    },
+    "rbxasset://AurumExhibit/Mesas1_34_0.mesh": {
+      "assetId": "112882561719759",
+      "sha256": "cfcc31ffc0a9e77669267d500bf98a57a5f1277d4e1b4b4c219293f0fadecb81"
+    },
+    "rbxasset://AurumExhibit/Mesas1_35_0.mesh": {
+      "assetId": "128399106310636",
+      "sha256": "e88019e0742b68236a67d9f61227ec890c110ea069bdd9165bb4b0417b0f1efc"
+    },
+    "rbxasset://AurumExhibit/Mesas1_36_0.mesh": {
+      "assetId": "79423867695026",
+      "sha256": "c36b4c9eeaf1bf569df3ca90efa41ad4cf4aa67b364c3c5b658ebb7293291bba"
+    },
+    "rbxasset://AurumExhibit/Mesas1_37_0.mesh": {
+      "assetId": "104683869704953",
+      "sha256": "13af3afee6e6eef05e9a5f8dbd017703cc9179596483f33a6f30759d0d2a2678"
+    },
+    "rbxasset://AurumExhibit/Mesas1_39_0.mesh": {
+      "assetId": "108412106357079",
+      "sha256": "11970527f7a33bc13ac828ad0b497b4e79e2d05a8f067893581c17ef642734f9"
+    },
+    "rbxasset://AurumExhibit/Mesas1_40_0.mesh": {
+      "assetId": "75257845427904",
+      "sha256": "ab4f56dbdda0297f1b4bd16cdc92cfd851d0bc98a611769b698a6268718063cc"
+    },
+    "rbxasset://AurumExhibit/Mesas1_41_0.mesh": {
+      "assetId": "89042224822251",
+      "sha256": "c30f13bbf149e1628164087160427853141c51eadb6f56931133b11eb03efd01"
+    },
+    "rbxasset://AurumExhibit/Mesas1_44_0.mesh": {
+      "assetId": "99038173695579",
+      "sha256": "56a780dcffae9695f03e6f4f89cef7d90c4f7a0d50bf06d5b8a6a0f79c535b62"
+    },
+    "rbxasset://AurumExhibit/Mesas1_45_0.mesh": {
+      "assetId": "97154383669341",
+      "sha256": "2aced06711ca2c4fd0063a033cc5ec469f256ac70b36a4fc2e2bbc01460997f2"
+    },
+    "rbxasset://AurumExhibit/Mesas1_47_0.mesh": {
+      "assetId": "112308278799992",
+      "sha256": "f76e969427881aaa280f0cf762c32c3bc37593baf61aef791c2f6440f556e4cf"
+    },
+    "rbxasset://AurumExhibit/Mesas1_48_0.mesh": {
+      "assetId": "110839832199420",
+      "sha256": "d02379be0322c697af58ce734d126a2b1124d9f10668be69af839d044fb2dfea"
+    },
+    "rbxasset://AurumExhibit/Mesas1_49_0.mesh": {
+      "assetId": "70852331099239",
+      "sha256": "3a5aa383de780f30ee3ca6666c496a364a7dfefe22c49a967fd1ab8eda107c33"
+    },
+    "rbxasset://AurumExhibit/Mesas1_52_0.mesh": {
+      "assetId": "72544129117812",
+      "sha256": "6c7cde4ac33e89e04d154aed87686f15456162944f128857d2d5877519bd9c17"
+    },
+    "rbxasset://AurumExhibit/Mesas1_53_0.mesh": {
+      "assetId": "92831489544398",
+      "sha256": "0f41dd1fff063edfb9a2078c1781749c42b883810871b04a05e7c604c97f606d"
+    },
+    "rbxasset://AurumExhibit/Mesas1_55_0.mesh": {
+      "assetId": "138111065308267",
+      "sha256": "08a6e3d6cd26ee485ac972adac9bdffddc001f57fe5d7d6354aab15f502b6142"
+    },
+    "rbxasset://AurumExhibit/Mesas1_56_0.mesh": {
+      "assetId": "118225748184248",
+      "sha256": "ee2c05893afc3aa84323f62b1f139acb662edc4d3ea87527ceaca263713cd51d"
+    },
+    "rbxasset://AurumExhibit/Mesas1_57_0.mesh": {
+      "assetId": "109865379539775",
+      "sha256": "6bcc68c31bdc7c06b284a0a602f155f9a2ba02dd63845c8122f11c61ea826aff"
+    },
+    "rbxasset://AurumExhibit/Mesas1_59_0.mesh": {
+      "assetId": "104428556337617",
+      "sha256": "eb6d918e193cabffeece1279ff9e08b3296096928c5003f5d7bc38588e275a74"
+    },
+    "rbxasset://AurumExhibit/Mesas1_60_0.mesh": {
+      "assetId": "135578029730095",
+      "sha256": "15d03e06cc50af61c38f50291511b8ec6c50cd630d1f7e111a6296bfc13abf5f"
+    },
+    "rbxasset://AurumExhibit/Mesas1_61_0.mesh": {
+      "assetId": "75371183903451",
+      "sha256": "d155942fb38195d8b54afa45a812029f0f17e5383929367419c4f6d7c9c93c3f"
+    },
+    "rbxasset://AurumExhibit/Mesas1_63_0.mesh": {
+      "assetId": "87672050817965",
+      "sha256": "8ff33b716fec851ba7c6118df1d5c2c0c2042ca59032fff0e655860edec8616b"
+    },
+    "rbxasset://AurumExhibit/Mesas1_64_0.mesh": {
+      "assetId": "129239167133945",
+      "sha256": "c1bc8438821d61a0ceba62979afe90ed5d1dbae369026c62cb6c51fc78a9ad13"
+    },
+    "rbxasset://AurumExhibit/Mesas1_65_0.mesh": {
+      "assetId": "138251722856431",
+      "sha256": "43bc7565bb88591fb4ae863e0a7cb69e389fb1f5694ef2c71e0e677f0f9c7f4b"
+    },
+    "rbxasset://AurumExhibit/Mesas1_68_0.mesh": {
+      "assetId": "88586042613780",
+      "sha256": "44d589f854b6b87a13e00629536ba0cb2bcc1d2cc17614ed20075e6e73eaf7ec"
+    },
+    "rbxasset://AurumExhibit/Mesas1_69_0.mesh": {
+      "assetId": "114170773915478",
+      "sha256": "d80f7ce1ab5fb0792a1ab0d2f17e1c84c2dcb2e79ddfa8efe8566b186bdfdc09"
+    },
+    "rbxasset://AurumExhibit/Mesas1_70_0.mesh": {
+      "assetId": "91222563350614",
+      "sha256": "1ab065ced3258e080a55cdf2a94665d8b605b42a6bf7360c7149df97036b766b"
+    },
+    "rbxasset://AurumExhibit/Mesas1_71_0.mesh": {
+      "assetId": "107788733179222",
+      "sha256": "28f28983b83f5ccb9efd5d2fe695be3dd17100c6e17f55214e8ebaa70b6d9299"
+    },
+    "rbxasset://AurumExhibit/Mesas1_72_0.mesh": {
+      "assetId": "135442739961512",
+      "sha256": "83288803863e9413b5a6617ca886b959484bb212a33673577f1d8b55e8db474c"
+    },
+    "rbxasset://AurumExhibit/Mesas1_73_0.mesh": {
+      "assetId": "75052885921458",
+      "sha256": "5fc9c3b076de6e838626ba01c6a91bf1b6a518f8aea04af09816281c423b9015"
+    },
+    "rbxasset://AurumExhibit/Mesas1_75_0.mesh": {
+      "assetId": "104798666884928",
+      "sha256": "bee017c962578c2b27f6cc383933f9b1e90e9c45fa4fdff8ae4c5ba643c29e4d"
+    },
+    "rbxasset://AurumExhibit/Mesas1_76_0.mesh": {
+      "assetId": "97189503175550",
+      "sha256": "6795ab81d0eb05e12d7e2e8c3d4068bd6a7ca4d379cb962247a121a5d7ac676c"
+    },
+    "rbxasset://AurumExhibit/Mesas1_77_0.mesh": {
+      "assetId": "80858695312790",
+      "sha256": "e6b0081cd0768b5a274a13b4ba945d5fea63cd5887e1fbe02c3426950186cdb2"
+    },
+    "rbxasset://AurumExhibit/Mesas1_79_0.mesh": {
+      "assetId": "107737357255931",
+      "sha256": "0dc7a229505955ac839036421bfa6e91ecb5c47fc497eca438308dc599bdfd1c"
+    },
+    "rbxasset://AurumExhibit/Mesas1_80_0.mesh": {
+      "assetId": "113241765835316",
+      "sha256": "9d62c39208323d909bfe876cef8ecbf7825fe85985b6eee3e573e8b83ecf31d1"
+    },
+    "rbxasset://AurumExhibit/Mesas1_81_0.mesh": {
+      "assetId": "75661502733681",
+      "sha256": "d11efc08df26ba35f1c257bd44ad933ceda8ec3388b2f737518168e10f14dd4c"
+    },
+    "rbxasset://AurumExhibit/Mesas1_84_0.mesh": {
+      "assetId": "77859197756304",
+      "sha256": "e8d0d1f8236de4e09179e4c82ab51db19ab986bafd5e544e305d1b226a9de873"
+    },
+    "rbxasset://AurumExhibit/Mesas1_85_0.mesh": {
+      "assetId": "140250586401999",
+      "sha256": "ade41317e80b9f7be4db26a91685f36869d14ec3b035aae8e4f774a46c13951f"
+    },
+    "rbxasset://AurumExhibit/Mesas1_88_0.mesh": {
+      "assetId": "101878195945660",
+      "sha256": "21005d927e16d5c8030951fd2db766725db2677540a3e38371fc632b92bf26c6"
+    },
+    "rbxasset://AurumExhibit/Mesas1_89_0.mesh": {
+      "assetId": "78365591910567",
+      "sha256": "d6fadbe14e19a5d51ffb773bdab664f18949e88799787dc74cab677be7a85c4b"
+    },
+    "rbxasset://AurumExhibit/Mesas1_8_0.mesh": {
+      "assetId": "85318902863489",
+      "sha256": "27d0ad4a5b288bbdb666e4f1604f0c2a6efb518d61918a480f383af3a0287571"
+    },
+    "rbxasset://AurumExhibit/Mesas1_91_0.mesh": {
+      "assetId": "79517070653024",
+      "sha256": "bf6821c89eacfecb38b21ff3042fa788f281b794fe28c285e3ba6fe5e6c53589"
+    },
+    "rbxasset://AurumExhibit/Mesas1_92_0.mesh": {
+      "assetId": "85188800491283",
+      "sha256": "5859f585e087f28b46bbd899d358de73a4838de8f4419573d4373c52a987a469"
+    },
+    "rbxasset://AurumExhibit/Mesas1_93_0.mesh": {
+      "assetId": "137726259248969",
+      "sha256": "d921d2f4534b8a344b3cec68b59200017a18b33112fd1c0ae4ef3b6dc7e77e47"
+    },
+    "rbxasset://AurumExhibit/Mesas1_96_0.mesh": {
+      "assetId": "79518585366405",
+      "sha256": "f653f6410dcbd953dfa615e358b4181005b0a35e5aa6a9c2b93b92c9945897c9"
+    },
+    "rbxasset://AurumExhibit/Mesas1_98_0.mesh": {
+      "assetId": "101229337662240",
+      "sha256": "654c730a566dd0d27456df7353dbdc0d745b915254752c74a866c52fc959b4ea"
+    },
+    "rbxasset://AurumExhibit/Mesas1_99_0.mesh": {
+      "assetId": "119026661124333",
+      "sha256": "28ab137b1efe25930becac599d8f8bfc4a71870a7667aa61882ffacaabf3318f"
+    },
+    "rbxasset://AurumExhibit/Mesas1_9_0.mesh": {
+      "assetId": "81620434350576",
+      "sha256": "994ba387b1bc7b2670cefab518a3156f3d675e0246aa3e34e2fc62afc3c9f03c"
+    },
+    "rbxasset://AurumExhibit/Mesas2_100_0.mesh": {
+      "assetId": "91591651610815",
+      "sha256": "eca299dfff5cb835494b4ca1ffb7b2e43642b646fbeace75808c22e819baae37"
+    },
+    "rbxasset://AurumExhibit/Mesas2_11_0.mesh": {
+      "assetId": "83533211782914",
+      "sha256": "dc67af7907517a033f463640929c51f34c4a48f96e112b7caade42ed15cab362"
+    },
+    "rbxasset://AurumExhibit/Mesas2_12_0.mesh": {
+      "assetId": "104207535654831",
+      "sha256": "9db812c83a600c7f3d7783e9c0e44b9a8c7d2727f402180e5b68b86cfdd79c3a"
+    },
+    "rbxasset://AurumExhibit/Mesas2_13_0.mesh": {
+      "assetId": "95335216439181",
+      "sha256": "b2552590c0ae7d63f84553fe24c6626cf3cb8d1cbd90e2258dcf345b23355c72"
+    },
+    "rbxasset://AurumExhibit/Mesas2_15_0.mesh": {
+      "assetId": "104692126448513",
+      "sha256": "2cedc97e37f56588e4b44e76110e9401adbf72bc00809ec8c5895ab1e8ed1e04"
+    },
+    "rbxasset://AurumExhibit/Mesas2_16_0.mesh": {
+      "assetId": "135977518959669",
+      "sha256": "cb5ed970d4f9f32bc244b8e157ccdbf74adb9d3ba5b90518339a7acb1c32e244"
+    },
+    "rbxasset://AurumExhibit/Mesas2_17_0.mesh": {
+      "assetId": "97309195015450",
+      "sha256": "deeebff2efade687690b395b6dd15728f4feb5d895ce7bbf484c5529660435c5"
+    },
+    "rbxasset://AurumExhibit/Mesas2_19_0.mesh": {
+      "assetId": "123082534673777",
+      "sha256": "ab35ea59fa95e6f890dbcc254622b7915726ecc19e5daccabd8e8de747799fe4"
+    },
+    "rbxasset://AurumExhibit/Mesas2_20_0.mesh": {
+      "assetId": "114956396067148",
+      "sha256": "2f707acc02562e6891ccb3bb5a3191ba0fa86cad9b317e740f3185eb0d8110fb"
+    },
+    "rbxasset://AurumExhibit/Mesas2_21_0.mesh": {
+      "assetId": "84573366648906",
+      "sha256": "d8784d422e1e97a486f188f7eb36a2baa20cd5e0d94f721be8bfb996695eebbd"
+    },
+    "rbxasset://AurumExhibit/Mesas2_23_0.mesh": {
+      "assetId": "132599716377591",
+      "sha256": "94be1e222b625bfc9a85ba345d15581d75508c72cd35d78bd78347244ad3ab42"
+    },
+    "rbxasset://AurumExhibit/Mesas2_24_0.mesh": {
+      "assetId": "109064969037399",
+      "sha256": "eed45c41284f7fa1ce751e9df7c6f66e67c80abed57498d8bd98fb1a8929b494"
+    },
+    "rbxasset://AurumExhibit/Mesas2_25_0.mesh": {
+      "assetId": "113480916215919",
+      "sha256": "4ae1b92b68aca94764260173d1c93dfc4ede68c9c509e676e5eda39029ce03cf"
+    },
+    "rbxasset://AurumExhibit/Mesas2_28_0.mesh": {
+      "assetId": "107125082921282",
+      "sha256": "55cdd1fe330786edba3805118fbde686290208cbf715ea01cb14d7d18753f82a"
+    },
+    "rbxasset://AurumExhibit/Mesas2_29_0.mesh": {
+      "assetId": "97475210719210",
+      "sha256": "38534d62aa29a8d2f8a5c30a05f460bbab9017acb5b73a191a54c1867632f026"
+    },
+    "rbxasset://AurumExhibit/Mesas2_32_0.mesh": {
+      "assetId": "117720129000704",
+      "sha256": "39c0ca6c75c39656cdd12d7bc923e7452da2d09b5d76a93c127275c1d838b9e3"
+    },
+    "rbxasset://AurumExhibit/Mesas2_33_0.mesh": {
+      "assetId": "115132082840296",
+      "sha256": "152289efd999d86723d334da8eda15a08bae6cd0ee39fa2648d178a5793f75dd"
+    },
+    "rbxasset://AurumExhibit/Mesas2_34_0.mesh": {
+      "assetId": "103263613443622",
+      "sha256": "40d884bbba4578410573b4cfee2879fad5b8c23211a60bdff68233eabc404838"
+    },
+    "rbxasset://AurumExhibit/Mesas2_36_0.mesh": {
+      "assetId": "114683391548337",
+      "sha256": "845565f260ed08f565a7976a1449bf54e0e82bd3147641aff1684b65704361eb"
+    },
+    "rbxasset://AurumExhibit/Mesas2_37_0.mesh": {
+      "assetId": "75918470424332",
+      "sha256": "1fd5f2e1c305de561ca53b9d658360020f0966cea797f25fefb5beb39465cbec"
+    },
+    "rbxasset://AurumExhibit/Mesas2_39_0.mesh": {
+      "assetId": "102506020201148",
+      "sha256": "78b4760123bdefe34b5efe59d1ba952f4a51e3d0f3805885647f6c0aa1e061ed"
+    },
+    "rbxasset://AurumExhibit/Mesas2_40_0.mesh": {
+      "assetId": "82170065290079",
+      "sha256": "ead72326e11e28f5081e5ec98088e5dd201f8ca33237ca35c18148830285e4af"
+    },
+    "rbxasset://AurumExhibit/Mesas2_41_0.mesh": {
+      "assetId": "80640366727667",
+      "sha256": "8e8fa692ede5889653c5d0d6905c0a89bce2202deae432c2da87b3c5b0c6dbc7"
+    },
+    "rbxasset://AurumExhibit/Mesas2_43_0.mesh": {
+      "assetId": "102384563251582",
+      "sha256": "980aaabd1ffb61d7d468c55ed86e8e592c467e7b45cf80ef8ae12931c5495308"
+    },
+    "rbxasset://AurumExhibit/Mesas2_44_0.mesh": {
+      "assetId": "123031657399499",
+      "sha256": "8064fd89d9b3b81e1eab3daf0533bc963e02e1b723a80c71b1e74354f993342a"
+    },
+    "rbxasset://AurumExhibit/Mesas2_45_0.mesh": {
+      "assetId": "104910811352211",
+      "sha256": "4bb4d5b08322377f7c4de7df9f8dd2bcde4ea08c12a732f60268f6df5e17b0dd"
+    },
+    "rbxasset://AurumExhibit/Mesas2_48_0.mesh": {
+      "assetId": "124115401558597",
+      "sha256": "07695470b0097221b35602da04f199dcf499f4d4d4dd1c970290d016fbdb45e8"
+    },
+    "rbxasset://AurumExhibit/Mesas2_49_0.mesh": {
+      "assetId": "91055169831327",
+      "sha256": "82fbf185eacd3b857bca438cf55dc078c6ab262c25ca99d605d7f1f47a058ee7"
+    },
+    "rbxasset://AurumExhibit/Mesas2_50_0.mesh": {
+      "assetId": "121900960848836",
+      "sha256": "9d714e6146784fc72a0e17270c087e5f8dfac6a35ffa61352027fca28314a28f"
+    },
+    "rbxasset://AurumExhibit/Mesas2_52_0.mesh": {
+      "assetId": "82643665113578",
+      "sha256": "fea3c44c7de992a71e8248e34f1a68263ebb31bfb699b3e87b53401e7acabc87"
+    },
+    "rbxasset://AurumExhibit/Mesas2_53_0.mesh": {
+      "assetId": "72745074974039",
+      "sha256": "6ec4ddf1009f58527d2551881e745006913d3fd5b24b4b7242db1fb594aa4137"
+    },
+    "rbxasset://AurumExhibit/Mesas2_56_0.mesh": {
+      "assetId": "103702554355627",
+      "sha256": "ac6516876e597571336082440cef1681956781d21b5278de45cd12b3d2fa615a"
+    },
+    "rbxasset://AurumExhibit/Mesas2_57_0.mesh": {
+      "assetId": "124401325474139",
+      "sha256": "37cfd5f974d640e13ec8eee6c81bb8fcb0efeee58fa67e759e024fe7ff71af62"
+    },
+    "rbxasset://AurumExhibit/Mesas2_60_0.mesh": {
+      "assetId": "73863063574849",
+      "sha256": "43ce8328ec54ad4c751dcc5d4a5c947f924912a50ec5b519b56653097d36cf38"
+    },
+    "rbxasset://AurumExhibit/Mesas2_61_0.mesh": {
+      "assetId": "70646431089039",
+      "sha256": "87df29c8fc6caa84f94525f1f9ef349fac1c8a9cb9dbfd5899ec72ebe3b3645b"
+    },
+    "rbxasset://AurumExhibit/Mesas2_64_0.mesh": {
+      "assetId": "99298371615192",
+      "sha256": "ad2e73222f6f0e20f8bf09b9a9319ed087c685c7efefc0fa1b20d17464983dc2"
+    },
+    "rbxasset://AurumExhibit/Mesas2_65_0.mesh": {
+      "assetId": "135758016072777",
+      "sha256": "c245f8a9fcf3d580e1e61225874cf55c7ee0fc6b9d9c1396e036b0c96789be4d"
+    },
+    "rbxasset://AurumExhibit/Mesas2_67_0.mesh": {
+      "assetId": "132093628976308",
+      "sha256": "ce66eae6d43df1b39363a5843d2f0cce026dadcc23f7af14d66800c6b6ced0b6"
+    },
+    "rbxasset://AurumExhibit/Mesas2_68_0.mesh": {
+      "assetId": "122916854928493",
+      "sha256": "cef78773031c1ff9e8d7df5b113081c6a8704e01f38a5b0b0b57c609f01f966b"
+    },
+    "rbxasset://AurumExhibit/Mesas2_69_0.mesh": {
+      "assetId": "133044647010165",
+      "sha256": "60a23c201f37c3748ce4c8ea88e8401d43aa93d361a2ee7c7920a20068eb4a3e"
+    },
+    "rbxasset://AurumExhibit/Mesas2_72_0.mesh": {
+      "assetId": "93863999930792",
+      "sha256": "42db4e0052007ea658489228dc7869604f084b0e6a6a24e5c5986828fc0a8f0a"
+    },
+    "rbxasset://AurumExhibit/Mesas2_73_0.mesh": {
+      "assetId": "129845843665375",
+      "sha256": "0203ebca4e4f6b24111552bdf8a26960db0795ee23b4c337a3a0da9d7e915e00"
+    },
+    "rbxasset://AurumExhibit/Mesas2_76_0.mesh": {
+      "assetId": "117237625322398",
+      "sha256": "9ee7381628b61d2292df03ea72328f4dc38ac92469084eb9c8064c05f8450bfa"
+    },
+    "rbxasset://AurumExhibit/Mesas2_77_0.mesh": {
+      "assetId": "131346181956015",
+      "sha256": "5da15d9bcbde0efcad84e5e6bbbb6dff941726431bdfa2b1f3459d0aa8b43fac"
+    },
+    "rbxasset://AurumExhibit/Mesas2_80_0.mesh": {
+      "assetId": "80791341748688",
+      "sha256": "4caa661042d2c2700b7adf9c1100b4627264b6c7a1030f3d9bdddc89ed2ddcf6"
+    },
+    "rbxasset://AurumExhibit/Mesas2_81_0.mesh": {
+      "assetId": "105137961963535",
+      "sha256": "aa9776ade472246175f14cd5abc1d8987423d34e96981796a3bf3131fd81dd41"
+    },
+    "rbxasset://AurumExhibit/Mesas2_83_0.mesh": {
+      "assetId": "86152573191380",
+      "sha256": "b506f1f95a459ac5bfe55c0624e3a67451d3732e212224095025e3df0a616d2e"
+    },
+    "rbxasset://AurumExhibit/Mesas2_84_0.mesh": {
+      "assetId": "123137379552096",
+      "sha256": "925212635f5b24688af6eda159c0722bb1c3c3f6ec0c8c4e5c07d7ea1a2b1dd1"
+    },
+    "rbxasset://AurumExhibit/Mesas2_85_0.mesh": {
+      "assetId": "79227442067974",
+      "sha256": "96dadee208840c18bceb91b4cbda5dc95723095b1a5f57668ae75effcfe1aa00"
+    },
+    "rbxasset://AurumExhibit/Mesas2_87_0.mesh": {
+      "assetId": "102957917959486",
+      "sha256": "4d409614c2731b7e9bbc6983e133affcd1e02df26dab99849118157eec7217d8"
+    },
+    "rbxasset://AurumExhibit/Mesas2_88_0.mesh": {
+      "assetId": "79995177191401",
+      "sha256": "6b7072224e6936b74ba72013ff5d6c7d965be3c9c4a18c5c142d5530ab7396db"
+    },
+    "rbxasset://AurumExhibit/Mesas2_89_0.mesh": {
+      "assetId": "134013150679030",
+      "sha256": "1421d9ce77111f1d9be1febcd9bb446f42276d59a1d722b26080fc465c96f264"
+    },
+    "rbxasset://AurumExhibit/Mesas2_92_0.mesh": {
+      "assetId": "72987134266207",
+      "sha256": "d85983a587c5ecb57ba2e4ce3c8d3521bc864e7128fb98fd0d13f7ce3b84396b"
+    },
+    "rbxasset://AurumExhibit/Mesas2_93_0.mesh": {
+      "assetId": "83099923691481",
+      "sha256": "fdd476f76ca40850bfe0274b4fc2ce759c11826ed002a814ebd3486e1fb015d7"
+    },
+    "rbxasset://AurumExhibit/Mesas2_96_0.mesh": {
+      "assetId": "88333160716645",
+      "sha256": "d914605645d9cd3c8bed5140e25541c20af57c587b5ad02bbb191d362ab552c1"
+    },
+    "rbxasset://AurumExhibit/Mesas2_99_0.mesh": {
+      "assetId": "81543117871579",
+      "sha256": "7f270c883807af695718f1c996c4496d52f3c26b445bf4678c9865b3010bad05"
+    },
+    "rbxasset://AurumExhibit/Mesas2_9_0.mesh": {
+      "assetId": "126445413581880",
+      "sha256": "d82d17659262c0c07b32c880fde73cbffae13c4874c5b6797f2394a4322a2899"
+    },
+    "rbxasset://AurumExhibit/Mesas3_11_0.mesh": {
+      "assetId": "127083388219204",
+      "sha256": "aad748a0f199328f1705fa0b0bcab0ad5f420053c29e39aa75a7a3cc5a56256d"
+    },
+    "rbxasset://AurumExhibit/Mesas3_12_0.mesh": {
+      "assetId": "112370707735062",
+      "sha256": "5cfa042d5dae5ee97249ca65af88a8112e919b21f6e4f2d910697c25eb53662b"
+    },
+    "rbxasset://AurumExhibit/Mesas3_13_0.mesh": {
+      "assetId": "85387750983400",
+      "sha256": "22662bebaa4c30b1bcbcf53eef25c95887be0d8d1a1f05f39c38f870ebd51fcf"
+    },
+    "rbxasset://AurumExhibit/Mesas3_16_0.mesh": {
+      "assetId": "127552202636078",
+      "sha256": "97a56e94e58c3419e80ca2c2ff6d14b8ba138577de4fa2b93aac339d8b21933f"
+    },
+    "rbxasset://AurumExhibit/Mesas3_17_0.mesh": {
+      "assetId": "95082682513704",
+      "sha256": "134a16700078ce1ea8b3a73a8655a9eb44c631402798eae0795feb9d76538148"
+    },
+    "rbxasset://AurumExhibit/Mesas3_20_0.mesh": {
+      "assetId": "103016807920576",
+      "sha256": "9b6fc7b7f93f463ae70fe51c69c11081e348be1c1fdfbfee0d9d0015aa9fb819"
+    },
+    "rbxasset://AurumExhibit/Mesas3_21_0.mesh": {
+      "assetId": "95369807113036",
+      "sha256": "cf26d33f3be333c9397cd211a1e1991b153173800c9c442d1279516668b6e848"
+    },
+    "rbxasset://AurumExhibit/Mesas3_23_0.mesh": {
+      "assetId": "100348189449188",
+      "sha256": "eb0816619b80033327f933be5c7a1972117e254110131545ecc9868972198263"
+    },
+    "rbxasset://AurumExhibit/Mesas3_24_0.mesh": {
+      "assetId": "78025685694234",
+      "sha256": "4f72dce60cb658b8531f21902ac484e4fa325b2059a52912ae0f3e1047bc6203"
+    },
+    "rbxasset://AurumExhibit/Mesas3_25_0.mesh": {
+      "assetId": "84992644022806",
+      "sha256": "bf0a6297d567a5499a81efb549595f59a3981a06e70b0afc277497c2e3ee0a28"
+    },
+    "rbxasset://AurumExhibit/Mesas3_28_0.mesh": {
+      "assetId": "97343137444593",
+      "sha256": "5bacec310f3248a4a124407c12d26aed55045a3de6920064c6f4a72c82642b03"
+    },
+    "rbxasset://AurumExhibit/Mesas3_29_0.mesh": {
+      "assetId": "79261623970137",
+      "sha256": "cb2b0eac1cecf56fdabfd7c0c629a9b4af719989a23bb72d814dbdb4069dcbf8"
+    },
+    "rbxasset://AurumExhibit/Mesas3_31_0.mesh": {
+      "assetId": "127705247278229",
+      "sha256": "02b487bcfed5bdd9df85e410449274406c623994d1ca4c914df55cd6a045855f"
+    },
+    "rbxasset://AurumExhibit/Mesas3_32_0.mesh": {
+      "assetId": "117278554622955",
+      "sha256": "173208ce39448849f363d46f1b36c22149a6bad859ead97a828a549e3de5cd1e"
+    },
+    "rbxasset://AurumExhibit/Mesas3_33_0.mesh": {
+      "assetId": "86935267304355",
+      "sha256": "3ce2c5f20fc0e37024a97ab4d3df583160292d6723cef2e488897898dabc5ba5"
+    },
+    "rbxasset://AurumExhibit/Mesas3_35_0.mesh": {
+      "assetId": "131307627999686",
+      "sha256": "45c4349b228b12518a394d9b60a24452d75a37cbf8ed49cdf04c8362e2849c92"
+    },
+    "rbxasset://AurumExhibit/Mesas3_36_0.mesh": {
+      "assetId": "113282714023563",
+      "sha256": "c42a482ecac4c573dcbd655264ede19f458763296db585766ed20f897fcbc31f"
+    },
+    "rbxasset://AurumExhibit/Mesas3_37_0.mesh": {
+      "assetId": "128390696750851",
+      "sha256": "5f765cc2eaa5a57eac0ee6d06aeeb38f05235fb2a7e82f200734d44c06826d6d"
+    },
+    "rbxasset://AurumExhibit/Mesas3_40_0.mesh": {
+      "assetId": "121016064747213",
+      "sha256": "06b0983c642959f2149cca401be4d83e7eaf1cf7e625679a1a13352c14518f66"
+    },
+    "rbxasset://AurumExhibit/Mesas3_41_0.mesh": {
+      "assetId": "126651457136443",
+      "sha256": "535086002ed2d749baf1c56cc5b80882dfa9835471a134b8cd2c2297752ae7cb"
+    },
+    "rbxasset://AurumExhibit/Mesas3_44_0.mesh": {
+      "assetId": "82679955005805",
+      "sha256": "f01fd66d8bc28aa94f354c95b8a6a9a893e17dd134d41cafd540a8df742c3658"
+    },
+    "rbxasset://AurumExhibit/Mesas3_45_0.mesh": {
+      "assetId": "104210127935261",
+      "sha256": "bd3afccc3a96c49c78e5ba9ce91a5b5d0ca43aa50241e08daf6de57a41a3bba2"
+    },
+    "rbxasset://AurumExhibit/Mesas3_46_0.mesh": {
+      "assetId": "96697146556441",
+      "sha256": "bb74986eb3c6355451027c5e6fd708e438329cadc48554406166ceecdfbb589b"
+    },
+    "rbxasset://AurumExhibit/Mesas3_47_0.mesh": {
+      "assetId": "83134035941633",
+      "sha256": "7bd3653d09605e3125f6fc06410e845d1f218e0ef59cc91efa6eb394f991d07a"
+    },
+    "rbxasset://AurumExhibit/Mesas3_48_0.mesh": {
+      "assetId": "132604380072019",
+      "sha256": "2833862056f4e941a949ca6526bc49d68b9d2bf1f0612f8018f7f628a3e92245"
+    },
+    "rbxasset://AurumExhibit/Mesas3_49_0.mesh": {
+      "assetId": "72626099231685",
+      "sha256": "6834ff00924435d8a7c441d9ee785723fae0fb077fc0251c1e28ae14b912aba1"
+    },
+    "rbxasset://AurumExhibit/Mesas3_52_0.mesh": {
+      "assetId": "122909496593575",
+      "sha256": "408235a1c8d3970b4d0da73e96ee49f9784966c7b1d0f15c8bec33d2451d70f7"
+    },
+    "rbxasset://AurumExhibit/Mesas3_53_0.mesh": {
+      "assetId": "85048942269692",
+      "sha256": "c860c3275d5e5652df74d5ffdac2211e436152d2b180578acb240798ac5966a4"
+    },
+    "rbxasset://AurumExhibit/Mesas3_56_0.mesh": {
+      "assetId": "130387958014687",
+      "sha256": "6634c454a15c658346c9acfa291356faa95dafb0dc5986723686ff4ecca6de90"
+    },
+    "rbxasset://AurumExhibit/Mesas3_57_0.mesh": {
+      "assetId": "129832291142624",
+      "sha256": "f2a753e5b84b37a6845fb48affc61c0864d9e413aad46f106a2e8e9d8f344b91"
+    },
+    "rbxasset://AurumExhibit/Mesas3_60_0.mesh": {
+      "assetId": "125338956297299",
+      "sha256": "b59d76196cea6405a871b75854dd73635ad61c04362c8555aee3aa0f02b8049b"
+    },
+    "rbxasset://AurumExhibit/Mesas3_61_0.mesh": {
+      "assetId": "116185859323141",
+      "sha256": "584f7be0c360ee327d5a06613ad866908aaaf277a428d82aeefea9ca73cb7480"
+    },
+    "rbxasset://AurumExhibit/Mesas3_64_0.mesh": {
+      "assetId": "108420520905470",
+      "sha256": "3b20fbcf5c8cca969c69134a6b8b9c633a5d6175fc9ab140a8236797be9c7a0b"
+    },
+    "rbxasset://AurumExhibit/Mesas3_65_0.mesh": {
+      "assetId": "103081812127892",
+      "sha256": "895279470673c96bc226c4825182d4b29b650c8f8a811839f878754754cd28dc"
+    },
+    "rbxasset://AurumExhibit/Mesas3_68_0.mesh": {
+      "assetId": "107444851451722",
+      "sha256": "e3832deb697dda78ffedb05c9d5a09c226559b19648e5f6c1a7cf39ae2e2090f"
+    },
+    "rbxasset://AurumExhibit/Mesas3_69_0.mesh": {
+      "assetId": "116801513873342",
+      "sha256": "6fb47cf00c2a1c38fb965ac4757c4f5e3074fe985fc1aceebecfda4da40992ba"
+    },
+    "rbxasset://AurumExhibit/Mesas3_72_0.mesh": {
+      "assetId": "72066929279672",
+      "sha256": "fb6c04c6e9105832ef8660015901f9714cd5c213447a0a4db3f7d782e6561f86"
+    },
+    "rbxasset://AurumExhibit/Mesas3_73_0.mesh": {
+      "assetId": "71254081418035",
+      "sha256": "3e4a4e06f6917811ad175101ba624128f459d3119b35e0e789fb9ca6c16cbbf4"
+    },
+    "rbxasset://AurumExhibit/Mesas3_76_0.mesh": {
+      "assetId": "105313436703732",
+      "sha256": "5349e4660d8a57c062e7317b9c4c7fdd88378208823f4acf21f86ef7e0394b9a"
+    },
+    "rbxasset://AurumExhibit/Mesas3_77_0.mesh": {
+      "assetId": "77687157836050",
+      "sha256": "1c4cae7c4e92d82e62d4671494c19c5f1ff16c4b3b760d8575bf5ba191891a47"
+    },
+    "rbxasset://AurumExhibit/Mesas3_79_0.mesh": {
+      "assetId": "115316554194108",
+      "sha256": "862ea786e64e0935c2c3aaf094ce5442548081482928ac5b7dc6603a71ab2713"
+    },
+    "rbxasset://AurumExhibit/Mesas3_80_0.mesh": {
+      "assetId": "99512045449318",
+      "sha256": "55244f689b2111ad45788d860e9148fad555cc82117b552410131d385791ecbe"
+    },
+    "rbxasset://AurumExhibit/Mesas3_81_0.mesh": {
+      "assetId": "75531929185822",
+      "sha256": "8ff6c58c91309c64607fbbefa7256ea06be71f97651a0873d143c854f1e4b7ff"
+    },
+    "rbxasset://AurumExhibit/Mesas3_82_0.mesh": {
+      "assetId": "84054947925359",
+      "sha256": "668f5c445b6f3909b8fbafe461acd796dcb1e498169e51a39241e8594250fa44"
+    },
+    "rbxasset://AurumExhibit/Mesas3_84_0.mesh": {
+      "assetId": "121269298607124",
+      "sha256": "e2fd4ee79977971644003c48d1e6d4c6bca563748be78969c4a8c3546072e137"
+    },
+    "rbxasset://AurumExhibit/Mesas3_85_0.mesh": {
+      "assetId": "75942497710609",
+      "sha256": "c6df21d784ba8611df820a10ac09d5acd0790aa1fe7667b3ce729f65e9e0dfe5"
+    },
+    "rbxasset://AurumExhibit/Mesas3_87_0.mesh": {
+      "assetId": "71358728620577",
+      "sha256": "d3e23840fc57a0d7af0877ef902b8438398e886443219a3e2f9bfd7857089a91"
+    },
+    "rbxasset://AurumExhibit/Mesas3_88_0.mesh": {
+      "assetId": "117239600254251",
+      "sha256": "b3a045c4b8253ae734489e76549dc14714b9fcf32bc41e509d391dfc4fb42344"
+    },
+    "rbxasset://AurumExhibit/Mesas3_89_0.mesh": {
+      "assetId": "94427810658054",
+      "sha256": "ee24a19edce887661d23e624924fd958ba0c83e75eff0257bc8ca21e9397ae4c"
+    },
+    "rbxasset://AurumExhibit/Mesas3_8_0.mesh": {
+      "assetId": "103645446071496",
+      "sha256": "80231da4fe8a2ea8a6d88f6554eca6f1aa442ecfaaf5efca75880c23b88e6b27"
+    },
+    "rbxasset://AurumExhibit/Mesas3_91_0.mesh": {
+      "assetId": "116083849966598",
+      "sha256": "2acd17686c1e80f582df8c515edf871901177de57f39a578514ee8f7f7da63bd"
+    },
+    "rbxasset://AurumExhibit/Mesas3_92_0.mesh": {
+      "assetId": "121732591584929",
+      "sha256": "0ec0c1fc3b354c57294a2aff2821e8d55ff4b8e26c2000a484432775cc2f20e9"
+    },
+    "rbxasset://AurumExhibit/Mesas3_93_0.mesh": {
+      "assetId": "96385473378275",
+      "sha256": "1e0904bbeaa07b8786d2b9646e20ea65d44854188e5ad3f9e7972a084eb6a076"
+    },
+    "rbxasset://AurumExhibit/Mesas3_95_0.mesh": {
+      "assetId": "138772749540793",
+      "sha256": "118b40d4f27d052efa0f312cd7f3bb9cfedb261a2dbd9cb62005a871cce65b79"
+    },
+    "rbxasset://AurumExhibit/Mesas3_96_0.mesh": {
+      "assetId": "99345762162389",
+      "sha256": "0512c55f86d412492101b1770ba58013c37967167ca76000a814a00d423831af"
+    },
+    "rbxasset://AurumExhibit/Mesas3_98_0.mesh": {
+      "assetId": "122106996937668",
+      "sha256": "3f2bf9a49fabdbdc584254461a6ec80406a5827a752a1ea05b6e315b21f2601a"
+    },
+    "rbxasset://AurumExhibit/Mesas3_99_0.mesh": {
+      "assetId": "78398402422377",
+      "sha256": "c12b182c352c461d8340d82deda5571542018257fcc693410b0d97a0ae7b4e7f"
+    },
+    "rbxasset://AurumExhibit/Mesas3_9_0.mesh": {
+      "assetId": "96360564359076",
+      "sha256": "470b4930db42a238d58e087897c6afa5f6fd3cb79d6acbdb0df80b706fce7195"
+    },
+    "rbxasset://AurumExhibit/Party0.mesh": {
+      "assetId": "114600376103605",
+      "sha256": "d218fb5072f0caeca2a683f6d9874d5868a5efc0c00a08541dcf5f02d058e6ea"
+    },
+    "rbxasset://AurumExhibit/PartyGuide0.mesh": {
+      "assetId": "88924258312543",
+      "sha256": "2082bcce06936cc69eb95491a1800073a40a657e5c65350cb17ecdd60157a45d"
+    },
+    "rbxasset://AurumExhibit/Quarry_0_0.mesh": {
+      "assetId": "94280393073214",
+      "sha256": "a0f4c8ad9e41a0366e89b0c94983b75d1662357761407cc09a953c657f1f6d8e"
+    },
+    "rbxasset://AurumExhibit/Quarry_10_0.mesh": {
+      "assetId": "102141277885215",
+      "sha256": "1b9ccdbe9f3070d21f8e5420aa32aef15f3251754a35eb7fa15ab492111c5efe"
+    },
+    "rbxasset://AurumExhibit/Quarry_11_0.mesh": {
+      "assetId": "101249627787963",
+      "sha256": "058a1f6e9d7ce9e46ea76a0d15ef762c266ea94b80d25c34d16ace004a583218"
+    },
+    "rbxasset://AurumExhibit/Quarry_12_0.mesh": {
+      "assetId": "119376626001721",
+      "sha256": "179125ce37c4ab1797e101119b5cb55e4c877f7d699d9d9d18b1afbe598c2e1c"
+    },
+    "rbxasset://AurumExhibit/Quarry_13_0.mesh": {
+      "assetId": "77937005405076",
+      "sha256": "d16bce4a6640ffaf393fd1211e89f4399f71ddf2044f60d73ab5845fe14003e2"
+    },
+    "rbxasset://AurumExhibit/Quarry_14_0.mesh": {
+      "assetId": "108152372311021",
+      "sha256": "bef6ea0b8ac50eb61439fcf869aef7098d921fb3e96ed53ef37d1d7e8bcfd6ef"
+    },
+    "rbxasset://AurumExhibit/Quarry_15_0.mesh": {
+      "assetId": "125626111084880",
+      "sha256": "49babcb692687d8b9caf1b2612fe1a793af7d8d7a46a443116664ac155dddb1e"
+    },
+    "rbxasset://AurumExhibit/Quarry_16_0.mesh": {
+      "assetId": "122252889506392",
+      "sha256": "c719969cd9b06c6352608332761cc3a9bffeb3ea5ac9a9816ab759df31069b5e"
+    },
+    "rbxasset://AurumExhibit/Quarry_17_0.mesh": {
+      "assetId": "91164180506928",
+      "sha256": "c151b05a242a7f060fad687c3a5ba5c6b1a036a30fb8bc0f9c68c4dd229ecee5"
+    },
+    "rbxasset://AurumExhibit/Quarry_18_0.mesh": {
+      "assetId": "83660664285417",
+      "sha256": "f3d99e972e27cb9fcd9d389b8a583f2a9389e66641fa89aeaba557ca1bf1f4a6"
+    },
+    "rbxasset://AurumExhibit/Quarry_19_0.mesh": {
+      "assetId": "97382359918975",
+      "sha256": "8c7ffd24db2ffa90df8ac96283cb05aa3f1e45bdf66a21cbceb9b498ebfc024d"
+    },
+    "rbxasset://AurumExhibit/Quarry_20_0.mesh": {
+      "assetId": "136631186667354",
+      "sha256": "5db1459960005d6d15107753e73670074290d94c0fbfaaf02cee025abccad5bd"
+    },
+    "rbxasset://AurumExhibit/Quarry_21_0.mesh": {
+      "assetId": "72277459937959",
+      "sha256": "eacb87f8829a3d36636425eef3426cd040bc716765621df7beb5872b0307355c"
+    },
+    "rbxasset://AurumExhibit/Quarry_22_0.mesh": {
+      "assetId": "82320356214138",
+      "sha256": "24f2f57f6f691854aed6d820ad9e68635a7ca721c81a240f1f96d76bff6eba44"
+    },
+    "rbxasset://AurumExhibit/Quarry_23_0.mesh": {
+      "assetId": "99648312156771",
+      "sha256": "2fc746f1a3cad7aa76e38843235ddcfaf54a2788ea07db34f83ef9e78f9a0e1f"
+    },
+    "rbxasset://AurumExhibit/Quarry_24_0.mesh": {
+      "assetId": "101085302832490",
+      "sha256": "5900864cc6cc02ad9bfea96eb3fbb7dda40f9aaad75dc18fcadad54b5c7552d1"
+    },
+    "rbxasset://AurumExhibit/Quarry_25_0.mesh": {
+      "assetId": "73456510876703",
+      "sha256": "cd6ec97143f2861550431d33fef926908011d564569244177c4786628d2e725f"
+    },
+    "rbxasset://AurumExhibit/Quarry_26_0.mesh": {
+      "assetId": "72631397924540",
+      "sha256": "2ce300c9a82b24af7bc59f730998a00435fd1f7124cb4217b1c9133156581717"
+    },
+    "rbxasset://AurumExhibit/Quarry_27_0.mesh": {
+      "assetId": "88778199463165",
+      "sha256": "3f96177366f7dbf51b760368132669b9dced6b2c2b63db733fab2ae8075d156b"
+    },
+    "rbxasset://AurumExhibit/Quarry_28_0.mesh": {
+      "assetId": "83162574370250",
+      "sha256": "dfd19ab5997bc5e3166fcd476ab3c89bbdef5bd95c76b42493f4355369275330"
+    },
+    "rbxasset://AurumExhibit/Quarry_3_0.mesh": {
+      "assetId": "96886910856591",
+      "sha256": "9214a040b8011be409f3a2101df24915bf4d5f6f07eb8a9c64b4b65a615b8efe"
+    },
+    "rbxasset://AurumExhibit/Quarry_4_0.mesh": {
+      "assetId": "137878283488471",
+      "sha256": "2b95d774e2cac82f954eaa29238f52fe7515c7c6888de44e858f810991244108"
+    },
+    "rbxasset://AurumExhibit/Quarry_5_0.mesh": {
+      "assetId": "130994229909427",
+      "sha256": "d73cc4dd02f9c61e4dce5a0ccdbbd4df3278d57cbde2e9b43daed90bc042ffea"
+    },
+    "rbxasset://AurumExhibit/Quarry_6_0.mesh": {
+      "assetId": "111550870407369",
+      "sha256": "974b82ef3aa39ec5a50504d0ff59297a274bc1b7b0075cfccee416498e2162b5"
+    },
+    "rbxasset://AurumExhibit/Quarry_7_0.mesh": {
+      "assetId": "116581014701727",
+      "sha256": "d4dc83edbd7c83d546b13560f2a66308d64be7076f1ac4325a19e7ac5d155686"
+    },
+    "rbxasset://AurumExhibit/Quarry_8_0.mesh": {
+      "assetId": "73604516273168",
+      "sha256": "7599fc9da4230b568acd2959c34b9699bbd06bb1124f0d7840358840c1403e6f"
+    },
+    "rbxasset://AurumExhibit/Quarry_9_0.mesh": {
+      "assetId": "120544772423190",
+      "sha256": "5ac7e7750b04e4868d94295d2ed6b9614f5401bd58256c6438e379e4dc7a4314"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_0_0.mesh": {
+      "assetId": "94910043996832",
+      "sha256": "8fadbf29805c38c299c437194974b0593326f914fef201404fd3a34f233c4bb1"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_10_0.mesh": {
+      "assetId": "123000497439884",
+      "sha256": "881d57b31dd8df1389135d3b95c17414f0d0b26949ce7392b48c69115dd0d7ed"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_11_0.mesh": {
+      "assetId": "124548804895468",
+      "sha256": "cffc649018b4b012fd49d653713083730d3de25399841721669054ed8ca31aa2"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_12_0.mesh": {
+      "assetId": "97960702845410",
+      "sha256": "4630939f6a3152fbd6a3e48cdc96505f00f0db0c734e67c458be197086669bda"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_13_0.mesh": {
+      "assetId": "108318730934384",
+      "sha256": "a47524ee4a88bd6ba019930b124f95151673b4af0e8cfbfc749c36062155c3fc"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_14_0.mesh": {
+      "assetId": "91777474813482",
+      "sha256": "e7b2c2355019b60ededc4024a1a2821be5bdcc882de9d8259c30589eeac08592"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_15_0.mesh": {
+      "assetId": "73734624578089",
+      "sha256": "13396e0ed81bfcf53f3a48fd5a7f9509708287f1da1e9876d064620079a6a1ae"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_16_0.mesh": {
+      "assetId": "138243757748455",
+      "sha256": "08d0606c5b08449e1ac4774724874cc851ea84766d950faefba2056af3d508c8"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_17_0.mesh": {
+      "assetId": "88265819541690",
+      "sha256": "af7b0cd234ac68c0f2545c7282db7239457f9035bf2116dad7fb11ca90dff182"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_18_0.mesh": {
+      "assetId": "95478852410712",
+      "sha256": "35847895c38a2421d104ac7a6c0ce6a51a1033275398a9a600531d1088682fb1"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_19_0.mesh": {
+      "assetId": "84801712993649",
+      "sha256": "c39b1f0e4c317aaedf09d4734f83f3fefb500f84b8689dad37d05edf1d0e1a1a"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_1_0.mesh": {
+      "assetId": "111675710595505",
+      "sha256": "b0c2f505d05139fe6085dc65f5174601ea1189e72fd709f991558429f0ef2c71"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_20_0.mesh": {
+      "assetId": "131907719863469",
+      "sha256": "d9f5b22a4d742b170859b0a6bab2a752caedf426ccf1190641b366825c491e45"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_21_0.mesh": {
+      "assetId": "79002700121741",
+      "sha256": "46769a93eb4e73335e034227c763453787acf236c7085a2d3c555fa6c3d8f8d8"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_22_0.mesh": {
+      "assetId": "85866984934834",
+      "sha256": "f9195fbd4a5f879784e8507bac0378b81726d0d3ecff230a91c5eacc798aab0b"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_23_0.mesh": {
+      "assetId": "130891268444946",
+      "sha256": "0228212bcdcbe33f2ab07f31b42cd65acd21bab49b6580437226e45098e26d5d"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_24_0.mesh": {
+      "assetId": "94192124541183",
+      "sha256": "1e300adc68e2f4cfe70f2e1961c7ec798fe03a9d5c5787212a2cd5eca4db66e0"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_25_0.mesh": {
+      "assetId": "104863120978661",
+      "sha256": "b4dd0ffbddc9d2ee004bfaebb899d056971a4af40ad82b5727d777a18f6a505d"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_26_0.mesh": {
+      "assetId": "125734798614129",
+      "sha256": "6a9c62f00d00b29f4012efe7aa42b811225758a8372cc7dee7d26075b82bf49c"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_27_0.mesh": {
+      "assetId": "99827188037779",
+      "sha256": "02fed9bfaf9febe97ebc6f231aea4c0e29327e141197744656cf6e6494478af9"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_28_0.mesh": {
+      "assetId": "90744975460060",
+      "sha256": "843fd69cdd2d441fc8930f035955fb85c99373ee4c8dd5b99d750cabf53942c1"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_29_0.mesh": {
+      "assetId": "82630443165203",
+      "sha256": "4a2aec2dfb07fc682734e6fd3b40a4f4d7a9b2c96514f7e94f8759e493fafcf2"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_2_0.mesh": {
+      "assetId": "81217880002400",
+      "sha256": "5ab455d462e64984a0734baf1a8b5d8378ec40a1aed168e5a9bbd736201e16d8"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_30_0.mesh": {
+      "assetId": "102587447819900",
+      "sha256": "dfb8e3c4a865037dfe6336b5166bcdf664e7d1a01a34ec9085696dbb90d12d3c"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_31_0.mesh": {
+      "assetId": "78386098918656",
+      "sha256": "d7471e9cc1ee753b9fa8aa57e8a2df1e4049b7ae94e11aa01973eef1a8c8f1da"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_32_0.mesh": {
+      "assetId": "99241076130867",
+      "sha256": "043446c7de092cdee096b07125227a66e10843f8e2463d343d4a6451697ed887"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_33_0.mesh": {
+      "assetId": "90681707736710",
+      "sha256": "0aad72a4877019dc2083ef40ef5885894636bcb805622a8b5184e0b1772e6a8e"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_34_0.mesh": {
+      "assetId": "115618352598604",
+      "sha256": "125c8aa5d6bf3cec23c2a5beae1e134bfa66e42d764dd94e0f1695822aea36f6"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_35_0.mesh": {
+      "assetId": "110940403556003",
+      "sha256": "f6b2e28d2e03d58dadd1879707a79a5cddabfd4069b7cb372bd4c254602b4b6c"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_36_0.mesh": {
+      "assetId": "82548878454934",
+      "sha256": "6c2f0b13b9f7c08827f02183c893a54f67fb392d73c90d6ad5a6796917f77efd"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_37_0.mesh": {
+      "assetId": "101373944442284",
+      "sha256": "9fe225174593e754b415140280ba0ee8f3375ce1ad5dd9363d3120323ce2da8c"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_38_0.mesh": {
+      "assetId": "110893578986190",
+      "sha256": "9d1eec1e0d4924d7bbf7292f2dc89069aa44d927f3d3127c35b5fda29398f9fd"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_3_0.mesh": {
+      "assetId": "125761288640084",
+      "sha256": "f98f0c5f3de78a9acd828ffda272ec1c790681b32657ce95e01478012af6cfef"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_4_0.mesh": {
+      "assetId": "75853148878719",
+      "sha256": "d31be89a5634a7b4b48f86b09210d044b2c2bb5f9c156fec24ca495659351b2b"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_5_0.mesh": {
+      "assetId": "128792127868702",
+      "sha256": "6eeb6660824d3a39be69dcd3babba034b2b6a0555525fda34f2f919724074d57"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_6_0.mesh": {
+      "assetId": "81002342125130",
+      "sha256": "12066cd4662fed889d8b018f68d25e7ffb7b232d64359c6016743f411144ae68"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_7_0.mesh": {
+      "assetId": "115816737123728",
+      "sha256": "8fb1f500b9b75679f67a80d2c5f406107444318ae185768609d17c0ab129abc3"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_8_0.mesh": {
+      "assetId": "115711805175026",
+      "sha256": "7e2d20fbb1bd3f4e91a66585f18598fc082d4f8ed8f36fad5db97a412fcef7b0"
+    },
+    "rbxasset://AurumExhibit/TunnelCrags_9_0.mesh": {
+      "assetId": "128181986980987",
+      "sha256": "13e36567f326c430d192bbe4a709321b0ea67b72850985cfa80e85e597534da1"
+    },
+    "rbxasset://AurumFlow/Basins.mesh": {
+      "assetId": "103372967811238",
+      "sha256": "05c4e0898beb02e4c5afa2f701db069c7878fce7cc0c3806fdd924c052eddb69"
+    },
+    "rbxasset://AurumFlow/Lagoons_Base0.mesh": {
+      "assetId": "127556336897561",
+      "sha256": "0988ab04b5f1532ed7f9686ffe3333b8b672d961f702feb460f32a13ef2a93d4"
+    },
+    "rbxasset://AurumFlow/Lagoons_Metal0.mesh": {
+      "assetId": "126019967900529",
+      "sha256": "43afc8f359f8fbc24f1a1beccd3c843400f3de645b39f377a3215f131eebdd5c"
+    },
+    "rbxasset://AurumFlow/Spring_Base0.mesh": {
+      "assetId": "113599989000230",
+      "sha256": "9cf8b3b2a1e34409b2af4bbc2df61f4283fa93319dc052e53ab8fb0dcb4e7f3d"
+    },
+    "rbxasset://AurumFlow/Terrace_Base2.mesh": {
+      "assetId": "125100141137841",
+      "sha256": "0922086aa555491230d2e31d60de7a75d247f8d17dc8b27ce5ad42a6add7fcca"
+    },
+    "rbxasset://AurumFlow/Terrace_Metal1.mesh": {
+      "assetId": "130238447816634",
+      "sha256": "5d940229b224b6874028e8b2df575c7184918fbf706ca89cce9edeaf1ab5f66d"
+    },
+    "rbxasset://AurumLandmarks/FountainBase0.mesh": {
+      "assetId": "88453061286886",
+      "sha256": "2f75552147c88168689d84bd13b8299ecae029d79014deb20972aaf335ad7404"
+    },
+    "rbxasset://AurumLandmarks/HallBody0.mesh": {
+      "assetId": "107496814706309",
+      "sha256": "015d1018b41dc20221d0ecfba6347ac48776a80a9fb035373e9af2329aa2734b"
+    },
+    "rbxasset://AurumLandmarks/HallBody1.mesh": {
+      "assetId": "106421827980188",
+      "sha256": "9a7e0614ddc9ccea1119a30fdc248fdcdcc28028c5494f2a54945509b5613993"
+    },
+    "rbxasset://AurumLandmarks/HallBody2.mesh": {
+      "assetId": "139462995180272",
+      "sha256": "0669355bf3229e34f9a86381efa85dcf156b62e8346e801d5811e6a4adfd8b60"
+    },
+    "rbxasset://AurumLandmarks/HallGlow0.mesh": {
+      "assetId": "80701749306519",
+      "sha256": "076283652d5dbec4797e936b8c839f25c378e6bc3a663d7b4f44f06eb8b2ab4e"
+    },
+    "rbxasset://AurumLandmarks/HallGlow1.mesh": {
+      "assetId": "94924673736548",
+      "sha256": "070555301db4b7fa7f99eef3faa16bb10e4afdda199da07b5f6ea7a46178f709"
+    },
+    "rbxasset://AurumLandmarks/HallGlow2.mesh": {
+      "assetId": "124836816166816",
+      "sha256": "cdb94761866b476c47a63789ee23fe66233c0dfae03eaea458c212a8b9821fa8"
+    },
+    "rbxasset://AurumLandmarks/PlinthBase0.mesh": {
+      "assetId": "108842813292739",
+      "sha256": "2fc5efd68c4f4f526e700050ef0aae7ed2137deb09ffcf5aa4834df30edf24ba"
+    },
+    "rbxasset://AurumLandmarks/PlinthGlow0.mesh": {
+      "assetId": "112716021495604",
+      "sha256": "83005bdb6dec59a08318f815bc7b5e35a2e5d4b1dcd2ba3daf3cd9b5e842ab22"
+    },
+    "rbxasset://AurumLandmarks/ShopBody0.mesh": {
+      "assetId": "88955957418596",
+      "sha256": "ac50566614b230dca18ddfb32796820ee81cfe217e9004df3d69aa40bf391377"
+    },
+    "rbxasset://AurumLandmarks/ShopBody1.mesh": {
+      "assetId": "116154824872712",
+      "sha256": "213d85bc0e96bd46e7f12de16c147eaa34d2c3fa0e3438bec91a2097e202f2e1"
+    },
+    "rbxasset://AurumLandmarks/ShopBody2.mesh": {
+      "assetId": "108531746717420",
+      "sha256": "3be26f2d9204eeb68615ca8370f34a5426bdff4376b5ba4a2749b76c7fb9edb9"
+    },
+    "rbxasset://AurumLandmarks/ShopGlow0.mesh": {
+      "assetId": "123637524497548",
+      "sha256": "298bee831785cb2ccf07bc1ed57b2cf2a8b1857662484adcc5cbf4cc30bb0905"
+    },
     "rbxasset://AurumLobby1/Atelier_Base0.mesh": {
       "assetId": "72469612473542",
       "sha256": "54b027255870efa2a553e61da821a3993aea5fb2773008362ec124ff91a82c65"
@@ -20,10 +1472,6 @@
     "rbxasset://AurumLobby1/Atelier_Metal1.mesh": {
       "assetId": "125065634763231",
       "sha256": "d8713d4d4fc413513704fd07b8b849c21202a1d3cf5f20a8cc7f0819f8ff0bc5"
-    },
-    "rbxasset://AurumLobby1/Auger.mesh": {
-      "assetId": "88164871444378",
-      "sha256": "fcb85918a19bde13980679c27a7cf5dec8fad49a98ed9c99d2516be9dae6d28a"
     },
     "rbxasset://AurumLobby1/Beds_Base0.mesh": {
       "assetId": "140066186422855",
@@ -57,10 +1505,6 @@
       "assetId": "70777482591229",
       "sha256": "1c547d1e35e5d7615122393d4f8625de627d31c9d80b5c0227d24ff33315b5b1"
     },
-    "rbxasset://AurumLobby1/Browse_Light0.mesh": {
-      "assetId": "106397913166855",
-      "sha256": "dd877f1533844daea3b713d5b8dcef0d6dcf805c7d2cf19c265561170fb30d76"
-    },
     "rbxasset://AurumLobby1/Browse_Metal0.mesh": {
       "assetId": "106125448338600",
       "sha256": "7a723968ba2f022bceb3472013e1ba2e8216eaf8462a207109911548dd701afe"
@@ -68,18 +1512,6 @@
     "rbxasset://AurumLobby1/Bush.mesh": {
       "assetId": "122893982348522",
       "sha256": "fd752141431cb42821203d280fbefee8eb5f636012fbbcdbf9a934dad9cf5749"
-    },
-    "rbxasset://AurumLobby1/Calendar_Base0.mesh": {
-      "assetId": "82346363810473",
-      "sha256": "61661d1215dcba750e54f333e790189cc917f15cd3cc4cec25a1a4242defac65"
-    },
-    "rbxasset://AurumLobby1/Calendar_Light0.mesh": {
-      "assetId": "102158012344679",
-      "sha256": "71eaa4688aa956740fe432a0a8dd173d4daba85c2d812878e2801fe9afeb3492"
-    },
-    "rbxasset://AurumLobby1/Calendar_Metal0.mesh": {
-      "assetId": "93766474359822",
-      "sha256": "93237c0b9b36cc8b5b7e8a694bb3c3644cb9d6c7adb584e193503799385f3cdc"
     },
     "rbxasset://AurumLobby1/Diggera.mesh": {
       "assetId": "74402187729082",
@@ -156,14 +1588,6 @@
     "rbxasset://AurumLobby1/Lamp.mesh": {
       "assetId": "114805363598816",
       "sha256": "370f3da8740a90815e7ff09aadf234409870fe06fc20f4af74f7c548d743326c"
-    },
-    "rbxasset://AurumLobby1/Lift_Base0.mesh": {
-      "assetId": "79087178311641",
-      "sha256": "f3670ae9e26ad6b15382156fb20945c13ddae2a44f1f221eef5f6689a00deed8"
-    },
-    "rbxasset://AurumLobby1/Lift_Light0.mesh": {
-      "assetId": "131534302883992",
-      "sha256": "2e3c9cb5fc1c415a0a402bbc63d6d47e6110090691e918b73f5fe483376d8014"
     },
     "rbxasset://AurumLobby1/Lift_Metal0.mesh": {
       "assetId": "116195811727357",
@@ -249,10 +1673,6 @@
       "assetId": "116354602646536",
       "sha256": "4dce08080d59a95aa4a24b0758c8cf534a6765af55362b57f41fc3d80cf348a3"
     },
-    "rbxasset://AurumLobby1/Party_Light0.mesh": {
-      "assetId": "70775543084886",
-      "sha256": "27a65ff54375d27b351210d1519d6973cb1108d8c1a5cfe63de8eaf0a1b5cd0a"
-    },
     "rbxasset://AurumLobby1/Party_Metal0.mesh": {
       "assetId": "106125448338600",
       "sha256": "7a723968ba2f022bceb3472013e1ba2e8216eaf8462a207109911548dd701afe"
@@ -261,10 +1681,6 @@
       "assetId": "135367725629468",
       "sha256": "9e7503c066841a3f3f94ce5e80857d51f8a65887eba770f91ea7f784aee239f4"
     },
-    "rbxasset://AurumLobby1/Pick.mesh": {
-      "assetId": "98586668116953",
-      "sha256": "0d92f2f5c836399fbff93f571f8b3bc0edeeadf90a31ac64ed1eadd1006f8083"
-    },
     "rbxasset://AurumLobby1/Quarry_Base0.mesh": {
       "assetId": "81204178792032",
       "sha256": "33e5e49cfb72b61c4a60983f67c3217ce15cbc63751297b3cac3a7d09d4b70f1"
@@ -272,10 +1688,6 @@
     "rbxasset://AurumLobby1/Quick_Base0.mesh": {
       "assetId": "100662935587036",
       "sha256": "b6c2c8e0eeaabe9b0b99c017a582d43d53a20c2adaac2bc94ed7808dc7e9ab53"
-    },
-    "rbxasset://AurumLobby1/Quick_Light0.mesh": {
-      "assetId": "104447557268936",
-      "sha256": "5d0c6326d04b06198e4da47520410a99c40035ad60466382caf70e6df870fc8d"
     },
     "rbxasset://AurumLobby1/Quick_Metal0.mesh": {
       "assetId": "120943097609935",
@@ -292,10 +1704,6 @@
     "rbxasset://AurumLobby1/Rosette.mesh": {
       "assetId": "118558102288531",
       "sha256": "b46286946fd407c904cf71de74f830a78306a911f2a82941e322d2fdb3b30c91"
-    },
-    "rbxasset://AurumLobby1/Shovel.mesh": {
-      "assetId": "103431988032376",
-      "sha256": "6aa1f9e44c6bb0039ba9b51b616994d44ea500745073788128c2a12459ecd6c0"
     },
     "rbxasset://AurumLobby1/Spring_Base0.mesh": {
       "assetId": "88936861982207",
@@ -561,89 +1969,9 @@
       "assetId": "135365265362112",
       "sha256": "fce3fe89e5fc8db969576cdbb8ec2c567aeec3c4f9236ea2749cc6f277418f20"
     },
-    "rbxasset://AurumFlow/Basins.mesh": {
-      "assetId": "103372967811238",
-      "sha256": "05c4e0898beb02e4c5afa2f701db069c7878fce7cc0c3806fdd924c052eddb69"
-    },
-    "rbxasset://AurumFlow/Lagoons_Base0.mesh": {
-      "assetId": "127556336897561",
-      "sha256": "0988ab04b5f1532ed7f9686ffe3333b8b672d961f702feb460f32a13ef2a93d4"
-    },
-    "rbxasset://AurumFlow/Lagoons_Metal0.mesh": {
-      "assetId": "126019967900529",
-      "sha256": "43afc8f359f8fbc24f1a1beccd3c843400f3de645b39f377a3215f131eebdd5c"
-    },
-    "rbxasset://AurumFlow/Spring_Base0.mesh": {
-      "assetId": "113599989000230",
-      "sha256": "9cf8b3b2a1e34409b2af4bbc2df61f4283fa93319dc052e53ab8fb0dcb4e7f3d"
-    },
-    "rbxasset://AurumFlow/Terrace_Base0.mesh": {
-      "assetId": "117767109172860",
-      "sha256": "9d1b4c274100f90a34881cf081c0a9a4d4309e3c939b0cf2042c6e6a3ce76e0e"
-    },
-    "rbxasset://AurumFlow/Terrace_Base2.mesh": {
-      "assetId": "125100141137841",
-      "sha256": "0922086aa555491230d2e31d60de7a75d247f8d17dc8b27ce5ad42a6add7fcca"
-    },
-    "rbxasset://AurumFlow/Terrace_Metal0.mesh": {
-      "assetId": "125557981706251",
-      "sha256": "d693df21f86afb5fe294d824cb161be5619862bda17189501eba95b9992da39f"
-    },
-    "rbxasset://AurumFlow/Terrace_Metal1.mesh": {
-      "assetId": "130238447816634",
-      "sha256": "5d940229b224b6874028e8b2df575c7184918fbf706ca89cce9edeaf1ab5f66d"
-    },
-    "rbxasset://AurumLandmarks/FountainBase0.mesh": {
-      "assetId": "88453061286886",
-      "sha256": "2f75552147c88168689d84bd13b8299ecae029d79014deb20972aaf335ad7404"
-    },
-    "rbxasset://AurumLandmarks/HallBody0.mesh": {
-      "assetId": "107496814706309",
-      "sha256": "015d1018b41dc20221d0ecfba6347ac48776a80a9fb035373e9af2329aa2734b"
-    },
-    "rbxasset://AurumLandmarks/HallBody1.mesh": {
-      "assetId": "106421827980188",
-      "sha256": "9a7e0614ddc9ccea1119a30fdc248fdcdcc28028c5494f2a54945509b5613993"
-    },
-    "rbxasset://AurumLandmarks/HallBody2.mesh": {
-      "assetId": "139462995180272",
-      "sha256": "0669355bf3229e34f9a86381efa85dcf156b62e8346e801d5811e6a4adfd8b60"
-    },
-    "rbxasset://AurumLandmarks/HallGlow0.mesh": {
-      "assetId": "80701749306519",
-      "sha256": "076283652d5dbec4797e936b8c839f25c378e6bc3a663d7b4f44f06eb8b2ab4e"
-    },
-    "rbxasset://AurumLandmarks/HallGlow1.mesh": {
-      "assetId": "94924673736548",
-      "sha256": "070555301db4b7fa7f99eef3faa16bb10e4afdda199da07b5f6ea7a46178f709"
-    },
-    "rbxasset://AurumLandmarks/HallGlow2.mesh": {
-      "assetId": "124836816166816",
-      "sha256": "cdb94761866b476c47a63789ee23fe66233c0dfae03eaea458c212a8b9821fa8"
-    },
-    "rbxasset://AurumLandmarks/PlinthBase0.mesh": {
-      "assetId": "108842813292739",
-      "sha256": "2fc5efd68c4f4f526e700050ef0aae7ed2137deb09ffcf5aa4834df30edf24ba"
-    },
-    "rbxasset://AurumLandmarks/PlinthGlow0.mesh": {
-      "assetId": "112716021495604",
-      "sha256": "83005bdb6dec59a08318f815bc7b5e35a2e5d4b1dcd2ba3daf3cd9b5e842ab22"
-    },
-    "rbxasset://AurumLandmarks/ShopBody0.mesh": {
-      "assetId": "88955957418596",
-      "sha256": "ac50566614b230dca18ddfb32796820ee81cfe217e9004df3d69aa40bf391377"
-    },
-    "rbxasset://AurumLandmarks/ShopBody1.mesh": {
-      "assetId": "116154824872712",
-      "sha256": "213d85bc0e96bd46e7f12de16c147eaa34d2c3fa0e3438bec91a2097e202f2e1"
-    },
-    "rbxasset://AurumLandmarks/ShopBody2.mesh": {
-      "assetId": "108531746717420",
-      "sha256": "3be26f2d9204eeb68615ca8370f34a5426bdff4376b5ba4a2749b76c7fb9edb9"
-    },
-    "rbxasset://AurumLandmarks/ShopGlow0.mesh": {
-      "assetId": "123637524497548",
-      "sha256": "298bee831785cb2ccf07bc1ed57b2cf2a8b1857662484adcc5cbf4cc30bb0905"
+    "rbxasset://AurumQuick/Quick_Light0.mesh": {
+      "assetId": "114774105031442",
+      "sha256": "669c294a00a193b4002f708bbac9c2718dc918fa5050d0efc72e798964a97dc3"
     },
     "rbxasset://AurumRanks/ScoreBody0.mesh": {
       "assetId": "119401518397211",
@@ -656,18 +1984,6 @@
     "rbxasset://AurumRanks/ScoreMetal0.mesh": {
       "assetId": "74402703678578",
       "sha256": "88919cd62d95eb19a36a442b8504a7ea801b1d9f6a31c9f93e55f104f183eb62"
-    },
-    "rbxasset://AurumRecords/ChampionsBody0.mesh": {
-      "assetId": "127895446587166",
-      "sha256": "5945eb5298a76aff0a03c5e23c3c4a4ebda8e6aa807517944718b8054d856a50"
-    },
-    "rbxasset://AurumRecords/ChampionsGlow0.mesh": {
-      "assetId": "126075014906710",
-      "sha256": "a440b47a95b8965dce0453fc3c055a2e16df47d10aec00326ce469e2d827a28a"
-    },
-    "rbxasset://AurumRecords/ChampionsMetal0.mesh": {
-      "assetId": "107368797931433",
-      "sha256": "fa199c50830c4e4f9986f391ce5c541a93d4490bee168c33db0a5fb1a46ca254"
     },
     "rbxasset://AurumRecords/FacadeBody0.mesh": {
       "assetId": "101494294688208",
@@ -692,6 +2008,14 @@
     "rbxasset://AurumRecords/ScoreMetal0.mesh": {
       "assetId": "83069022325679",
       "sha256": "b8fc4e82d3f3e6e4a276b40aa47627f21d17b6cbd1050b8befd2b8e32e74ad6e"
+    },
+    "rbxasset://AurumSeat/Lift_Base0.mesh": {
+      "assetId": "108927156974995",
+      "sha256": "ce4bf9516aca6d54beabda6fc94ddc905651a8e9639bb8d40440fab2349ef41e"
+    },
+    "rbxasset://AurumSeat/Lift_Light0.mesh": {
+      "assetId": "90918305534016",
+      "sha256": "93be1f5e5e842dea29d4905d8edeae479c3059e77fe4bbaa0edf0e71ce5c9cc3"
     },
     "rbxasset://AurumShore/CascadeBlue.mesh": {
       "assetId": "79595698486302",
@@ -804,6 +2128,14 @@
     "rbxasset://AurumShore/Stone23.mesh": {
       "assetId": "108500362978574",
       "sha256": "9624824c7b6f43d86fa093b4dbcebe4f6fe5726ce70055e66a57c39aa5033385"
+    },
+    "rbxasset://AurumSolid14/Terrace_Base0.mesh": {
+      "assetId": "89251111441264",
+      "sha256": "f9934aee6ebdf3e358e5111ad847627af8f2eac413d439b9a0f0288e3fc32ef6"
+    },
+    "rbxasset://AurumSolid14/Terrace_Metal0.mesh": {
+      "assetId": "101973341989310",
+      "sha256": "5443ea012f3f00cd37331ade0a5bd604b17fb721c4425fdf5968457e696b5e59"
     },
     "rbxasset://AurumSteps/FacadeBody0.mesh": {
       "assetId": "77788493162379",
