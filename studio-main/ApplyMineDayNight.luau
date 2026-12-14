@@ -1,6 +1,15 @@
 -- Run in the mine's Studio command bar in Edit mode.
 assert(game.PlaceId == 101836088541822 and game.GameId == 10785962084)
 assert(not game:GetService("RunService"):IsRunning())
+local Lighting = game:GetService("Lighting")
+local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+sky.Name = "MineSky"
+sky.CelestialBodiesShown = true
+sky.SunAngularSize = 17
+sky.MoonAngularSize = 14
+sky.StarCount = 650
+sky.Parent = Lighting
+
 local scripts = game.StarterPlayer.StarterPlayerScripts
 local client = scripts:FindFirstChild("MineDayNight") or Instance.new("LocalScript")
 assert(client:IsA("LocalScript"))
