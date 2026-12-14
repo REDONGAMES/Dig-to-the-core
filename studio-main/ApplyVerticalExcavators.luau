@@ -62,8 +62,8 @@ local function prepare(plot)
     assert(math.abs(front:Dot(up)) < .01, "Check imported axes")
     -- In the source GLB the body base is at Y=0 and the drill bit extends
     -- below it. Align the base, not the tip, to the surface of the sand.
-    local scale = length / 10.43
-    local base = shaft.Position - up * (1.2558 * scale) - front * (4.586 * scale)
+    local scale = length / 10.42809677
+    local base = shaft.Position - up * ((shaft.Position-body.Position):Dot(up) + body.Size.Y/2) - front * (4.586 * scale)
     local from = CFrame.lookAlong(base,front,up)
     local to = CFrame.lookAlong(ground.Position,forward)
     model:PivotTo(to * from:Inverse() * model:GetPivot())

@@ -1,0 +1,20 @@
+{
+  "source": "V1_Iron.glb",
+  "template": "ServerStorage.V1_Iron",
+  "textures": {
+    "color": "rbxassetid://79246604168367",
+    "metalness": "rbxassetid://90328969370550",
+    "roughness": "rbxassetid://109893057116912"
+  },
+  "meshes": {
+    "V1_Iron_Ring10": "rbxassetid://76715348666015",
+    "V1_Iron_Ring50": "rbxassetid://79543770101154",
+    "V1_Iron_Ring20": "rbxassetid://79224582792412",
+    "V1_Iron_Shaft0": "rbxassetid://132169317984741",
+    "V1_Iron_Motor0": "rbxassetid://106263275302921",
+    "V1_Iron_Body0": "rbxassetid://92832509705345",
+    "V1_Iron_Ring40": "rbxassetid://123411422676373",
+    "V1_Iron_Ring30": "rbxassetid://111049305501082",
+    "V1_Iron_Bit0": "rbxassetid://71503770967472"
+  }
+}
