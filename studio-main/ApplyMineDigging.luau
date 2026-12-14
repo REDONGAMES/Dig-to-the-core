@@ -122,14 +122,23 @@ local deposits = require(script:WaitForChild("DepositLayout"))
 -- Keep the palette local to this mine, without recoloring the surface map.
 local slots={}
 local slot=23
-for _,layer in ipairs(scale.Layers) do
+for _,layer in ipairs({scale.Palette.Soil,scale.Palette.Stone,scale.Palette.Upper,scale.Palette.Lower,scale.Palette.Iron}) do
     if not layer.liquid then
         while slot<=62 and terrain:GetMaterialSlot(slot) do slot+=1 end
         assert(slot<=62,"No free terrain material slot")
-        terrain:SetMaterialSlot(slot,Enum.Material.Concrete,"",Color3.fromHex(layer.hex))
+        terrain:SetMaterialSlot(slot,layer.material,"",Color3.fromHex(layer.hex))
         slots[layer]=slot
         slot+=1
     end
+end
+
+-- Use continuous coordinates across chunk boundaries. The seed stays server-side.
+local function surfaceAt(depth)
+    if depth<scale.Layers[1].bottom then return scale.Palette.Soil end
+    if depth<scale.MantleSplit then return scale.Palette.Upper end
+    if depth<liquidTop then return scale.Palette.Lower end
+    if depth<liquidBottom then return scale.Palette.Liquid end
+    return scale.Palette.Iron
 end
 
 local function fillSection(m,top,height)
@@ -143,8 +152,19 @@ local function fillSection(m,top,height)
         for y=1,height/4 do
             -- Roblox voxel rows run from the bottom towards the surface.
             local depth=top+height-4*y
-            local layer=scale.layerAt(depth)
-            indices[x][y]=table.create(width,slots[layer] or 0)
+            local layer=surfaceAt(depth+2)
+            local row=table.create(width,slots[layer] or 0)
+            if layer==scale.Palette.Soil and depth>=16 then
+                local seed=m.seed
+                local u=(m.cx-radius+4*x)/34+(seed%997)
+                local v=depth/23+(math.floor(seed/997)%997)
+                local w=(m.cz-radius)/34+(math.floor(seed/994009)%997)
+                local threshold=.49-.98*(depth-16)/(scale.Layers[1].bottom-16)
+                for z=1,width do
+                    if math.noise(u,v,w+4*z/34)>threshold then row[z]=slots[scale.Palette.Stone] end
+                end
+            end
+            indices[x][y]=row
             solid[x][y]=table.create(width,layer.liquid and 0 or (depth==0 and .5 or 1))
             water[x][y]=table.create(width,layer.liquid and 1 or 0)
         end
@@ -491,14 +511,31 @@ local mouse = player:GetMouse()
 local layers=game.ReplicatedStorage:WaitForChild("MineScale")
 local scale=require(layers)
 local terrain=workspace.Terrain
+-- Some renderers use the base tint even for custom terrain slots.
+-- Mirror it only while visiting a mine and restore the prior map palette on exit.
+local originalTints
+local function setMinePalette(active)
+    if active and not originalTints then
+        originalTints={}
+        for _,entry in pairs(scale.Palette) do
+            if not entry.liquid then
+                originalTints[entry.material]=terrain:GetMaterialColor(entry.material)
+                terrain:SetMaterialColor(entry.material,Color3.fromHex(entry.hex))
+            end
+        end
+    elseif not active and originalTints then
+        for material,color in pairs(originalTints) do terrain:SetMaterialColor(material,color) end
+        originalTints=nil
+    end
+end
 local waterDefaults
 local function setLiquidView(enabled)
     if enabled and not waterDefaults then
         waterDefaults={terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize}
         terrain.WaterColor=Color3.fromHex(scale.Layers[3].hex)
-        terrain.WaterTransparency=.32
-        terrain.WaterReflectance=.28
-        terrain.WaterWaveSize=.16
+        terrain.WaterTransparency=.18
+        terrain.WaterReflectance=.13
+        terrain.WaterWaveSize=.22
     elseif not enabled and waterDefaults then
         terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize=table.unpack(waterDefaults)
         waterDefaults=nil
@@ -563,6 +600,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
     local root = ch and ch:FindFirstChild("HumanoidRootPart")
     gui.Enabled = root~=nil and player:GetAttribute("Site")~=nil
     local depth=root and -root.Position.Y or 0
+    setMinePalette(gui.Enabled)
     setLiquidView(gui.Enabled and depth>=scale.Layers[2].bottom-100 and depth<=scale.Layers[3].bottom+100)
     if not gui.Enabled then return end
     local active = ch:FindFirstChild("마스터 곡괭이")
