@@ -557,13 +557,6 @@ game:GetService("RunService").Heartbeat:Connect(function()
     local depth=root and -root.Position.Y or 0
     setLiquidView(gui.Enabled and depth>=scale.Layers[2].bottom-100 and depth<=scale.Layers[3].bottom+100)
     if not gui.Enabled then return end
-    if not root:FindFirstChild("MineLamp") then
-        local lamp = Instance.new("PointLight")
-        lamp.Name = "MineLamp"
-        lamp.Range = 32
-        lamp.Brightness = 1.6
-        lamp.Parent = root
-    end
     local active = ch:FindFirstChild("마스터 곡괭이")
     local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
     if hud and hud:GetAttribute("Modal") then reset() down.Visible=false return end
