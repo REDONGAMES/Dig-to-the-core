@@ -76,8 +76,11 @@ end
 end
 
 local function updateClient(s)
+    -- Apply the new defaults to existing installations as well as fresh ones.
+    s = s:gsub("local spray=music%('Spray',%.11,", "local spray=music('Spray',.5,", 1)
+    s = s:gsub('(Name="Plaza_Express"[^\n]-Volume=)%.23}', '%1.5}', 1)
     if s:find("rbxassetid://126287597408414", 1, true) and s:find("MineStatus", 1, true) then return s end
-    s = replace(s, "local bg=music('Coral',.23)", [==[local bg=mk("Sound",game.SoundService,{Name="Plaza_Express",SoundId="rbxassetid://126287597408414",Looped=true,Volume=.23})
+    s = replace(s, "local bg=music('Coral',.23)", [==[local bg=mk("Sound",game.SoundService,{Name="Plaza_Express",SoundId="rbxassetid://126287597408414",Looped=true,Volume=.5})
 bg:Play()]==])
     s = replace(s, "row(key=='Quick' and '빈 부지가 있는 서버로 출발해요' or '연결된 채굴 서버가 없어요',184,white,19)", "row(key=='Quick' and '드릴을 타고 채굴장으로 출발해요' or '공개 채굴장에 자동으로 연결해요',184,white,19)")
     s = replace(s, "채굴 서버   ·   최대 4명", "채굴장   ·   부지 4곳")
