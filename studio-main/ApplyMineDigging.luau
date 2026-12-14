@@ -64,7 +64,9 @@ local digServer = stage(game.ServerScriptService, "Script", "DigServer", [===[lo
 local Players = game:GetService("Players")
 local core = workspace:WaitForChild("Core52")
 local terrain = workspace.Terrain
-local DEPTH, STEP, HALF = require(game:GetService("ReplicatedStorage"):WaitForChild("MineScale")).Studs, 64, 75
+local scale = require(game:GetService("ReplicatedStorage"):WaitForChild("MineScale"))
+local DEPTH, STEP, HALF = scale.Studs, 64, 75
+local liquidTop,liquidBottom=scale.Layers[2].bottom,scale.Layers[3].bottom
 assert(not workspace.FallHeightEnabled or workspace.FallenPartsDestroyHeight < -DEPTH-10,
     "Set Workspace.FallenPartsDestroyHeight = -20500 in Studio first")
 local rulesModule = script.Parent:FindFirstChild("PlotRules")
@@ -117,27 +119,42 @@ local function split(part, holes)
 end
 
 local deposits = require(script:WaitForChild("DepositLayout"))
--- Half-fill the top 4-stud layer to align the surface with Y=0.
-local function levelSurface(m)
-    local region=Region3.new(V(m.cx-76,-4,m.cz-76),V(m.cx+76,0,m.cz+76))
-    local mat,occ=terrain:ReadVoxels(region,4)
-    for _,plane in ipairs(occ) do
-        for z in ipairs(plane[1]) do
-            plane[1][z]=math.min(plane[1][z],0.5)
+-- Keep the palette local to this mine, without recoloring the surface map.
+local slots={}
+local slot=23
+for _,layer in ipairs(scale.Layers) do
+    if not layer.liquid then
+        while slot<=62 and terrain:GetMaterialSlot(slot) do slot+=1 end
+        assert(slot<=62,"No free terrain material slot")
+        terrain:SetMaterialSlot(slot,Enum.Material.Concrete,"",Color3.fromHex(layer.hex))
+        slots[layer]=slot
+        slot+=1
+    end
+end
+
+local function fillSection(m,top,height)
+    local region=Region3.new(V(m.cx-76,-top-height,m.cz-76),V(m.cx+76,-top,m.cz+76))
+    local indices,solid,water={},{},{}
+    for x=1,38 do
+        indices[x],solid[x],water[x]={},{},{}
+        for y=1,height/4 do
+            -- Roblox voxel rows run from the bottom towards the surface.
+            local depth=top+height-4*y
+            local layer=scale.layerAt(depth)
+            indices[x][y]=table.create(38,slots[layer] or 0)
+            solid[x][y]=table.create(38,layer.liquid and 0 or (depth==0 and .5 or 1))
+            water[x][y]=table.create(38,layer.liquid and 1 or 0)
         end
     end
-    terrain:WriteVoxels(region,4,mat,occ)
+    terrain:WriteVoxelChannels(region,4,{
+        SolidMaterialIndex=indices,SolidOccupancy=solid,LiquidOccupancy=water
+    })
 end
 
 local function extend(m, depth)
     while m.loaded < math.min(DEPTH,depth+STEP) do
         local height = math.min(STEP,DEPTH-m.loaded)
-        local y = -m.loaded-height/2
-        local material = m.loaded < 64 and Enum.Material.Ground or
-            (m.loaded < 6400 and Enum.Material.Rock or
-            (m.loaded < 12800 and Enum.Material.Slate or Enum.Material.Basalt))
-        terrain:FillBlock(CFrame.new(m.cx,y,m.cz),V(152,height,152),material)
-        if m.loaded==0 then levelSurface(m) end
+        fillSection(m,m.loaded,height)
         deposits.generate(m,m.loaded/STEP,height)
         m.loaded += height
     end
@@ -202,6 +219,24 @@ for _,m in ipairs(all) do
     end)
 end
 
+-- Swimmers can cross the liquid without swinging. Prefetch only from loaded cells.
+task.spawn(function()
+    while task.wait(.25) do
+        for _,player in ipairs(Players:GetPlayers()) do
+            local m=mines[player:GetAttribute("Site")]
+            local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+            if m and root and m.plot:GetAttribute("Occupant")==player.Name then
+                local p=root.Position
+                local d=-p.Y
+                if d>=liquidTop-16 and d<=liquidBottom and d<=m.loaded
+                    and math.abs(p.X-m.x)<=HALF and math.abs(p.Z-m.z)<=HALF then
+                    extend(m,d)
+                end
+            end
+        end
+    end
+end)
+
 local function excavate(m, hit, player)
     local pos = hit.Position
     if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y < -DEPTH then return 0 end
@@ -210,11 +245,14 @@ local function excavate(m, hit, player)
     local delta = V(8,8,8)
     local region = Region3.new(center-delta,center+delta):ExpandToGrid(4)
     local origin = region.CFrame.Position-region.Size/2
-    local materials, occupancy = terrain:ReadVoxels(region,4)
+    local cells=terrain:ReadVoxelChannels(region,4,{"SolidMaterialIndex","SolidOccupancy","LiquidOccupancy"})
+    local occupancy=cells.SolidOccupancy
     local volume,deepest = 0,0
     for x,plane in ipairs(occupancy) do
         for y,row in ipairs(plane) do
-            for z,old in ipairs(row) do
+            for z,amount in ipairs(row) do
+                local liquid=cells.LiquidOccupancy[x][y][z]>0
+                local old=liquid and cells.LiquidOccupancy[x][y][z] or amount
                 local point = origin+V(x-.5,y-.5,z-.5)*4
                 if old>0 and point.Y<0 and point.Y > -DEPTH
                     and math.abs(point.X-m.x)<=HALF and math.abs(point.Z-m.z)<=HALF then
@@ -224,14 +262,19 @@ local function excavate(m, hit, player)
                         deepest=math.max(deepest,math.floor(-point.Y+2-4*left))
                     end
                     volume += (old-left)*64
-                    row[z] = left
-                    if left==0 then materials[x][y][z] = Enum.Material.Air end
+                    if liquid then
+                        cells.LiquidOccupancy[x][y][z]=left
+                    else
+                        row[z]=left
+                        if left==0 then cells.SolidMaterialIndex[x][y][z]=0 end
+                    end
                 end
             end
         end
     end
     if volume>0 then
-        terrain:WriteVoxels(region,4,materials,occupancy)
+        terrain:WriteVoxelChannels(region,4,{SolidMaterialIndex=cells.SolidMaterialIndex,
+            SolidOccupancy=occupancy,LiquidOccupancy=cells.LiquidOccupancy})
         hud.RecordDig(player,deepest)
         deposits.reveal(m,center,player)
     end
@@ -261,6 +304,11 @@ remote.OnServerEvent:Connect(function(player,target)
     params.FilterType = Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances = {ch}
     local hit = workspace:Raycast(pos,dir.Unit*16,params)
+    -- A ray starting underwater may have no intersection within reach.
+    if -pos.Y>=liquidTop and -pos.Y<liquidBottom and -pos.Y<=m.loaded
+        and (not hit or hit.Distance>6) then
+        hit={Instance=terrain,Position=pos+dir.Unit*5,Normal=-dir.Unit}
+    end
     if not hit or hit.Instance~=terrain then return end
     if not player:GetAttribute("HUD16State") then return end
     local volume = excavate(m,hit,player)
@@ -432,6 +480,22 @@ stage(game.StarterPlayer.StarterPlayerScripts, "LocalScript", "DigClient", [===[
 local input = game:GetService("UserInputService")
 local remote = game.ReplicatedStorage:WaitForChild("Dig19200")
 local mouse = player:GetMouse()
+local layers=game.ReplicatedStorage:WaitForChild("MineScale")
+local scale=require(layers)
+local terrain=workspace.Terrain
+local waterDefaults
+local function setLiquidView(enabled)
+    if enabled and not waterDefaults then
+        waterDefaults={terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize}
+        terrain.WaterColor=Color3.fromHex(scale.Layers[3].hex)
+        terrain.WaterTransparency=.32
+        terrain.WaterReflectance=.28
+        terrain.WaterWaveSize=.16
+    elseif not enabled and waterDefaults then
+        terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize=table.unpack(waterDefaults)
+        waterDefaults=nil
+    end
+end
 local gui = Instance.new("ScreenGui")
 gui.Name = "DigHUD"
 gui.ResetOnSpawn = false
@@ -490,6 +554,8 @@ game:GetService("RunService").Heartbeat:Connect(function()
     local ch = player.Character
     local root = ch and ch:FindFirstChild("HumanoidRootPart")
     gui.Enabled = root~=nil and player:GetAttribute("Site")~=nil
+    local depth=root and -root.Position.Y or 0
+    setLiquidView(gui.Enabled and depth>=scale.Layers[2].bottom-100 and depth<=scale.Layers[3].bottom+100)
     if not gui.Enabled then return end
     if not root:FindFirstChild("MineLamp") then
         local lamp = Instance.new("PointLight")

@@ -380,6 +380,13 @@ ui.Enabled=false
 ui.Parent=root
 local scaleDepth=require(game:GetService("ReplicatedStorage"):WaitForChild("MineScale"))
 local total=scaleDepth.Studs
+local zones={}
+for i,layer in ipairs(scaleDepth.Layers) do zones[i]={layer.bottom,layer.name,layer.hex} end
+local function zone(m)
+ for _,v in ipairs(zones) do if m<=v[1] then return v[2] end end
+ return "내핵"
+end
+local layerText
 local best=0
 local coins,gems,ores=0,0,{}
 local lastClick=-1
@@ -916,13 +923,19 @@ local function depthGauge()
  local p=btn(canvas,"Depth",w-inset-52*size,top,60,trackLength+40,function() show("깊이") end)
  obj("UIScale",p,{Scale=size})
  rect(p,14,10,38,trackLength+19,DARK,11)
- local layers={"9F673C","75442E","62514B","454459","622D32","BB4121","FA8125"}
- for i,c in ipairs(layers) do
-  local y=18+math.floor((i-1)*trackLength/7)
-  local dh=math.ceil(trackLength/7)
-  rect(p,18,y,30,dh+1,c)
-  rect(p,20+i%3*5,y+3,7,4,(i>4 and "FFAE36" or "D8BB95"),1,13,.34)
-  if dh>=18 then rect(p,35-i%2*9,y+dh-9,8,5,DARK,1,-16,.55) end
+ local start=0
+ for i,v in ipairs(zones) do
+  local stop=math.round(trackLength*v[1]/total)
+  local y=18+start
+  local dh=stop-start
+  local band=rect(p,18,y,30,dh,v[3])
+  band.Name=v[2]
+  if i>1 then rect(p,18,y,30,2,GOLD,0,0,.15) end
+  for j=5,dh-6,20 do
+   rect(p,20+(i+math.floor(j/20))%3*5,y+j,7,4,(i>2 and "FFAE36" or "D8BB95"),1,13,.34)
+   if j+12<dh then rect(p,35-i%2*9,y+j+8,8,4,DARK,1,-16,.55) end
+  end
+  start=stop
  end
  for i=1,9 do
   local width=i==5 and 12 or 6
@@ -944,7 +957,8 @@ local function depthGauge()
  rect(flag,53,25,71,4,CYAN,2)
  dot(flag,0,-6,66,DARK);dot(flag,3,-3,60,"49707A");dot(flag,5,-1,56,NAVY)
  depthText=text(flag,"0",2,5,62,29,17,WHITE)
- text(flag,"km",12,31,42,17,13,CYAN)
+ layerText=text(flag,"지각 km",3,30,60,18,11,CYAN)
+ layerText.Name="CurrentLayer"
  portraitMarker(flag)
 end
 local function book()
@@ -1245,16 +1259,17 @@ local function popup()
   rect(globe,75,15,4,62,DARK,1)
   local pin=rect(globe,70,8,14,14)
   rect(pin,0,0,14,14,DARK,2,45);rect(pin,3,3,8,8,CYAN,1,45)
-  text(a,"최대 굴착 깊이",184,75,219,26,15,"C2D5D9")
+  local currentTitle=text(a,"현재 깊이",184,75,219,26,15,"C2D5D9")
   local depth=text(a,"",184,99,219,44,29)
   rect(a,201,153,185,14,DARK,6)
   local fill=rect(a,204,156,1,8,CYAN,4)
-  local ratio=text(a,"",184,172,219,27,18,CYAN)
+  local ratio=text(a,"",184,172,219,27,15,CYAN)
   local remain=text(a,"",184,201,219,26,15)
   refreshCore=function(f)
-   pin.Position=off(70,8+62*f)
-   depth.Text=scaleDepth.format(best).." km"
-   ratio.Text=percentText.Text.."  /  "..scaleDepth.format(total).." km"
+   pin.Position=off(70,8+62*(prev or 0)/total)
+   currentTitle.Text="현재 깊이  ·  "..zone(prev or 0)
+   depth.Text=scaleDepth.format(prev or 0).." km"
+   ratio.Text="최고 "..scaleDepth.format(best).." km  ·  "..percentText.Text
    fill.Visible=f>0;fill.Size=off(179*f,8)
    remain.Text=best>=total and "지구 중심 도착" or "중심까지 "..scaleDepth.format(total-best).." km"
   end
@@ -1267,17 +1282,19 @@ local function distance()
 end
 local function update()
  if not flag then return end
- local d=distance()
+ local d=math.clamp(distance(),0,total)
  local record=math.clamp(me:GetAttribute("BestDigDepth") or 0,0,total)
- if prev~=record then
+ if prev~=d or best~=record then
   best=record
-  prev=record
+  prev=d
   local pct=math.clamp(best/total,0,1)
-  flag.Position=off(-80,-9+trackLength*pct)
+  flag.Position=off(-80,-9+trackLength*d/total)
   progressFill.Size=off(130*pct,8);progressFill.Visible=pct>0
-  depthText.Name="BestKilometers" percentText.Name="BestPercent"
-  depthText.Text=scaleDepth.format(best)
+  depthText.Name="CurrentKilometers" percentText.Name="BestPercent"
+  depthText.Text=scaleDepth.format(d)
+  layerText.Text=zone(d).." km"
   depthText.TextSize=#depthText.Text>=7 and 12 or #depthText.Text>=6 and 14 or 17
+  if #depthText.Text>=8 then depthText.TextSize=11 end
   percentText.Text=pct==0 and "0%" or pct>=1 and "100%" or pct<.0001 and "<0.01%" or string.format("%.2f%%",math.min(99.99,pct*100))
   if refreshCore then refreshCore(pct) end
  end
@@ -1365,6 +1382,19 @@ sync()
 ]===])
 
 stage(game.ReplicatedStorage, "ModuleScript", "MineScale", [===[local scale={Studs=20000, Kilometers=6400}
+-- Exclusive lower edge in studs. The final layer includes the core floor.
+scale.Layers={
+    {name="지각",bottom=2500,hex="9D6847"},
+    {name="맨틀",bottom=12000,hex="CB4834"},
+    {name="외핵",bottom=16000,hex="FF7419",liquid=true},
+    {name="내핵",bottom=scale.Studs,hex="FFD354"},
+}
+function scale.layerAt(depth)
+    for _,layer in ipairs(scale.Layers) do
+        if depth<layer.bottom then return layer end
+    end
+    return scale.Layers[#scale.Layers]
+end
 function scale.format(studs)
     local km=math.clamp(studs,0,scale.Studs)*scale.Kilometers/scale.Studs
     local formatted=string.format("%.2f",km):gsub("0+$",""):gsub("%.$","")
