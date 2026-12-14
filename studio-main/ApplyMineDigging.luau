@@ -1,0 +1,522 @@
+-- Run in the Studio command bar on the Team Create mine in Edit mode.
+assert(not game:GetService("RunService"):IsRunning(), "Stop play first")
+assert(game.PlaceId == 101836088541822 and game.GameId == 10785962084, "Wrong place")
+local core = assert(workspace:FindFirstChild("Core52"), "Missing Core52")
+local server = game:GetService("ServerScriptService")
+local shared = game:GetService("ReplicatedStorage")
+local pending = {}
+local function normalized(source)
+    return (source:gsub("\r\n", "\n"):gsub("^\n", ""):gsub("[ \t]+\n", "\n"))
+end
+local function stage(parent, class, name, source)
+    local current = parent:FindFirstChild(name)
+    assert(not current or current.ClassName == class, "Unexpected class for " .. name)
+    local item = current or Instance.new(class)
+    if not current then item.Name = name end
+    table.insert(pending, function()
+        if source and normalized(item.Source) ~= normalized(source) then item.Source = source end
+        if item:IsA("BaseScript") then item.Enabled = true end
+        if not current then item.Parent = parent end
+    end)
+    return item
+end
+assert(shared:FindFirstChild("MineScale") and server:FindFirstChild("HUDData"), "Run ApplyMineHUD first")
+assert(core:FindFirstChild("Foundation") and core:FindFirstChild("Plaza"), "Missing mine geometry")
+for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
+    local plot = core:FindFirstChild(id)
+    assert(plot and plot:FindFirstChild("DigSite") and (plot:FindFirstChild("Dune sand") or plot:FindFirstChild("Gravel")), id)
+end
+local function createPickaxe()
+    local tool=Instance.new("Tool")
+    tool.Name="마스터 곡괭이"
+    tool.CanBeDropped=false
+    tool.RequiresHandle=true
+    tool.ManualActivationOnly=true
+    tool.ToolTip="좌클릭 굴착  ·  F 발밑 파기  ·  R 지상 복귀"
+    tool:SetAttribute("MasterDig",true)
+    local head=workspace.Core52.Plaza:FindFirstChild("Twin steel head",true)
+    local shaft=head.Parent["Ash handle"]
+    local grip=Instance.new("Part")
+    grip.Name="Handle"
+    grip.Transparency=1
+    grip.Size=Vector3.new(.2,.2,.55)
+    grip.CanCollide=false grip.CanQuery=false grip.CanTouch=false grip.Massless=true
+    grip.Parent=tool
+    local base=shaft.Position:Lerp(head.Position,-.85)
+    local turn=CFrame.Angles(-math.pi/2,0,0)*CFrame.Angles(0,0,math.atan2(head.Position.X-shaft.Position.X,head.Position.Y-shaft.Position.Y))
+    for _,source in {head,shaft} do
+     local part=source:Clone()
+     part.Size=source.Size*.072
+     part.CFrame=turn*CFrame.new((source.Position-base)*.072)*source.CFrame.Rotation
+     part.Anchored=false part.CanCollide=false part.CanTouch=false part.CanQuery=false part.Massless=true
+     part.Parent=tool
+     local weld=Instance.new("WeldConstraint")
+     weld.Part0=grip weld.Part1=part weld.Parent=grip
+    end
+    return tool
+end
+local pickaxe = game.StarterPack:FindFirstChild("마스터 곡괭이")
+assert(not pickaxe or (pickaxe:IsA("Tool") and pickaxe:GetAttribute("MasterDig")), "Existing tool has a different role")
+local newTool = not pickaxe and createPickaxe()
+
+local digServer = stage(game.ServerScriptService, "Script", "DigServer", [===[local hud=require(game.ServerScriptService:WaitForChild("HUDData"))
+-- Core52 digging prototype. Runtime terrain only.
+local Players = game:GetService("Players")
+local core = workspace:WaitForChild("Core52")
+local terrain = workspace.Terrain
+local DEPTH, STEP, HALF = require(game:GetService("ReplicatedStorage"):WaitForChild("MineScale")).Studs, 64, 75
+assert(not workspace.FallHeightEnabled or workspace.FallenPartsDestroyHeight < -DEPTH-10,
+    "Set Workspace.FallenPartsDestroyHeight = -20500 in Studio first")
+local rulesModule = script.Parent:FindFirstChild("PlotRules")
+local rules = rulesModule and require(rulesModule)
+local remote = Instance.new("RemoteEvent")
+remote.Name = "Dig19200"
+local mines, timers = {}, {}
+local V = Vector3.new
+local function slab(parent, center, size, template)
+    local p = template and template:Clone() or Instance.new("Part")
+    p.Name = "MineBoundary"
+    p.Anchored = true
+    p.Size = size
+    p.CFrame = CFrame.new(center)
+    if not template then
+        p.Transparency = 1
+        p.CanQuery = true
+        p.CastShadow = false
+    end
+    p.Parent = parent
+    return p
+end
+
+-- Cut rectangular openings in the two overlapping floor layers.
+local function split(part, holes)
+    local c, h = part.Position, part.Size/2
+    local rects = {{c.X-h.X,c.Z-h.Z,c.X+h.X,c.Z+h.Z}}
+    for _,m in ipairs(holes) do
+        local nextRects = {}
+        local function add(x,z,u,w)
+            if u>x and w>z then table.insert(nextRects,{x,z,u,w}) end
+        end
+        for _,rect in ipairs(rects) do
+            local x,z,u,w = table.unpack(rect)
+            local a,b = math.max(x,m.x-HALF),math.max(z,m.z-HALF)
+            local d,e = math.min(u,m.x+HALF),math.min(w,m.z+HALF)
+            if a<d and b<e then
+                add(x,z,a,w) add(d,z,u,w) add(a,z,d,b) add(a,e,d,w)
+            else
+                add(x,z,u,w)
+            end
+        end
+        rects = nextRects
+    end
+    for _,r in ipairs(rects) do
+        local x,z,u,w = table.unpack(r)
+        slab(part.Parent,V((x+u)/2,c.Y,(z+w)/2),V(u-x,2*h.Y,w-z),part)
+    end
+    part.Transparency,part.CanCollide,part.CanQuery = 1,false,false
+end
+
+local deposits = require(script:WaitForChild("DepositLayout"))
+-- Half-fill the top 4-stud layer to align the surface with Y=0.
+local function levelSurface(m)
+    local region=Region3.new(V(m.cx-76,-4,m.cz-76),V(m.cx+76,0,m.cz+76))
+    local mat,occ=terrain:ReadVoxels(region,4)
+    for _,plane in ipairs(occ) do
+        for z in ipairs(plane[1]) do
+            plane[1][z]=math.min(plane[1][z],0.5)
+        end
+    end
+    terrain:WriteVoxels(region,4,mat,occ)
+end
+
+local function extend(m, depth)
+    while m.loaded < math.min(DEPTH,depth+STEP) do
+        local height = math.min(STEP,DEPTH-m.loaded)
+        local y = -m.loaded-height/2
+        local material = m.loaded < 64 and Enum.Material.Ground or
+            (m.loaded < 6400 and Enum.Material.Rock or
+            (m.loaded < 12800 and Enum.Material.Slate or Enum.Material.Basalt))
+        terrain:FillBlock(CFrame.new(m.cx,y,m.cz),V(152,height,152),material)
+        if m.loaded==0 then levelSurface(m) end
+        deposits.generate(m,m.loaded/STEP,height)
+        m.loaded += height
+    end
+end
+
+local all = {}
+for _,id in ipairs({"PlotA","PlotB","PlotC","PlotD"}) do
+    local p = core:WaitForChild(id)
+    local d = p.DigSite
+    local x,z = d.Position.X,d.Position.Z
+    local m = {x=x,z=z,cx=math.round(x/4)*4,cz=math.round(z/4)*4,loaded=0,plot=p}
+    m.base = assert(p:FindFirstChild("Dune sand") or p:FindFirstChild("Gravel"))
+    mines[id] = m
+    table.insert(all,m)
+end
+split(core.Foundation,all)
+for _,m in ipairs(all) do
+    local p = m.plot
+    deposits.init(m)
+    split(m.base,{m})
+    for _,v in ipairs(p:GetChildren()) do
+        if v.Name=="Soil" or v.Name=="DigSite" then
+            v.Transparency,v.CanCollide,v.CanQuery = 1,false,false
+        end
+    end
+    -- Keep the inner faces on the exact plot boundary. Only Terrain is excavated.
+    local thickness = 16
+    local function bedrock(center, size)
+        local part = slab(p,center,size)
+        part.Name = "MineWall"
+        part.Material = Enum.Material.Slate
+        part.Color = Color3.fromRGB(70,63,61)
+        part.Transparency = 0
+        part.CanCollide = true
+        part.CanQuery = true
+        part.CanTouch = false
+    end
+    for i=0,DEPTH-1,1200 do
+        local wall = math.min(1200,DEPTH-i)
+        local y = -i-wall/2
+        for _,sign in ipairs({-1,1}) do
+            local offset = sign*(HALF+thickness/2)
+            bedrock(V(m.x+offset,y,m.z),V(thickness,wall,2*(HALF+thickness)))
+            bedrock(V(m.x,y,m.z+offset),V(2*HALF,wall,thickness))
+        end
+    end
+    local floor = slab(p,V(m.x,-DEPTH-2,m.z),V(154,4,154))
+    floor.Transparency = 0
+    floor.Material = Enum.Material.Neon
+    floor.Color = Color3.fromRGB(255,125,45)
+    extend(m,0)
+    p:GetAttributeChangedSignal("Occupant"):Connect(function()
+        if p:GetAttribute("Occupant") ~= "" then return end
+        -- The next owner gets fresh ground. Rebuild deeper slices only on demand.
+        for start = 0,m.loaded-1,1024 do
+            local height = math.min(1024,m.loaded-start)
+            terrain:FillBlock(CFrame.new(m.cx,-start-height/2,m.cz),V(152,height,152),Enum.Material.Air)
+        end
+        deposits.reset(m)
+        m.loaded = 0
+        extend(m,0)
+    end)
+end
+
+local function excavate(m, hit, player)
+    local pos = hit.Position
+    if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y < -DEPTH then return 0 end
+    local center = pos-hit.Normal*1.8
+    extend(m,math.max(0,-center.Y))
+    local delta = V(8,8,8)
+    local region = Region3.new(center-delta,center+delta):ExpandToGrid(4)
+    local origin = region.CFrame.Position-region.Size/2
+    local materials, occupancy = terrain:ReadVoxels(region,4)
+    local volume,deepest = 0,0
+    for x,plane in ipairs(occupancy) do
+        for y,row in ipairs(plane) do
+            for z,old in ipairs(row) do
+                local point = origin+V(x-.5,y-.5,z-.5)*4
+                if old>0 and point.Y<0 and point.Y > -DEPTH
+                    and math.abs(point.X-m.x)<=HALF and math.abs(point.Z-m.z)<=HALF then
+                    local left = math.clamp(((point-center).Magnitude-4.5)/4,0,old)
+                    if left<old then
+                        -- Only a fully cleared bottom voxel can finish the mine.
+                        deepest=math.max(deepest,math.floor(-point.Y+2-4*left))
+                    end
+                    volume += (old-left)*64
+                    row[z] = left
+                    if left==0 then materials[x][y][z] = Enum.Material.Air end
+                end
+            end
+        end
+    end
+    if volume>0 then
+        terrain:WriteVoxels(region,4,materials,occupancy)
+        hud.RecordDig(player,deepest)
+        deposits.reveal(m,center,player)
+    end
+    return volume
+end
+
+remote.OnServerEvent:Connect(function(player,target)
+    local now = os.clock()
+    if now < (timers[player] or 0) then return end
+    timers[player] = now+.15
+    local m = mines[player:GetAttribute("Site")]
+    if not m or m.plot:GetAttribute("Occupant")~=player.Name then return end
+    if rules and rules.getOwnedSlot(player.UserId)~=m.plot then return end
+    local ch = player.Character
+    local root = ch and ch:FindFirstChild("HumanoidRootPart")
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    if not root or not hum or hum.Health<=0 then return end
+    if target=="home" then return end
+    local tool = ch:FindFirstChild("마스터 곡괭이")
+    if not tool or not tool:IsA("Tool") or not tool:GetAttribute("MasterDig") then return end
+    if typeof(target)~="Vector3" then return end
+    local pos = root.Position
+    if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF then return end
+    local dir = target-pos
+    if not (dir.Magnitude>.01 and dir.Magnitude<20) then return end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {ch}
+    local hit = workspace:Raycast(pos,dir.Unit*16,params)
+    if not hit or hit.Instance~=terrain then return end
+    if not player:GetAttribute("HUD16State") then return end
+    local volume = excavate(m,hit,player)
+    if volume>0 then player:SetAttribute("DugVolume",(player:GetAttribute("DugVolume") or 0)+volume) end
+end)
+Players.PlayerRemoving:Connect(function(player) timers[player]=nil end)
+remote.Parent = game.ReplicatedStorage
+
+local function setupMaster(player)
+    local function equip()
+        local ch = player.Character
+        if not ch or not player:GetAttribute("Site") then return end
+        local hum = ch:WaitForChild("Humanoid", 8)
+        local bag = player:WaitForChild("Backpack", 8)
+        if not hum or not bag or ch:FindFirstChild("마스터 곡괭이") then return end
+        local tool = bag:WaitForChild("마스터 곡괭이", 8)
+        if tool and tool:GetAttribute("MasterDig") and player.Character == ch and hum.Health > 0 then
+            hum:EquipTool(tool)
+        end
+    end
+    player.CharacterAdded:Connect(function() task.defer(equip) end)
+    player:GetAttributeChangedSignal("Site"):Connect(equip)
+    task.defer(equip)
+end
+Players.PlayerAdded:Connect(setupMaster)
+for _,player in ipairs(Players:GetPlayers()) do setupMaster(player) end]===])
+
+stage(digServer, "ModuleScript", "DepositLayout", [===[local hud=require(game.ServerScriptService:WaitForChild("HUDData"))
+-- Server-only deposit layouts. Depth is measured down from Y=0.
+local M = {}
+local ORES, RELICS = 160, 2
+local V, rgb = Vector3.new, Color3.fromRGB
+local colors = {Iron=rgb(169,121,92), Lapis=rgb(37,82,200), Emerald=rgb(17,182,124), Diamond=rgb(106,221,249)}
+local entropy, used = Random.new(), {}
+local function seed()
+    local n
+    repeat n=entropy:NextInteger(1,2000000000) until not used[n]
+    used[n]=true
+    return n
+end
+
+function M.init(m)
+    m.seed=seed()
+    m.layouts={}
+    m.deposits=Instance.new("Folder")
+    m.deposits.Name="Deposits"
+    m.deposits.Parent=m.plot
+end
+
+function M.reset(m)
+    m.deposits:ClearAllChildren()
+    m.layouts={}
+end
+
+function M.generate(m,index,height)
+    height=height or 64
+    local count=height/16*100
+    local relicCount=math.round(RELICS*height/64)
+    local oreCount=math.round(ORES*height/64)
+    if m.layouts[index] then return m.layouts[index] end
+    local rng=Random.new(m.seed*512+index)
+    local cells=table.create(count)
+    for i=1,count do cells[i]=i-1 end
+    rng:Shuffle(cells)
+    local entries={}
+    -- Sample across the full usable volume, including the drill axis.
+    for i=1,relicCount do
+        local pos
+        repeat
+            pos=V(m.x+rng:NextNumber(-71,71),-index*64-rng:NextNumber(5,height-5),m.z+rng:NextNumber(-71,71))
+        until i==1 or (pos-entries[1].pos).Magnitude>=8
+        entries[i]={name="Relic",pos=pos,scale=rng:NextNumber(.7,1.22),
+            angle=rng:NextNumber(0,2*math.pi),cell=400-i}
+    end
+    local ores=0
+    for _,cell in ipairs(cells) do
+        -- One object per cell. Jitter leaves >=8 studs between centers.
+        local x=(cell%10-4.5)*15+rng:NextNumber(-3.5,3.5)
+        local z=(math.floor(cell/10)%10-4.5)*15+rng:NextNumber(-3.5,3.5)
+        local depth=index*64+math.floor(cell/100)*16+8+rng:NextNumber(-3,3)
+        local pos=V(m.x+x,-depth,m.z+z)
+        if cell>=400-RELICS then continue end
+        if (pos-entries[1].pos).Magnitude<8 or (relicCount>1 and (pos-entries[2].pos).Magnitude<8) then continue end
+        local name
+        if ores<oreCount then
+            local roll=rng:NextNumber()
+            name=if roll<.52 then "Iron" elseif roll<.77 then "Lapis" elseif roll<.93 then "Emerald" else "Diamond"
+            ores+=1
+        end
+        if name then
+            table.insert(entries,{name=name,pos=V(m.x+x,-depth,m.z+z),
+                scale=rng:NextNumber(.7,1.22),angle=rng:NextNumber(0,2*math.pi),cell=cell})
+        end
+        if ores==oreCount then break end
+    end
+    m.layouts[index]=entries
+    return entries
+end
+
+local function render(m,e,index)
+    local object=Instance.new("Model")
+    object.Name=e.name
+    object:SetAttribute("Kind",if e.name=="Relic" then "Relic" else "Ore")
+    object:SetAttribute("DepositId",index*400+e.cell)
+    object:SetAttribute("SizeFactor",e.scale)
+    local base=CFrame.new(e.pos)*CFrame.Angles(.23,e.angle,-.19)
+    local function piece(name,size,offset,rotation,color,material,shape)
+        local p=Instance.new("Part")
+        p.Name=name
+        p.Anchored=true
+        p.CanCollide=false
+        p.CanQuery=false
+        p.CanTouch=false
+        p.CastShadow=false
+        p.Size=size*e.scale
+        p.Shape=shape or Enum.PartType.Block
+        p.CFrame=base*CFrame.new(offset*e.scale)*rotation
+        p.Color=color
+        p.Material=material
+        p.Parent=object
+    end
+    local zero=V(0,0,0)
+    local gold=rgb(242,174,51)
+    if e.name=="Relic" then
+        local side=CFrame.Angles(0,math.pi/2,0)
+        piece("Seal",V(.72,3.4,3.4),zero,side,gold,Enum.Material.Metal,Enum.PartType.Cylinder)
+        piece("Inlay",V(.84,2.8,2.8),zero,side,rgb(26,53,65),Enum.Material.Slate,Enum.PartType.Cylinder)
+        for i=0,7 do
+            local a=i*math.pi/4
+            piece("Rune",V(.16,.46,.96),V(math.sin(a),math.cos(a),0),CFrame.Angles(0,0,-a),gold,Enum.Material.Metal)
+        end
+        piece("Heart",V(.92,.92,1.12),zero,CFrame.Angles(0,0,math.pi/4),rgb(41,235,206),Enum.Material.Neon)
+    else
+        local color=colors[e.name]
+        local material=if e.name=="Iron" then Enum.Material.Metal else Enum.Material.SmoothPlastic
+        for i=-1,1 do
+            local height=if i==0 then 2.9 else 1.85
+            local rot=CFrame.Angles(.14*i,.36*i,-.49*i)
+            local offset=V(i*.85,-.25*math.abs(i),0)
+            piece("Crystal",V(1.35,height,1.4),offset,rot,color,material)
+            piece("Facet",V(.96,.96,1.25),offset+rot.UpVector*(height/2-.05),
+                rot*CFrame.Angles(0,0,math.pi/4),color:Lerp(Color3.new(1,1,1),.26),material)
+        end
+    end
+    object.Parent=m.deposits
+    e.model=object
+    e.spawned=true
+end
+
+function M.reveal(m,center,player)
+    local depth=-center.Y
+    for i=math.max(0,math.floor((depth-16)/64)),math.floor((depth+16)/64) do
+        local list=m.layouts[i]
+        if list then
+            for _,e in ipairs(list) do
+                if not e.collected then
+                    local distance=(e.pos-center).Magnitude
+                    if distance<=5.5 and player and hud.Collect(player,e) then
+                        if e.model then e.model:Destroy() e.model=nil end
+                    elseif not e.spawned and distance<=16 then render(m,e,i) end
+                end
+            end
+        end
+    end
+end
+return M]===])
+
+stage(game.StarterPlayer.StarterPlayerScripts, "LocalScript", "DigClient", [===[local player = game.Players.LocalPlayer
+local input = game:GetService("UserInputService")
+local remote = game.ReplicatedStorage:WaitForChild("Dig19200")
+local mouse = player:GetMouse()
+local gui = Instance.new("ScreenGui")
+gui.Name = "DigHUD"
+gui.ResetOnSpawn = false
+gui.Enabled = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local function widget(class, label, x, y, width)
+    local w = Instance.new(class)
+    w.AnchorPoint = Vector2.new(.5,0)
+    w.Position = UDim2.new(.5,x,0,y)
+    w.Size = UDim2.fromOffset(width,38)
+    w.BackgroundColor3 = Color3.fromRGB(19,36,42)
+    w.BackgroundTransparency = .08
+    w.TextColor3 = Color3.fromRGB(255,222,141)
+    w.Font = Enum.Font.GothamBold
+    w.TextSize = 15
+    w.Text = label
+    Instance.new("UICorner",w)
+    w.Parent = gui
+    return w
+end
+local display = widget("TextLabel","",0,6,296)
+local down = widget("TextButton","발밑 파기 [F]",-76,49,144)
+display.Visible=false
+down.Position=UDim2.new(.5,0,1,-58)
+local aim, drill, held = false,false,nil
+local function reset()
+    aim,drill,held = false,false,nil
+end
+
+down.InputBegan:Connect(function(key)
+    if key.UserInputType==Enum.UserInputType.Touch or key.UserInputType==Enum.UserInputType.MouseButton1 then held=key end
+end)
+input.InputBegan:Connect(function(key,used)
+    if used or not gui.Enabled then return end
+    if key.KeyCode==Enum.KeyCode.F then drill=true
+    elseif key.UserInputType==Enum.UserInputType.MouseButton1 then aim=true end
+end)
+input.InputEnded:Connect(function(key)
+    if key==held then held=nil end
+    if key.KeyCode==Enum.KeyCode.F then drill=false end
+    if key.UserInputType==Enum.UserInputType.MouseButton1 then aim=false held=nil end
+end)
+input.WindowFocusReleased:Connect(reset)
+player.CharacterAdded:Connect(reset)
+input.TouchTapInWorld:Connect(function(point,used)
+    if used or not gui.Enabled then return end
+    local ray = workspace.CurrentCamera:ViewportPointToRay(point.X,point.Y)
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {player.Character}
+    local hit = workspace:Raycast(ray.Origin,ray.Direction*100,params)
+    if hit then remote:FireServer(hit.Position) end
+end)
+local last = -1
+game:GetService("RunService").Heartbeat:Connect(function()
+    local ch = player.Character
+    local root = ch and ch:FindFirstChild("HumanoidRootPart")
+    gui.Enabled = root~=nil and player:GetAttribute("Site")~=nil
+    if not gui.Enabled then return end
+    if not root:FindFirstChild("MineLamp") then
+        local lamp = Instance.new("PointLight")
+        lamp.Name = "MineLamp"
+        lamp.Range = 32
+        lamp.Brightness = 1.6
+        lamp.Parent = root
+    end
+    local active = ch:FindFirstChild("마스터 곡괭이")
+    local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
+    if hud and hud:GetAttribute("Modal") then reset() down.Visible=false return end
+    down.Visible=active~=nil and input.TouchEnabled
+    if not active then
+        reset()
+        display.Text = "굴착하려면 마스터 곡괭이를 장착하세요"
+        return
+    end
+    -- FirstHUD displays the server's maximum excavated depth.
+    if os.clock()-last<.22 then return end
+    if drill or held then
+        remote:FireServer(root.Position-Vector3.yAxis*12)
+    elseif aim then
+        remote:FireServer(mouse.Hit.Position)
+    else return end
+    last = os.clock()
+end)]===])
+
+for _,apply in ipairs(pending) do apply() end
+workspace.FallenPartsDestroyHeight = -20500
+if newTool then newTool.Parent = game.StarterPack end
