@@ -1,0 +1,837 @@
+{
+  "placeId": "85006610134536",
+  "universeId": "10786765218",
+  "savedVersion": 8,
+  "sourceFile": "MAIN_LOBBY.rbxl",
+  "sourceSha256": "76FB9599AA75E35ABB5B29F448DA0BE79F3C184D4F2A3AA080A53BDFF3B446CC",
+  "meshes": {
+    "rbxasset://AurumLobby1/Atelier_Base0.mesh": {
+      "assetId": "72469612473542",
+      "sha256": "54b027255870efa2a553e61da821a3993aea5fb2773008362ec124ff91a82c65"
+    },
+    "rbxasset://AurumLobby1/Atelier_Light0.mesh": {
+      "assetId": "82076936425048",
+      "sha256": "cd089f1d46a9e9838eb62062a68cf5ec51e05e00f743e08cab97e949bd89adbe"
+    },
+    "rbxasset://AurumLobby1/Atelier_Metal0.mesh": {
+      "assetId": "122728041365694",
+      "sha256": "d5c5aa7f70b4edf57ac4ff368c2fbd24f22bdf87c6b2dbfb0f3e989db6001852"
+    },
+    "rbxasset://AurumLobby1/Atelier_Metal1.mesh": {
+      "assetId": "125065634763231",
+      "sha256": "d8713d4d4fc413513704fd07b8b849c21202a1d3cf5f20a8cc7f0819f8ff0bc5"
+    },
+    "rbxasset://AurumLobby1/Auger.mesh": {
+      "assetId": "88164871444378",
+      "sha256": "fcb85918a19bde13980679c27a7cf5dec8fad49a98ed9c99d2516be9dae6d28a"
+    },
+    "rbxasset://AurumLobby1/Beds_Base0.mesh": {
+      "assetId": "140066186422855",
+      "sha256": "4996eccf54b906354bebfc3ce43bd4c16b4218d5aac3c823132fe9199beed9e7"
+    },
+    "rbxasset://AurumLobby1/Beds_Base1.mesh": {
+      "assetId": "74332282463211",
+      "sha256": "1303610d4d95332b85c8ac98fa02c7d5047394155ad3c1b00d464fb528237651"
+    },
+    "rbxasset://AurumLobby1/Beds_Metal0.mesh": {
+      "assetId": "120879370103176",
+      "sha256": "67948fca6018d52fa9401f3819eaabeda6a846e345d80ebc51e09092ba0de979"
+    },
+    "rbxasset://AurumLobby1/Bench.mesh": {
+      "assetId": "129838272320803",
+      "sha256": "64da8d4616c29b924a333334428060a2f7161aad6bcfba32cdce023a54e22b4e"
+    },
+    "rbxasset://AurumLobby1/Bit_Base0.mesh": {
+      "assetId": "124309455067082",
+      "sha256": "ad9656ce1ecb22002badeed9624a094203ef65689f369206934121937dc4764f"
+    },
+    "rbxasset://AurumLobby1/Bit_Metal0.mesh": {
+      "assetId": "89389787363717",
+      "sha256": "703134fb3c89341c14e6ec54ee14ee6a48d1e1083ba22acbfed7648b14086d06"
+    },
+    "rbxasset://AurumLobby1/Bloom_Base0.mesh": {
+      "assetId": "137754293082471",
+      "sha256": "9c26ec1ae5999eb1402e6573bb4cc51087609378b8462c3b78270b3e31bd2e06"
+    },
+    "rbxasset://AurumLobby1/Browse_Base0.mesh": {
+      "assetId": "70777482591229",
+      "sha256": "1c547d1e35e5d7615122393d4f8625de627d31c9d80b5c0227d24ff33315b5b1"
+    },
+    "rbxasset://AurumLobby1/Browse_Light0.mesh": {
+      "assetId": "106397913166855",
+      "sha256": "dd877f1533844daea3b713d5b8dcef0d6dcf805c7d2cf19c265561170fb30d76"
+    },
+    "rbxasset://AurumLobby1/Browse_Metal0.mesh": {
+      "assetId": "106125448338600",
+      "sha256": "7a723968ba2f022bceb3472013e1ba2e8216eaf8462a207109911548dd701afe"
+    },
+    "rbxasset://AurumLobby1/Bush.mesh": {
+      "assetId": "122893982348522",
+      "sha256": "fd752141431cb42821203d280fbefee8eb5f636012fbbcdbf9a934dad9cf5749"
+    },
+    "rbxasset://AurumLobby1/Calendar_Base0.mesh": {
+      "assetId": "82346363810473",
+      "sha256": "61661d1215dcba750e54f333e790189cc917f15cd3cc4cec25a1a4242defac65"
+    },
+    "rbxasset://AurumLobby1/Calendar_Light0.mesh": {
+      "assetId": "102158012344679",
+      "sha256": "71eaa4688aa956740fe432a0a8dd173d4daba85c2d812878e2801fe9afeb3492"
+    },
+    "rbxasset://AurumLobby1/Calendar_Metal0.mesh": {
+      "assetId": "93766474359822",
+      "sha256": "93237c0b9b36cc8b5b7e8a694bb3c3644cb9d6c7adb584e193503799385f3cdc"
+    },
+    "rbxasset://AurumLobby1/Diggera.mesh": {
+      "assetId": "74402187729082",
+      "sha256": "80cdd569c8c7c06d8143d066730f49d847662c940cfe6d79a5e4cd32c066a7e9"
+    },
+    "rbxasset://AurumLobby1/Diggerb.mesh": {
+      "assetId": "103260717947924",
+      "sha256": "16190e25ce5db6878b86e11e34926e79305adfaa41e8327a8d920e99a4a2dabe"
+    },
+    "rbxasset://AurumLobby1/Door_Base0.mesh": {
+      "assetId": "129072842717240",
+      "sha256": "ad3e06a7115963b9c130f69201fffcc80f769d1f2afb755fc75ca01af92d4605"
+    },
+    "rbxasset://AurumLobby1/Door_Light0.mesh": {
+      "assetId": "127520248507530",
+      "sha256": "6b2b13dc8361237c1c5b6ca4ec438ad27c81e96bf40c84d5431c2c0f01d48074"
+    },
+    "rbxasset://AurumLobby1/Door_Metal0.mesh": {
+      "assetId": "118082978994182",
+      "sha256": "205fae97ea9414ac8f94df8d4ff5f416058adcd22813c457c64cad25f5184ba6"
+    },
+    "rbxasset://AurumLobby1/Ecliptic_Base0.mesh": {
+      "assetId": "121496425312516",
+      "sha256": "de5cdc94f6dfb93490f00ab11165b95044f4ce3181d530fafc2d11b6c36395a9"
+    },
+    "rbxasset://AurumLobby1/Ecliptic_Light0.mesh": {
+      "assetId": "85209605182608",
+      "sha256": "e70deebea8619bd88d760634acc1aec425423ece9e1c2de0d5e488782c415abf"
+    },
+    "rbxasset://AurumLobby1/Ecliptic_Metal0.mesh": {
+      "assetId": "117461786690854",
+      "sha256": "6de33e815aafd38ce679290cc90a5973d2102bd8f70c670586c93ddf14e1a4f4"
+    },
+    "rbxasset://AurumLobby1/Floral0_Base0.mesh": {
+      "assetId": "110785852911981",
+      "sha256": "08a500a9121cb049491585a8f74655e2f9400038607a5e81f96a659f80142a9a"
+    },
+    "rbxasset://AurumLobby1/Floral1_Base0.mesh": {
+      "assetId": "133036787283627",
+      "sha256": "de93f30dd54079fda0d3f09d19ecd3d216f42165ea1d357ac6a6d8221e14d4fe"
+    },
+    "rbxasset://AurumLobby1/Floral2_Base0.mesh": {
+      "assetId": "95583631932057",
+      "sha256": "9fbc6459f3018b56b8aebb0df7afafdfa5b533630d334eed981a8eb211d0c3e8"
+    },
+    "rbxasset://AurumLobby1/Floral3_Base0.mesh": {
+      "assetId": "128019442543487",
+      "sha256": "ef28899689ea9a042160847c4ffeab9bed09fac94aa49db7860b75fc31e9d9e8"
+    },
+    "rbxasset://AurumLobby1/Glow.mesh": {
+      "assetId": "119200411700082",
+      "sha256": "fcb0472c8ed62f28c7ca913eda19eda2a2e13009f59c7b7de08381870c695aff"
+    },
+    "rbxasset://AurumLobby1/Grass.mesh": {
+      "assetId": "123916185307087",
+      "sha256": "23858e8bfd2df4ddfa849717b741f67975d73d505fe16318d366fdcaf0c890d9"
+    },
+    "rbxasset://AurumLobby1/Gulls_Base0.mesh": {
+      "assetId": "137189955506197",
+      "sha256": "3df22d09c9165a613c2ab1c1e7a6c3f0ebf77d80c1ed5d084e3f94cec5fcac42"
+    },
+    "rbxasset://AurumLobby1/Lagoons_Base0.mesh": {
+      "assetId": "106739981765247",
+      "sha256": "853f3645c4e68d5d6194bb9f9aeccf8f5170decd28b3495cedf421233b083368"
+    },
+    "rbxasset://AurumLobby1/Lagoons_Metal0.mesh": {
+      "assetId": "90852328423629",
+      "sha256": "ab837ca1d67975563fe93346b604b99c55b272321bc4b99dfc9c193cee9e0c07"
+    },
+    "rbxasset://AurumLobby1/Lagoons_Water0.mesh": {
+      "assetId": "95634903983134",
+      "sha256": "a77cc2d7999d954e4a31a1b6329976d01f8ae9ded2217730da2469bde0ff4c8e"
+    },
+    "rbxasset://AurumLobby1/Lamp.mesh": {
+      "assetId": "114805363598816",
+      "sha256": "370f3da8740a90815e7ff09aadf234409870fe06fc20f4af74f7c548d743326c"
+    },
+    "rbxasset://AurumLobby1/Lift_Base0.mesh": {
+      "assetId": "79087178311641",
+      "sha256": "f3670ae9e26ad6b15382156fb20945c13ddae2a44f1f221eef5f6689a00deed8"
+    },
+    "rbxasset://AurumLobby1/Lift_Light0.mesh": {
+      "assetId": "131534302883992",
+      "sha256": "2e3c9cb5fc1c415a0a402bbc63d6d47e6110090691e918b73f5fe483376d8014"
+    },
+    "rbxasset://AurumLobby1/Lift_Metal0.mesh": {
+      "assetId": "116195811727357",
+      "sha256": "ad2212e5b178b9676481dba3d7785973559226b3d6af0a506546435ba5137436"
+    },
+    "rbxasset://AurumLobby1/Meridian_Base0.mesh": {
+      "assetId": "75082759183565",
+      "sha256": "78dfe6f96e44a00e531a21abc1f19e6887ab8dfe8c0c52732fbe2ba5e9e73aad"
+    },
+    "rbxasset://AurumLobby1/Meridian_Light0.mesh": {
+      "assetId": "89870108786204",
+      "sha256": "8d475d7281fa3569fcf7bcb8cb89dd1d44bd0b6ebaa9ecb75d75653224f96e32"
+    },
+    "rbxasset://AurumLobby1/Meridian_Metal0.mesh": {
+      "assetId": "87808641215144",
+      "sha256": "54c61d04db30adcd3e62b5137afbd1392c37a620e2d2c52c1ecfa14d270a3ec6"
+    },
+    "rbxasset://AurumLobby1/Mesas0_Base0.mesh": {
+      "assetId": "103931286848432",
+      "sha256": "0b55c234d6baf926083b225da06982de31c2cff3434115be5745b1b17cc50dde"
+    },
+    "rbxasset://AurumLobby1/Mesas1_Base0.mesh": {
+      "assetId": "87094874999448",
+      "sha256": "013777520bb51cb2aa6bc1305c27fd61259bcba5a945459f1797d5dfd6c21376"
+    },
+    "rbxasset://AurumLobby1/Mesas2_Base0.mesh": {
+      "assetId": "130652614927553",
+      "sha256": "e8ba2c256c64655844ffb22afbf7f1c10b8d5806baa4c4047ad2c5fc3373c3c6"
+    },
+    "rbxasset://AurumLobby1/Mesas3_Base0.mesh": {
+      "assetId": "135934299911872",
+      "sha256": "21b88a477f88ee280940533e320104ee73a343a5a952dba489ab27bf368caa03"
+    },
+    "rbxasset://AurumLobby1/PalmA.mesh": {
+      "assetId": "137878628554869",
+      "sha256": "b3702741df3b3c603af0e86b24ea513e1cc557ccd3269187783392591d4c76b3"
+    },
+    "rbxasset://AurumLobby1/PalmB.mesh": {
+      "assetId": "77137765901696",
+      "sha256": "cb3f51ec2a38fe3110dc2e3147ff64a817badf03670a84b9b6afaa99395bee5d"
+    },
+    "rbxasset://AurumLobby1/PalmC.mesh": {
+      "assetId": "137459365025951",
+      "sha256": "661d094b4ace3741e447155203e06b479048c7c9a5e4c11a995df050b0534681"
+    },
+    "rbxasset://AurumLobby1/PalmD.mesh": {
+      "assetId": "106622161638768",
+      "sha256": "cc4f5d6629fa2b918a730ce52295451de11677a512617464234dfeac2d56b1af"
+    },
+    "rbxasset://AurumLobby1/Pantheon_Base0.mesh": {
+      "assetId": "102676912394602",
+      "sha256": "dc1b879a48143034458b05e321adf83bf2aa2dd427f55d1ad506f509230e5aa0"
+    },
+    "rbxasset://AurumLobby1/Pantheon_Light0.mesh": {
+      "assetId": "93175034741852",
+      "sha256": "fca69b21a2da47fd2d8acd41d2736e3c693894a028adb7c13bf05f584a41da6e"
+    },
+    "rbxasset://AurumLobby1/Pantheon_Metal0.mesh": {
+      "assetId": "136785935498688",
+      "sha256": "c12f694d106ac1ada5aac9961471375efaf9e13b19a372ad0ba04c48864a8932"
+    },
+    "rbxasset://AurumLobby1/Pantheon_Metal1.mesh": {
+      "assetId": "133976651546408",
+      "sha256": "d7ed4e1210052c39952e2ed8e02095e0c6b2dcb5018de725e088dbcba021f251"
+    },
+    "rbxasset://AurumLobby1/Pantheon_Metal2.mesh": {
+      "assetId": "120967261763802",
+      "sha256": "6bff7d40015c2bd99b03ff7935c2cdc410f2e761e6ac3b5076120ee9aba0366b"
+    },
+    "rbxasset://AurumLobby1/Parterres_Base0.mesh": {
+      "assetId": "126448395683279",
+      "sha256": "c27352bd93f79f66d760ac8377fc82f810d681c56018fd3a3b0f076003002528"
+    },
+    "rbxasset://AurumLobby1/Parterres_Light0.mesh": {
+      "assetId": "92079082478465",
+      "sha256": "ddc97457ef31df6fdab6b2719aedba3775706c4afc3f97a4a42fd660edb99d81"
+    },
+    "rbxasset://AurumLobby1/Parterres_Metal0.mesh": {
+      "assetId": "86899346586985",
+      "sha256": "623f0b2265e0ed39c6d92d5f2aa7f696f57054951e2a65f0b2c9d2dec1ac9387"
+    },
+    "rbxasset://AurumLobby1/Party_Base0.mesh": {
+      "assetId": "116354602646536",
+      "sha256": "4dce08080d59a95aa4a24b0758c8cf534a6765af55362b57f41fc3d80cf348a3"
+    },
+    "rbxasset://AurumLobby1/Party_Light0.mesh": {
+      "assetId": "70775543084886",
+      "sha256": "27a65ff54375d27b351210d1519d6973cb1108d8c1a5cfe63de8eaf0a1b5cd0a"
+    },
+    "rbxasset://AurumLobby1/Party_Metal0.mesh": {
+      "assetId": "106125448338600",
+      "sha256": "7a723968ba2f022bceb3472013e1ba2e8216eaf8462a207109911548dd701afe"
+    },
+    "rbxasset://AurumLobby1/Pebble.mesh": {
+      "assetId": "135367725629468",
+      "sha256": "9e7503c066841a3f3f94ce5e80857d51f8a65887eba770f91ea7f784aee239f4"
+    },
+    "rbxasset://AurumLobby1/Pick.mesh": {
+      "assetId": "98586668116953",
+      "sha256": "0d92f2f5c836399fbff93f571f8b3bc0edeeadf90a31ac64ed1eadd1006f8083"
+    },
+    "rbxasset://AurumLobby1/Quarry_Base0.mesh": {
+      "assetId": "81204178792032",
+      "sha256": "33e5e49cfb72b61c4a60983f67c3217ce15cbc63751297b3cac3a7d09d4b70f1"
+    },
+    "rbxasset://AurumLobby1/Quick_Base0.mesh": {
+      "assetId": "100662935587036",
+      "sha256": "b6c2c8e0eeaabe9b0b99c017a582d43d53a20c2adaac2bc94ed7808dc7e9ab53"
+    },
+    "rbxasset://AurumLobby1/Quick_Light0.mesh": {
+      "assetId": "104447557268936",
+      "sha256": "5d0c6326d04b06198e4da47520410a99c40035ad60466382caf70e6df870fc8d"
+    },
+    "rbxasset://AurumLobby1/Quick_Metal0.mesh": {
+      "assetId": "120943097609935",
+      "sha256": "a9025c812f21302b897ea3985383f85665878033a4a6b1c08cdcd3065aecd7cc"
+    },
+    "rbxasset://AurumLobby1/Raila.mesh": {
+      "assetId": "95846050897164",
+      "sha256": "be96cd761dd0b0ab5c7f00351bfa1339111641310b306b7bd7532fa3e8fcfce7"
+    },
+    "rbxasset://AurumLobby1/Railb.mesh": {
+      "assetId": "130747360257511",
+      "sha256": "0168897c47a1a0647fa935b9135529c71041131c3adf99b7307d3e6c8a25a756"
+    },
+    "rbxasset://AurumLobby1/Rosette.mesh": {
+      "assetId": "118558102288531",
+      "sha256": "b46286946fd407c904cf71de74f830a78306a911f2a82941e322d2fdb3b30c91"
+    },
+    "rbxasset://AurumLobby1/Shovel.mesh": {
+      "assetId": "103431988032376",
+      "sha256": "6aa1f9e44c6bb0039ba9b51b616994d44ea500745073788128c2a12459ecd6c0"
+    },
+    "rbxasset://AurumLobby1/Spring_Base0.mesh": {
+      "assetId": "88936861982207",
+      "sha256": "87a346185f09fdd3380b2b424dea54cf5e6ea1b6a82960b4df68f07fb39357e9"
+    },
+    "rbxasset://AurumLobby1/Spring_Base1.mesh": {
+      "assetId": "127721104282352",
+      "sha256": "cfa51573d5dba87bee2c9547c0b8690b70854aff6413a9faebf1b1a01e80e7a5"
+    },
+    "rbxasset://AurumLobby1/Spring_Base2.mesh": {
+      "assetId": "109885215407749",
+      "sha256": "2f41ee75d12af0e593d97f6853aa68a6e99ac5d3351fe0afdd2fc4558ece8337"
+    },
+    "rbxasset://AurumLobby1/Spring_Light0.mesh": {
+      "assetId": "111511901955189",
+      "sha256": "0620fff8172fdf8f5eb97c39769a0fdc1817f80b84817e7cbcc8b27415216d73"
+    },
+    "rbxasset://AurumLobby1/Spring_Metal0.mesh": {
+      "assetId": "136752541385959",
+      "sha256": "d0aa99b4ec626ac0657e571460f913b734d4ef87f6b85b38d3174dd25e843a58"
+    },
+    "rbxasset://AurumLobby1/Spring_Water0.mesh": {
+      "assetId": "124759516262873",
+      "sha256": "383e68e46231e66df83458203d91f8a85146a3b01c0414f43d25931fea148255"
+    },
+    "rbxasset://AurumLobby1/Strata_Base0.mesh": {
+      "assetId": "122161795691686",
+      "sha256": "18bf348338ecf7171e30b37dbb292e88325f2874bbcd5b2cf0535fd39949819b"
+    },
+    "rbxasset://AurumLobby1/Strata_Base1.mesh": {
+      "assetId": "89443656992586",
+      "sha256": "18c5447b29f059458aa7fe46046a84972477102353524096c80213b4ae0f1b7d"
+    },
+    "rbxasset://AurumLobby1/Strata_Base2.mesh": {
+      "assetId": "72875588327470",
+      "sha256": "568ff0f92e1652bebbadceb287b194778402901be39977db832f5d6c40798859"
+    },
+    "rbxasset://AurumLobby1/Strata_Light0.mesh": {
+      "assetId": "120510213149642",
+      "sha256": "a3daba861c506893f17cc72e3ab8b78bc2490fcb7e3bfa7d3c70dd52e3778f0a"
+    },
+    "rbxasset://AurumLobby1/Strata_Metal0.mesh": {
+      "assetId": "90389695644290",
+      "sha256": "1980163d67f626cae61474a9e08b09e01cb3d5e4f885ea30b921887f412d6ec1"
+    },
+    "rbxasset://AurumLobby1/Tall.mesh": {
+      "assetId": "133405503708740",
+      "sha256": "bfb4b8df319cb76cebfb819f0876d3af75214c9951e36ff1e88b20e6c31a88b1"
+    },
+    "rbxasset://AurumLobby1/Terra_Base0.mesh": {
+      "assetId": "80836694639221",
+      "sha256": "1ab971b6990dca3158f1702e9f6291e0ffe89f4f68cfc0137046954dfd9ce55b"
+    },
+    "rbxasset://AurumLobby1/Terra_Light0.mesh": {
+      "assetId": "120775948768784",
+      "sha256": "071292515cc4a7cfb737ed6542bc1c8075601276c1b64a2f2c5a21422fc97032"
+    },
+    "rbxasset://AurumLobby1/Terra_Metal0.mesh": {
+      "assetId": "129590208060724",
+      "sha256": "0e8fbc545592081843e9fddfe94084cc1c932559422749c089d0b934e5a78d9a"
+    },
+    "rbxasset://AurumLobby1/Terrace_Base0.mesh": {
+      "assetId": "123116815644096",
+      "sha256": "fa392fadc340f4636be55302447a379decf1bd1ba92b232a822304bfbd4dd220"
+    },
+    "rbxasset://AurumLobby1/Terrace_Base1.mesh": {
+      "assetId": "140239349131727",
+      "sha256": "7c12799154c43c9ca766babdb7a8b209bd1a66d875862dfdd409e30ccc570f26"
+    },
+    "rbxasset://AurumLobby1/Terrace_Base2.mesh": {
+      "assetId": "80189336945317",
+      "sha256": "dea2123c9d71313abb17d6af2f7e674a0a033449c383b92d42e12be4d19d20c5"
+    },
+    "rbxasset://AurumLobby1/Terrace_Base3.mesh": {
+      "assetId": "91069466880925",
+      "sha256": "91701651b7593978432141ece632e9464c69f470af849c9b4de16c2cc50da7a5"
+    },
+    "rbxasset://AurumLobby1/Terrace_Metal0.mesh": {
+      "assetId": "140522034869743",
+      "sha256": "50021cb243246209fda60d0e417b4fed039f5fba77ea0c7d78f174cd11c22a9e"
+    },
+    "rbxasset://AurumLobby1/Terrace_Metal1.mesh": {
+      "assetId": "100566623448686",
+      "sha256": "4cb7100526ca1b72c0fd2e783cb61b4abad6e5b46c422c09e350ddce11c0fdb1"
+    },
+    "rbxasset://AurumLobby1/Terrace_Metal2.mesh": {
+      "assetId": "85134420009157",
+      "sha256": "4911e7b7daeddf13e58886f25cd466c9e082b7913ddaf0b45613c78748b52623"
+    },
+    "rbxasset://AurumLobby1/Tower0_Base0.mesh": {
+      "assetId": "132443434119977",
+      "sha256": "c3e3c18bb578a82a1b2eac7e0c42a4cc117019dd6542aa04987ed567cf37141a"
+    },
+    "rbxasset://AurumLobby1/Tower0_Metal0.mesh": {
+      "assetId": "103500882470045",
+      "sha256": "007eb8fc9fd4f13d96e8c47f0df700e4b84af585304a80561364cfaf6e52babd"
+    },
+    "rbxasset://AurumLobby1/Tower0_Window0.mesh": {
+      "assetId": "139542796875980",
+      "sha256": "58ef080c53bb89d90ba81a0c1bbc9e87447249b9737a26dfbb3c7b73303e3917"
+    },
+    "rbxasset://AurumLobby1/Tower1_Base0.mesh": {
+      "assetId": "114076873103204",
+      "sha256": "bb38818e1f7a2c3dac41144b0fdc91e7b066dbcbddd1c11c551fddf916928562"
+    },
+    "rbxasset://AurumLobby1/Tower1_Light0.mesh": {
+      "assetId": "73981263628473",
+      "sha256": "512fcd0775a4d5b2283f2683712e13c6ce3e6b08e12910e6a8182c8ee5bb3ce7"
+    },
+    "rbxasset://AurumLobby1/Tower1_Metal0.mesh": {
+      "assetId": "111249846238162",
+      "sha256": "4ad1099789cb9b6fa8b18c3d09807145f0ab69fb5663749ccb9e1d1712055314"
+    },
+    "rbxasset://AurumLobby1/Tower1_Window0.mesh": {
+      "assetId": "120374486507122",
+      "sha256": "d48cfc63ddcffaf271abaa0b5d8b813dbfc4d6d813fd2d2749a75ed8ba740231"
+    },
+    "rbxasset://AurumLobby1/Tower2_Base0.mesh": {
+      "assetId": "117181454924904",
+      "sha256": "0c6390139b662d1eba976c9f3ba5edd7bfaca56c947315919d6c1bbb42ff3560"
+    },
+    "rbxasset://AurumLobby1/Tower2_Light0.mesh": {
+      "assetId": "73981263628473",
+      "sha256": "512fcd0775a4d5b2283f2683712e13c6ce3e6b08e12910e6a8182c8ee5bb3ce7"
+    },
+    "rbxasset://AurumLobby1/Tower2_Metal0.mesh": {
+      "assetId": "92364887090349",
+      "sha256": "0333f4399cf96b9b6c36cfc29484b23ae1933ef43944097f4f1c884e31771a1b"
+    },
+    "rbxasset://AurumLobby1/Tower2_Window0.mesh": {
+      "assetId": "109886434165880",
+      "sha256": "e31fcdbc7a6b42eb3fc61da3e92e32b72b42a1421c6d5da8bca73b8e6a7a4b29"
+    },
+    "rbxasset://AurumLobby1/Tower3_Base0.mesh": {
+      "assetId": "106687373214378",
+      "sha256": "b8c9b22678caaf7d9391e0a740d7389c11dfd218929dbf285543bf4c2fa76d9e"
+    },
+    "rbxasset://AurumLobby1/Tower3_Metal0.mesh": {
+      "assetId": "130102346032833",
+      "sha256": "350083caa07964704fdc093f6221e27293dd34d120570fb06d053e9d2f3da9f1"
+    },
+    "rbxasset://AurumLobby1/Tower3_Window0.mesh": {
+      "assetId": "72796282829820",
+      "sha256": "6a6138c4412c216b8ccda9ba5d95e6a5332a0c9b5b4ec83b3f2262d60fe6b454"
+    },
+    "rbxasset://AurumLobby1/Tower4_Base0.mesh": {
+      "assetId": "72609891321182",
+      "sha256": "1e258666308a9b375341d59e796c2f8b61174f86a446c56144b0f4c15a9d0437"
+    },
+    "rbxasset://AurumLobby1/Tower4_Light0.mesh": {
+      "assetId": "73981263628473",
+      "sha256": "512fcd0775a4d5b2283f2683712e13c6ce3e6b08e12910e6a8182c8ee5bb3ce7"
+    },
+    "rbxasset://AurumLobby1/Tower4_Metal0.mesh": {
+      "assetId": "122026168771698",
+      "sha256": "fa46bb381f0a8899fa4f88d84e6c14fc97802a9358dbe4890ac16e872b22c4cf"
+    },
+    "rbxasset://AurumLobby1/Tower4_Window0.mesh": {
+      "assetId": "97284121338796",
+      "sha256": "45e23362f92387bc886f8c81222fea933080851de4e12a5c901edd7c48b49a6d"
+    },
+    "rbxasset://AurumLobby1/Tower5_Base0.mesh": {
+      "assetId": "73660580328395",
+      "sha256": "0b7e8bbb9a0682617d08306fcaa458dfefa417b9bc677beb37aae335af398bdb"
+    },
+    "rbxasset://AurumLobby1/Tower5_Light0.mesh": {
+      "assetId": "73981263628473",
+      "sha256": "512fcd0775a4d5b2283f2683712e13c6ce3e6b08e12910e6a8182c8ee5bb3ce7"
+    },
+    "rbxasset://AurumLobby1/Tower5_Metal0.mesh": {
+      "assetId": "133601789036410",
+      "sha256": "f52c247d79da8e7ab8d171933348fae8793198e56d4be93cb4a28f18e3acfd47"
+    },
+    "rbxasset://AurumLobby1/Tower5_Window0.mesh": {
+      "assetId": "116442893112655",
+      "sha256": "9e33248678ad49a5c923b372d5ff87e93b8eba17f56f509249cfda1ef07da43b"
+    },
+    "rbxasset://AurumLobby1/Tower6_Base0.mesh": {
+      "assetId": "108883172776998",
+      "sha256": "3fa6cc8b773fb4d0918b1ce5fe6501f6a29f2af0b1851ff840b702d62adf309b"
+    },
+    "rbxasset://AurumLobby1/Tower6_Metal0.mesh": {
+      "assetId": "125576663177104",
+      "sha256": "136e0a1cee85d248ba4aeae29a7ec1e2b067b24740233f5961d60182b05039d5"
+    },
+    "rbxasset://AurumLobby1/Tower6_Window0.mesh": {
+      "assetId": "106930197179426",
+      "sha256": "9861b68bf4f9be5bfb71b8215ed3effb4ed8451c0ecda8ec7b0aa52c54b5989d"
+    },
+    "rbxasset://AurumLobby1/Tower7_Base0.mesh": {
+      "assetId": "94860883156497",
+      "sha256": "4963e270f88c959d84ac37400ef52bb77762aa99aaa59766116eb69b0b149eda"
+    },
+    "rbxasset://AurumLobby1/Tower7_Light0.mesh": {
+      "assetId": "73981263628473",
+      "sha256": "512fcd0775a4d5b2283f2683712e13c6ce3e6b08e12910e6a8182c8ee5bb3ce7"
+    },
+    "rbxasset://AurumLobby1/Tower7_Metal0.mesh": {
+      "assetId": "94721505884102",
+      "sha256": "fbabb1f7b0bbd349d0fdef069e88efb97c82dfb2ceba3c05d1e6a795817c224e"
+    },
+    "rbxasset://AurumLobby1/Tower7_Window0.mesh": {
+      "assetId": "112273408865030",
+      "sha256": "d00068bb05170e12d6a0a6b6633debcd96a19ef5c9170febe2316d917b7e2e7d"
+    },
+    "rbxasset://AurumLobby1/Tower8_Base0.mesh": {
+      "assetId": "106078512380835",
+      "sha256": "c6ad76ddfe3fad61a32c184eeb1d1ab8846332b3feaed38306dcadca49e71453"
+    },
+    "rbxasset://AurumLobby1/Tower8_Light0.mesh": {
+      "assetId": "73981263628473",
+      "sha256": "512fcd0775a4d5b2283f2683712e13c6ce3e6b08e12910e6a8182c8ee5bb3ce7"
+    },
+    "rbxasset://AurumLobby1/Tower8_Metal0.mesh": {
+      "assetId": "139493060167150",
+      "sha256": "38e8a000957d72fa96c465e9a5ae5b53617e40efcb16c3437bdb3e4280c59cf8"
+    },
+    "rbxasset://AurumLobby1/Tower8_Window0.mesh": {
+      "assetId": "136600008393629",
+      "sha256": "40d8467a6e21e39133ce0d1b66e0422e3287411a3a75cffb53c73e56b1954f94"
+    },
+    "rbxasset://AurumLobby1/Tower9_Base0.mesh": {
+      "assetId": "97587025058593",
+      "sha256": "f83469be72fad862d1b4cc2e126c95ba6b483786b4ddf0e228ceec07c3f70b76"
+    },
+    "rbxasset://AurumLobby1/Tower9_Metal0.mesh": {
+      "assetId": "98332574569847",
+      "sha256": "b527bb4f2c6e43ce76192bf904d26c322076ad36267b6149486c775cd84f68bc"
+    },
+    "rbxasset://AurumLobby1/Tower9_Window0.mesh": {
+      "assetId": "103245715047880",
+      "sha256": "43b83b504e01b9bc72abd7c0b44c9070f27b74e983e0d9b37e232f59aef66cea"
+    },
+    "rbxasset://AurumLobby1/TunnelCrags_Base0.mesh": {
+      "assetId": "80959367446732",
+      "sha256": "86ddae5289ffe718bcd46066166eac920fadf8ac99244b0e3e07ead52702669e"
+    },
+    "rbxasset://AurumLobby1/Vault_Base0.mesh": {
+      "assetId": "120625218456479",
+      "sha256": "8087da8addde86decafd6bcd18332f54adca32f9a69ed7764badd8b58e32306c"
+    },
+    "rbxasset://AurumLobby1/Vault_Light0.mesh": {
+      "assetId": "129900731640392",
+      "sha256": "eb176186106c751b60d06f2c4f3cf71878b5127b766d5afc6126b28fee19ef25"
+    },
+    "rbxasset://AurumLobby1/Vault_Metal0.mesh": {
+      "assetId": "82108914756346",
+      "sha256": "f20e9c34a49d3d1ae4d723fa52f2acd6a89e7f645431464f0d6657d31325ac82"
+    },
+    "rbxasset://AurumLobby1/Viaduct_Base0.mesh": {
+      "assetId": "73856590168388",
+      "sha256": "9c186ee3ca5f8a425ca1169ad5f597dfff2540e861c8fd12ca243ef324f28942"
+    },
+    "rbxasset://AurumLobby1/Viaduct_Light0.mesh": {
+      "assetId": "107782926290957",
+      "sha256": "77e423327c95d3874732bbd29431a4aeb286dbcf648eeedb10f5efe16afafa50"
+    },
+    "rbxasset://AurumLobby1/Viaduct_Metal0.mesh": {
+      "assetId": "98787503716403",
+      "sha256": "e9d5e727d86e3ab1a67f33693f6d595667c52f37c99145590524b1fc73d40fc3"
+    },
+    "rbxasset://AurumLobby1/Viaduct_Metal1.mesh": {
+      "assetId": "135365265362112",
+      "sha256": "fce3fe89e5fc8db969576cdbb8ec2c567aeec3c4f9236ea2749cc6f277418f20"
+    },
+    "rbxasset://AurumFlow/Basins.mesh": {
+      "assetId": "103372967811238",
+      "sha256": "05c4e0898beb02e4c5afa2f701db069c7878fce7cc0c3806fdd924c052eddb69"
+    },
+    "rbxasset://AurumFlow/Lagoons_Base0.mesh": {
+      "assetId": "127556336897561",
+      "sha256": "0988ab04b5f1532ed7f9686ffe3333b8b672d961f702feb460f32a13ef2a93d4"
+    },
+    "rbxasset://AurumFlow/Lagoons_Metal0.mesh": {
+      "assetId": "126019967900529",
+      "sha256": "43afc8f359f8fbc24f1a1beccd3c843400f3de645b39f377a3215f131eebdd5c"
+    },
+    "rbxasset://AurumFlow/Spring_Base0.mesh": {
+      "assetId": "113599989000230",
+      "sha256": "9cf8b3b2a1e34409b2af4bbc2df61f4283fa93319dc052e53ab8fb0dcb4e7f3d"
+    },
+    "rbxasset://AurumFlow/Terrace_Base0.mesh": {
+      "assetId": "117767109172860",
+      "sha256": "9d1b4c274100f90a34881cf081c0a9a4d4309e3c939b0cf2042c6e6a3ce76e0e"
+    },
+    "rbxasset://AurumFlow/Terrace_Base2.mesh": {
+      "assetId": "125100141137841",
+      "sha256": "0922086aa555491230d2e31d60de7a75d247f8d17dc8b27ce5ad42a6add7fcca"
+    },
+    "rbxasset://AurumFlow/Terrace_Metal0.mesh": {
+      "assetId": "125557981706251",
+      "sha256": "d693df21f86afb5fe294d824cb161be5619862bda17189501eba95b9992da39f"
+    },
+    "rbxasset://AurumFlow/Terrace_Metal1.mesh": {
+      "assetId": "130238447816634",
+      "sha256": "5d940229b224b6874028e8b2df575c7184918fbf706ca89cce9edeaf1ab5f66d"
+    },
+    "rbxasset://AurumLandmarks/FountainBase0.mesh": {
+      "assetId": "88453061286886",
+      "sha256": "2f75552147c88168689d84bd13b8299ecae029d79014deb20972aaf335ad7404"
+    },
+    "rbxasset://AurumLandmarks/HallBody0.mesh": {
+      "assetId": "107496814706309",
+      "sha256": "015d1018b41dc20221d0ecfba6347ac48776a80a9fb035373e9af2329aa2734b"
+    },
+    "rbxasset://AurumLandmarks/HallBody1.mesh": {
+      "assetId": "106421827980188",
+      "sha256": "9a7e0614ddc9ccea1119a30fdc248fdcdcc28028c5494f2a54945509b5613993"
+    },
+    "rbxasset://AurumLandmarks/HallBody2.mesh": {
+      "assetId": "139462995180272",
+      "sha256": "0669355bf3229e34f9a86381efa85dcf156b62e8346e801d5811e6a4adfd8b60"
+    },
+    "rbxasset://AurumLandmarks/HallGlow0.mesh": {
+      "assetId": "80701749306519",
+      "sha256": "076283652d5dbec4797e936b8c839f25c378e6bc3a663d7b4f44f06eb8b2ab4e"
+    },
+    "rbxasset://AurumLandmarks/HallGlow1.mesh": {
+      "assetId": "94924673736548",
+      "sha256": "070555301db4b7fa7f99eef3faa16bb10e4afdda199da07b5f6ea7a46178f709"
+    },
+    "rbxasset://AurumLandmarks/HallGlow2.mesh": {
+      "assetId": "124836816166816",
+      "sha256": "cdb94761866b476c47a63789ee23fe66233c0dfae03eaea458c212a8b9821fa8"
+    },
+    "rbxasset://AurumLandmarks/PlinthBase0.mesh": {
+      "assetId": "108842813292739",
+      "sha256": "2fc5efd68c4f4f526e700050ef0aae7ed2137deb09ffcf5aa4834df30edf24ba"
+    },
+    "rbxasset://AurumLandmarks/PlinthGlow0.mesh": {
+      "assetId": "112716021495604",
+      "sha256": "83005bdb6dec59a08318f815bc7b5e35a2e5d4b1dcd2ba3daf3cd9b5e842ab22"
+    },
+    "rbxasset://AurumLandmarks/ShopBody0.mesh": {
+      "assetId": "88955957418596",
+      "sha256": "ac50566614b230dca18ddfb32796820ee81cfe217e9004df3d69aa40bf391377"
+    },
+    "rbxasset://AurumLandmarks/ShopBody1.mesh": {
+      "assetId": "116154824872712",
+      "sha256": "213d85bc0e96bd46e7f12de16c147eaa34d2c3fa0e3438bec91a2097e202f2e1"
+    },
+    "rbxasset://AurumLandmarks/ShopBody2.mesh": {
+      "assetId": "108531746717420",
+      "sha256": "3be26f2d9204eeb68615ca8370f34a5426bdff4376b5ba4a2749b76c7fb9edb9"
+    },
+    "rbxasset://AurumLandmarks/ShopGlow0.mesh": {
+      "assetId": "123637524497548",
+      "sha256": "298bee831785cb2ccf07bc1ed57b2cf2a8b1857662484adcc5cbf4cc30bb0905"
+    },
+    "rbxasset://AurumRanks/ScoreBody0.mesh": {
+      "assetId": "119401518397211",
+      "sha256": "740cc2b334cfb9c03d7343780d53f5a0146f182f9253daebce5561baefb96a46"
+    },
+    "rbxasset://AurumRanks/ScoreGlow0.mesh": {
+      "assetId": "120628156008538",
+      "sha256": "3894b7c1d4405c7b0df8cace9389a9a657827e97c2f1fa95473765a0d61c9580"
+    },
+    "rbxasset://AurumRanks/ScoreMetal0.mesh": {
+      "assetId": "74402703678578",
+      "sha256": "88919cd62d95eb19a36a442b8504a7ea801b1d9f6a31c9f93e55f104f183eb62"
+    },
+    "rbxasset://AurumRecords/ChampionsBody0.mesh": {
+      "assetId": "127895446587166",
+      "sha256": "5945eb5298a76aff0a03c5e23c3c4a4ebda8e6aa807517944718b8054d856a50"
+    },
+    "rbxasset://AurumRecords/ChampionsGlow0.mesh": {
+      "assetId": "126075014906710",
+      "sha256": "a440b47a95b8965dce0453fc3c055a2e16df47d10aec00326ce469e2d827a28a"
+    },
+    "rbxasset://AurumRecords/ChampionsMetal0.mesh": {
+      "assetId": "107368797931433",
+      "sha256": "fa199c50830c4e4f9986f391ce5c541a93d4490bee168c33db0a5fb1a46ca254"
+    },
+    "rbxasset://AurumRecords/FacadeBody0.mesh": {
+      "assetId": "101494294688208",
+      "sha256": "ba0a129ce2249bfb7181e0dd4f4baa8557d31d2086432ee8d0686b325a488f30"
+    },
+    "rbxasset://AurumRecords/FacadeBody1.mesh": {
+      "assetId": "121581343566896",
+      "sha256": "4fa2ef2bfcbb94a90acc53cf696b59900c09711ccdc0e5b33e0d9226d6b062e5"
+    },
+    "rbxasset://AurumRecords/FacadeGlow0.mesh": {
+      "assetId": "119853748905090",
+      "sha256": "d617d49adc5e2d6d3ba7d91ce777178283896e9d8a6f40bf27ad064d5ac21972"
+    },
+    "rbxasset://AurumRecords/ScoreBody0.mesh": {
+      "assetId": "140604230017799",
+      "sha256": "307eae8228735e0e1716d974fe6f3d3b116281d873047f89b6daa7677fc62415"
+    },
+    "rbxasset://AurumRecords/ScoreGlow0.mesh": {
+      "assetId": "95750436206505",
+      "sha256": "1a0d9aef443c67f5f809ab20b22c965201ec7819684cefff40e29df8066068d0"
+    },
+    "rbxasset://AurumRecords/ScoreMetal0.mesh": {
+      "assetId": "83069022325679",
+      "sha256": "b8fc4e82d3f3e6e4a276b40aa47627f21d17b6cbd1050b8befd2b8e32e74ad6e"
+    },
+    "rbxasset://AurumShore/CascadeBlue.mesh": {
+      "assetId": "79595698486302",
+      "sha256": "92b8b0a02912bbe0202e26d106c75ddc9c51f348cd836364d7e4a2f5f62c7220"
+    },
+    "rbxasset://AurumShore/Concrete.mesh": {
+      "assetId": "103877407649158",
+      "sha256": "3d2b35c42382cf2738db5e0beee181f18434fbb0db851889a862ac59eaf1ea41"
+    },
+    "rbxasset://AurumShore/Footings.mesh": {
+      "assetId": "112511656092442",
+      "sha256": "4c7004b6d43ad11fbee887ac0e9d64781a9e5972cff99b17166a3ccb8e520580"
+    },
+    "rbxasset://AurumShore/FountainBlue.mesh": {
+      "assetId": "131928665129885",
+      "sha256": "2e65167b7fb672752fff5d0079c24e745e59c7dab6ebbbf40c3e3cdda63ad5d7"
+    },
+    "rbxasset://AurumShore/Stone00.mesh": {
+      "assetId": "99879251583452",
+      "sha256": "121ac4b8b890bdfa831e6eb077e2028f7e4e15592a2deea6b310432d7a73e2c1"
+    },
+    "rbxasset://AurumShore/Stone01.mesh": {
+      "assetId": "73549414772198",
+      "sha256": "9b6e9c9e871ef834130272ad9d87c12b986fbeffed4a70183a99bdda4accb800"
+    },
+    "rbxasset://AurumShore/Stone02.mesh": {
+      "assetId": "121889114594418",
+      "sha256": "73c59ec98d2fbefbe2273d48b5c2d5f17dafd7c6be31009aa9121a6dfc016480"
+    },
+    "rbxasset://AurumShore/Stone03.mesh": {
+      "assetId": "91814805039015",
+      "sha256": "30bac3a9b497d47059a7a2110a0eb10fa459458139aa5eea1c1b6d988615cc56"
+    },
+    "rbxasset://AurumShore/Stone04.mesh": {
+      "assetId": "95190094431316",
+      "sha256": "89cda2c23c05897925533192d6a8207030014911271028a1b5cbfb0cc1f4ae60"
+    },
+    "rbxasset://AurumShore/Stone05.mesh": {
+      "assetId": "109289549972266",
+      "sha256": "67ec8d9aaada040ee9fc4037e781fdfe166ea4c277f41d8296d745c811256fc4"
+    },
+    "rbxasset://AurumShore/Stone06.mesh": {
+      "assetId": "89556888190140",
+      "sha256": "c520395da3b31626328320abf9595581adc42f59651fc7f76f517046b2dddea4"
+    },
+    "rbxasset://AurumShore/Stone07.mesh": {
+      "assetId": "74088245950188",
+      "sha256": "12552601809b792cd2e2ce9be39c46ac11b8b574aaa99fc11aa1732d50b47a72"
+    },
+    "rbxasset://AurumShore/Stone08.mesh": {
+      "assetId": "76805247938331",
+      "sha256": "593cc2777c300c180649d85bbf65dca9ee822ffb8d5260b8a25529b8145da467"
+    },
+    "rbxasset://AurumShore/Stone09.mesh": {
+      "assetId": "112995366766579",
+      "sha256": "b42822576e0f19e5939cfb845faa3edd12d0bc8872fed8ebb33cf8054e2dbdb0"
+    },
+    "rbxasset://AurumShore/Stone10.mesh": {
+      "assetId": "73205625751412",
+      "sha256": "7c5f38157f848f8ee619f9eb66e4592459673fee7296163eb3ae253be2a3a3c0"
+    },
+    "rbxasset://AurumShore/Stone11.mesh": {
+      "assetId": "98768404591467",
+      "sha256": "09b3bb88dd64bf3cf890eb0068638b96fc9d4688008403fca49471a8ecc8288e"
+    },
+    "rbxasset://AurumShore/Stone12.mesh": {
+      "assetId": "130425601234716",
+      "sha256": "e643349847a812c44e51ef437b7cd54cef54cd450ef35bf6aa66a5cc117c8636"
+    },
+    "rbxasset://AurumShore/Stone13.mesh": {
+      "assetId": "100174178947626",
+      "sha256": "c65d7c93ff4ad04ba1c89929d8a248f97f2877b5c333e7b4d9e33a487253c2d8"
+    },
+    "rbxasset://AurumShore/Stone14.mesh": {
+      "assetId": "103789313253588",
+      "sha256": "3a716c265c650a899f4dbd2f09b6ad613d05f6b8af3de35ee0aa8870eb72136a"
+    },
+    "rbxasset://AurumShore/Stone15.mesh": {
+      "assetId": "83689794368582",
+      "sha256": "b0cfaf1273fae0097f961a8c79e5a3db11d19b2370e291151112f59a63c51ba2"
+    },
+    "rbxasset://AurumShore/Stone16.mesh": {
+      "assetId": "101585953647306",
+      "sha256": "7d8ea879d67389dfeb7b42b2c68c93986d27ac37352d490ebe59cc088745d7d9"
+    },
+    "rbxasset://AurumShore/Stone17.mesh": {
+      "assetId": "112860440952300",
+      "sha256": "192f29f460c6a21255a4e0bb8db420e5df7b7d1a62037d7e069de81efaf7602c"
+    },
+    "rbxasset://AurumShore/Stone18.mesh": {
+      "assetId": "74778924497763",
+      "sha256": "1f72eae387d345b5df76d95e6e3b3c33cbb2909c1511917228e62f68d6d1bc68"
+    },
+    "rbxasset://AurumShore/Stone19.mesh": {
+      "assetId": "75571953684916",
+      "sha256": "a58e2e6790fd34dea51f61d29b295815e5654826b2ef7c753a35d18714497e2f"
+    },
+    "rbxasset://AurumShore/Stone20.mesh": {
+      "assetId": "112176585033834",
+      "sha256": "d6171a65794587ff357b54f0e397bd86c6e131ebed106225f98367c6c676452b"
+    },
+    "rbxasset://AurumShore/Stone21.mesh": {
+      "assetId": "113275272349423",
+      "sha256": "a621d9a50b806b34bc8cc91cfdd56db4ad40bb4d44ae798a675f705fff66f88a"
+    },
+    "rbxasset://AurumShore/Stone22.mesh": {
+      "assetId": "99825093400933",
+      "sha256": "32667136c679630a54331245778c38290968bcf1325b63bc087b52fb624b7464"
+    },
+    "rbxasset://AurumShore/Stone23.mesh": {
+      "assetId": "108500362978574",
+      "sha256": "9624824c7b6f43d86fa093b4dbcebe4f6fe5726ce70055e66a57c39aa5033385"
+    },
+    "rbxasset://AurumSteps/FacadeBody0.mesh": {
+      "assetId": "77788493162379",
+      "sha256": "d124fd27590b3a60a478ec5179acc64fd26f6464481029cd04e0fd26bad27be0"
+    },
+    "rbxasset://AurumSteps/FacadeBody1.mesh": {
+      "assetId": "113195041340791",
+      "sha256": "96133677269afeede4ff47c6994601d646ae0ef47c3a82ac843120f2acaf765b"
+    },
+    "rbxasset://AurumSteps/FacadeGlow0.mesh": {
+      "assetId": "119853748905090",
+      "sha256": "d617d49adc5e2d6d3ba7d91ce777178283896e9d8a6f40bf27ad064d5ac21972"
+    },
+    "rbxasset://AurumSteps/ShopBody0.mesh": {
+      "assetId": "112138591322577",
+      "sha256": "f2182b60db371a56b06c993ea89e2866c7f8af9457c629ace582e96e18ad5c99"
+    },
+    "rbxasset://AurumSteps/ShopBody1.mesh": {
+      "assetId": "125636653487183",
+      "sha256": "3a59abbb34df6939e346dc4802a9d55a07d3723e1fa813ca78979df52d397328"
+    },
+    "rbxasset://AurumSteps/ShopBody2.mesh": {
+      "assetId": "134212249446814",
+      "sha256": "2a3fde260780d39f19b61e7a65c6b76b7a1126893828c2f7f7e33d5a333ac590"
+    },
+    "rbxasset://AurumSteps/ShopGlow0.mesh": {
+      "assetId": "123637524497548",
+      "sha256": "298bee831785cb2ccf07bc1ed57b2cf2a8b1857662484adcc5cbf4cc30bb0905"
+    }
+  }
+}
