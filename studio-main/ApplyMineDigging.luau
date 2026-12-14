@@ -513,6 +513,23 @@ local function render(m,e,index)
     e.spawned=true
 end
 
+-- Check the voxels intersecting the visible ore before granting it.
+local function uncovered(model)
+    local cf,size=model:GetBoundingBox()
+    local half=size*.5
+    local extent=cf.RightVector:Abs()*half.X+cf.UpVector:Abs()*half.Y+cf.LookVector:Abs()*half.Z
+    local region=Region3.new(cf.Position-extent,cf.Position+extent):ExpandToGrid(4)
+    local cells=workspace.Terrain:ReadVoxelChannels(region,4,{"SolidOccupancy","LiquidOccupancy"})
+    for x,plane in ipairs(cells.SolidOccupancy) do
+        for y,row in ipairs(plane) do
+            for z,solid in ipairs(row) do
+                if solid>0 or cells.LiquidOccupancy[x][y][z]>0 then return false end
+            end
+        end
+    end
+    return true
+end
+
 function M.reveal(m,center,player)
     local depth=-center.Y
     for i=math.max(0,math.floor((depth-16)/64)),math.floor((depth+16)/64) do
@@ -521,9 +538,12 @@ function M.reveal(m,center,player)
             for _,e in ipairs(list) do
                 if not e.collected then
                     local distance=(e.pos-center).Magnitude
-                    if distance<=5.5 and player and hud.Collect(player,e) then
+                    if distance>16 then continue end
+                    if not e.spawned then render(m,e,i) end
+                    local ready=if e.name=="Relic" then distance<=5.5 else distance<=14 and uncovered(e.model)
+                    if player and ready and hud.Collect(player,e) then
                         if e.model then e.model:Destroy() e.model=nil end
-                    elseif not e.spawned and distance<=16 then render(m,e,i) end
+                    end
                 end
             end
         end

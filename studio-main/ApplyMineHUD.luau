@@ -670,7 +670,8 @@ local progressFill
 local canvas,w,h,compact,modal,depthText,percentText,flag,trackLength,hpFill,tempFill,prev
 local draw
 local feedback
-local function show(m) feedback=nil;modal=m;ui:SetAttribute("Modal",m);draw() end
+local bagOffset=0
+local function show(m) bagOffset=0;feedback=nil;modal=m;ui:SetAttribute("Modal",m);draw() end
 local owns,usedSlots=false,0
 local function capacity() return ({10,20,40})[tier] end
 local function gauge(a,x,y,width,value,c)
@@ -1387,6 +1388,53 @@ local function book()
   end
  end
 end
+local catalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
+local indices={["Chromite"]=59,["Sapphire"]=13,["Bornite"]=8,["Obsidian"]=20,["Tanzanite"]=63,["Ruby"]=12,["Chalcopyrite"]=7,["Fluorite"]=31,["Unobtanium"]=96,["Spodumene"]=38,["Rutile"]=57,["Cassiterite"]=9,["LapisLazuli"]=21,["Moonstone"]=41,["Rhodonite"]=43,["Apatite"]=45,["Aquamarine"]=16,["Magnetite"]=6,["Wolframite"]=55,["Aragonite"]=49,["Dioptase"]=70,["Vanadinite"]=71,["Serpentine"]=77,["Amethyst"]=14,["Malachite"]=22,["Quartz"]=15,["Diamond"]=10,["Opal"]=40,["Bismuth"]=48,["Turquoise"]=24,["Halite"]=33,["Stibnite"]=51,["Wulfenite"]=72,["Muscovite"]=78,["TigersEye"]=28,["Jadeite"]=25,["Labradorite"]=39,["RedStoneOfAja"]=99,["Silver"]=2,["Zircon"]=64,["Sodalite"]=29,["Silmaril"]=98,["Arkenstone"]=97,["Mithril"]=89,["Orpiment"]=75,["Energon"]=94,["Dilithium"]=93,["Calcite"]=32,["Rhodochrosite"]=42,["Beskar"]=92,["Andalusite"]=68,["Ilmenite"]=58,["Uru"]=86,["LevitationStone"]=95,["Gypsum"]=34,["Spinel"]=65,["Molybdenite"]=52,["Cinnabar"]=50,["KyberCrystal"]=91,["Garnet"]=18,["Kryptonite"]=88,["Adamantium"]=87,["Platinum"]=60,["BlackTourmaline"]=37,["Azurite"]=23,["Chrysoberyl"]=67,["Sulfur"]=30,["Shattuckite"]=84,["Hemimorphite"]=83,["Pyromorphite"]=82,["Tremolite"]=81,["Iron"]=3,["Pyrite"]=4,["Heliodor"]=62,["Lepidolite"]=80,["Scheelite"]=56,["Peridot"]=19,["Crocoite"]=73,["Prehnite"]=76,["Sphalerite"]=53,["Realgar"]=74,["Iolite"]=66,["Epidote"]=69,["Galena"]=5,["Vibranium"]=85,["Orichalcum"]=90,["Kyanite"]=36,["Morganite"]=61,["Agate"]=26,["Gold"]=0,["Biotite"]=79,["Topaz"]=17,["Jasper"]=27,["Amazonite"]=44,["Cobaltite"]=54,["Emerald"]=11,["Celestite"]=47,["Chrysocolla"]=46,["Copper"]=1,["Barite"]=35}
+local single={Iron="rbxassetid://87043874399409",Lapis="rbxassetid://134222295965989",Emerald="rbxassetid://79337180482562",Diamond="rbxassetid://100448513074265"}
+local atlasImage="rbxassetid://94274475553839"
+task.spawn(function()
+ local assets={atlasImage}
+ for _,id in pairs(single) do table.insert(assets,id) end
+ local provider=game:GetService("ContentProvider")
+ pcall(function() provider:PreloadAsync(assets) end)
+end)
+local function mineralIcon(cell,ore)
+    local ix=indices[ore.mesh]
+    local img=obj("ImageLabel",cell,{Name="Mineral",BackgroundTransparency=1,
+     Position=off(7,3),Size=off(48,46),ScaleType=Enum.ScaleType.Fit,
+     Image=single[ore.key] or atlasImage})
+    if not single[ore.key] then
+     img.ImageRectSize=Vector2.new(100,100)
+     img.ImageRectOffset=Vector2.new(math.round(ix%10*102.4)+1,math.round(math.floor(ix/10)*102.4)+1)
+    end
+ return img
+end
+
+local hydrated=false
+local function showPickup(ore,amount)
+ local previous=ui:FindFirstChild("OrePickup")
+ if previous then previous:Destroy() end
+ local bar=rect(ui,0,0,240,54,"142746",14)
+ bar.Name="OrePickup"
+ bar.ZIndex=80
+ bar.AnchorPoint=Vector2.new(.5,.5)
+ bar.Position=UDim2.fromScale(.5,.72)
+ obj("UIScale",bar,{Scale=math.clamp(ui.AbsoluteSize.X/950,.78,1.18)})
+ obj("UIStroke",bar,{Color=color("FFD066"),Thickness=2})
+ rect(bar,5,5,44,44,"FFF4D6",10)
+ local img=mineralIcon(bar,ore)
+ img.Position=off(6,6) img.Size=off(42,42)
+ local label=text(bar,ore.label,57,5,120,24,17,WHITE)
+ label.TextXAlignment=Enum.TextXAlignment.Left
+ label.TextScaled=true
+ obj("UITextSizeConstraint",label,{MaxTextSize=17,MinTextSize=9})
+ text(bar,"가방  "..usedSlots.." / "..capacity(),57,28,120,19,13,"BAD9FD").TextXAlignment=Enum.TextXAlignment.Left
+ text(bar,"+"..amount,177,6,56,42,24,"FFD066")
+ local tween=game:GetService("TweenService")
+ tween:Create(bar,TweenInfo.new(.16),{Position=UDim2.fromScale(.5,.68)}):Play()
+ game.Debris:AddItem(bar,2)
+end
+
 local function brightPanel()
  local bag=modal=="가방" or modal=="주머니"
  local petsOpen=modal=="펫 효과"
@@ -1427,65 +1475,63 @@ local function brightPanel()
  dot(a,16,13,50,ink);dot(a,19,16,44,deep)
  if bag then pouch(group(a,20,16,.67),tier)
  else emblem(group(a,20,16,.67),petsOpen and "펫" or shop and "상점" or lobby and "로비" or "Up") end
- lettering(title,100,13,286,46,26,white,ink)
+ if bag then
+  local heading=text(a,title,112,11,262,48,26,white)
+  heading.Name="BagHeading"
+  obj("UIStroke",heading,{ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,Color=color(ink),Thickness=1.65,LineJoinMode=Enum.LineJoinMode.Round})
+ else
+  lettering(title,100,13,286,46,26,white,ink)
+ end
  local close=btn(a,"Close",426,14,45,45,function()show(nil)end)
  raised(close,0,0,45,43,"FF5968","C12651")
  for _,r in ipairs({45,-45}) do rect(close,10,18,25,6,white,3,r) end
  if bag then
   local cap=capacity()
   local full=usedSlots>=cap
-  -- CrystalCabinet100_Studio.glb / Iron, LapisLazuli, Emerald, Diamond
-  local minerals={
-   {"Iron","철","rbxassetid://87043874399409","FFE8D5"},
-   {"Lapis","청금석","rbxassetid://134222295965989","D3E6FF"},
-   {"Emerald","에메랄드","rbxassetid://79337180482562","C8F6E4"},
-   {"Diamond","다이아","rbxassetid://100448513074265","CFF5FF"}
-  }
-  local catalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
-  local mineralsByKey={["Quartz"]=15,["Calcite"]=32,["Gypsum"]=34,["Halite"]=33,["Sulfur"]=30,["Agate"]=26,["Jasper"]=27,["Copper"]=1,["Malachite"]=22,["Turquoise"]=24,["Muscovite"]=78,["Biotite"]=79,["Pyrite"]=4,["Magnetite"]=6,["Iron"]=3,["Chalcopyrite"]=7,["Galena"]=5,["Sphalerite"]=53,["Fluorite"]=31,["Silver"]=2,["Obsidian"]=20,["Azurite"]=23,["Amethyst"]=14,["Lapis"]=21,["Gold"]=0,["Serpentine"]=77,["Tremolite"]=81,["Chromite"]=59,["Spinel"]=65,["Peridot"]=19,["Apatite"]=45,["Prehnite"]=76,["Epidote"]=69,["TigersEye"]=28,["Garnet"]=18,["Barite"]=35,["Aragonite"]=49,["Celestite"]=47,["Sodalite"]=29,["Opal"]=40,["Chrysocolla"]=46,["Rhodonite"]=43,["Rhodochrosite"]=42,["Labradorite"]=39,["Moonstone"]=41,["Bornite"]=8,["Cassiterite"]=9,["Amazonite"]=44,["Aquamarine"]=16,["Emerald"]=11,["Andalusite"]=68,["Kyanite"]=36,["Iolite"]=66,["Jadeite"]=25,["Diamond"]=10,["Lepidolite"]=80,["Spodumene"]=38,["BlackTourmaline"]=37,["Topaz"]=17,["Tanzanite"]=63,["Hemimorphite"]=83,["Pyromorphite"]=82,["Vanadinite"]=71,["Dioptase"]=70,["Ruby"]=12,["Cinnabar"]=50,["Realgar"]=74,["Orpiment"]=75,["Shattuckite"]=84,["Sapphire"]=13,["Crocoite"]=73,["Wulfenite"]=72,["Morganite"]=61,["Heliodor"]=62,["Chrysoberyl"]=67,["Zircon"]=64,["Rutile"]=57,["Mithril"]=89,["Orichalcum"]=90,["LevitationStone"]=95,["Stibnite"]=51,["Bismuth"]=48,["Cobaltite"]=54,["Ilmenite"]=58,["Dilithium"]=93,["Molybdenite"]=52,["Energon"]=94,["KyberCrystal"]=91,["Kryptonite"]=88,["Vibranium"]=85,["Wolframite"]=55,["Scheelite"]=56,["Platinum"]=60,["Beskar"]=92,["Uru"]=86,["Unobtanium"]=96,["Adamantium"]=87,["Arkenstone"]=97,["Silmaril"]=98,["RedStoneOfAja"]=99}
-  local icons,items={},{}
-  for _,info in ipairs(minerals) do icons[info[1]]=info end
-  for _,ore in ipairs(catalog.list) do
-   if (ores[ore.key] or 0)>0 then
-    table.insert(items,icons[ore.key] or {ore.key,ore.label,"",paper,ore.hex})
+  local items={}
+  for _,ore in catalog.list do
+   if (ores[ore.key] or 0)>0 then table.insert(items,ore) end
+  end
+  local rows=math.ceil(cap/6)
+  local grid=obj("ScrollingFrame",a,{Name="BagOres",Position=off(25,80),Size=off(438,168),
+   CanvasSize=off(0,rows*57-3),BackgroundTransparency=1,BorderSizePixel=0,
+   Active=true,ScrollingEnabled=true,ClipsDescendants=true,ElasticBehavior=Enum.ElasticBehavior.Never,
+   ScrollBarThickness=7,ScrollBarImageColor3=color(deep),ScrollingDirection=Enum.ScrollingDirection.Y})
+  local current
+  for slot=1,cap do
+   local ore=items[slot]
+   local x,y=(slot-1)%6*71,math.floor((slot-1)/6)*57
+   local cell=rect(grid,x,y,68,54,ore and deep or trim,8)
+   cell.Name=ore and ore.key.."Slot" or "EmptySlot"..slot
+   rect(cell,2,2,64,49,ore and white or paper,6)
+   if ore then
+    mineralIcon(cell,ore)
+    local wide=ores[ore.key]>=10
+    local q=wide and 33 or 26
+    rect(cell,65-q,3,q,18,ink,6)
+    text(cell,"X"..ores[ore.key],65-q,3,q,18,12,white).Name="Quantity"
+    local tag=rect(cell,1,32,66,20,ink,5)
+    local l=text(tag,ore.label,2,0,62,20,12,white)
+    l.TextScaled=true
+    obj("UITextSizeConstraint",l,{MaxTextSize=12,MinTextSize=7})
+    tag.Visible=false
+    local b=obj("TextButton",cell,{Name="Inspect",Size=off(68,54),BackgroundTransparency=1,Text="",AutoButtonColor=false})
+    b.Activated:Connect(function()
+     local reveal=not tag.Visible
+     if current then current.Visible=false end
+     tag.Visible=reveal
+     current=tag
+    end)
    end
   end
-  if #items==0 then
-   for _,info in minerals do table.insert(items,info) end
-  end
-  local rows=math.max(2,math.ceil(#items/4))
-  local grid=obj("ScrollingFrame",a,{Name="BagOres",Position=off(28,82),Size=off(438,166),
-   CanvasSize=off(0,rows*86-6),BackgroundTransparency=1,BorderSizePixel=0,
-   ScrollBarThickness=5,ScrollBarImageColor3=color(deep),ScrollingDirection=Enum.ScrollingDirection.Y})
-  for slot=1,rows*4 do
-   local info=items[slot]
-   local x,y=(slot-1)%4*109,math.floor((slot-1)/4)*86
-   local cell=rect(grid,x,y,102,78,trim,11)
-   cell.Name=info and info[1].."Slot" or "EmptySlot"..slot
-   rect(cell,0,3,102,76,info and deep or trim,11)
-   rect(cell,0,0,102,76,white,11)
-   rect(cell,3,3,96,70,info and info[4] or paper,9)
-   if info then
-    local amount=ores[info[1]] or 0
-        local ix=mineralsByKey[info[1]]
-    local atlas=info[3]==""
-    local img=obj("ImageLabel",cell,{Name="Mineral",BackgroundTransparency=1,
-      Position=off(21,2),Size=off(55,55),ScaleType=Enum.ScaleType.Fit,
-      Image=atlas and "rbxassetid://94274475553839" or info[3],
-      ImageTransparency=amount==0 and .42 or 0})
-    if atlas then
-     img.ImageRectSize=Vector2.new(204,204)
-     img.ImageRectOffset=Vector2.new((ix%10)*204,math.floor(ix/10)*204)
-    end
-    local label=text(cell,info[2],3,53,96,19,14,ink)
-    label.TextScaled=true
-    obj("UITextSizeConstraint",label,{MaxTextSize=14,MinTextSize=9})
-    rect(cell,70,4,28,21,amount>0 and ink or "657494",8)
-    text(cell,tostring(amount),70,4,28,21,15,white).Name="Quantity"
-   else
-    rect(cell,6,6,90,3,trim,2,0,.54)
-   end
-  end
+  local offset=bagOffset
+  task.defer(function()
+   if not grid.Parent then return end
+   grid.CanvasPosition=Vector2.new(0,offset)
+   grid:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+    if grid.Parent then bagOffset=grid.CanvasPosition.Y end
+   end)
+  end)
   rect(a,28,254,429,42,white,12)
   local amountLabel=text(a,usedSlots.." / "..cap,30,254,102,42,20,full and "D53048" or deep)
   amountLabel.Name="Capacity"
@@ -1695,6 +1741,7 @@ local function hydrate()
  local raw=me:GetAttribute("HUD16State")
  if not raw then return end
  local d=game.HttpService:JSONDecode(raw)
+ local before=ores
  coins=d.Coins gems=d.Gems tier=d.Bag owns=d.Surface ores=d.Ores seen=d.Relics owned=d.Pets
  usedSlots=0
  for _,n in ores do usedSlots+=n end
@@ -1705,6 +1752,13 @@ local function hydrate()
   end end
  end
  sync()
+ if hydrated and ui.Enabled then
+  for key,n in ores do
+   local gained=n-(before[key] or 0)
+   if gained>0 and catalog.byKey[key] then showPickup(catalog.byKey[key],gained) end
+  end
+ end
+ hydrated=true
 end
 remote.OnClientEvent:Connect(function(msg)
  local notice=text(ui,msg,0,0,1,1,16,WHITE)
