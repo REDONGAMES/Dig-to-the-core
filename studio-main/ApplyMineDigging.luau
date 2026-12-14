@@ -91,7 +91,7 @@ local function slab(parent, center, size, template)
 end
 
 -- Cut rectangular openings in the two overlapping floor layers.
-local function split(part, holes)
+local function split(part, holes, radius)
     local c, h = part.Position, part.Size/2
     local rects = {{c.X-h.X,c.Z-h.Z,c.X+h.X,c.Z+h.Z}}
     for _,m in ipairs(holes) do
@@ -101,8 +101,8 @@ local function split(part, holes)
         end
         for _,rect in ipairs(rects) do
             local x,z,u,w = table.unpack(rect)
-            local a,b = math.max(x,m.x-HALF),math.max(z,m.z-HALF)
-            local d,e = math.min(u,m.x+HALF),math.min(w,m.z+HALF)
+            local a,b = math.max(x,m.x-radius),math.max(z,m.z-radius)
+            local d,e = math.min(u,m.x+radius),math.min(w,m.z+radius)
             if a<d and b<e then
                 add(x,z,a,w) add(d,z,u,w) add(a,z,d,b) add(a,e,d,w)
             else
@@ -133,17 +133,20 @@ for _,layer in ipairs(scale.Layers) do
 end
 
 local function fillSection(m,top,height)
-    local region=Region3.new(V(m.cx-76,-top-height,m.cz-76),V(m.cx+76,-top,m.cz+76))
+    -- Extend the surface below the sand by a voxel to support all four corners.
+    local radius=top==0 and 80 or 76
+    local width=radius*2/4
+    local region=Region3.new(V(m.cx-radius,-top-height,m.cz-radius),V(m.cx+radius,-top,m.cz+radius))
     local indices,solid,water={},{},{}
-    for x=1,38 do
+    for x=1,width do
         indices[x],solid[x],water[x]={},{},{}
         for y=1,height/4 do
             -- Roblox voxel rows run from the bottom towards the surface.
             local depth=top+height-4*y
             local layer=scale.layerAt(depth)
-            indices[x][y]=table.create(38,slots[layer] or 0)
-            solid[x][y]=table.create(38,layer.liquid and 0 or (depth==0 and .5 or 1))
-            water[x][y]=table.create(38,layer.liquid and 1 or 0)
+            indices[x][y]=table.create(width,slots[layer] or 0)
+            solid[x][y]=table.create(width,layer.liquid and 0 or (depth==0 and .5 or 1))
+            water[x][y]=table.create(width,layer.liquid and 1 or 0)
         end
     end
     terrain:WriteVoxelChannels(region,4,{
@@ -170,11 +173,12 @@ for _,id in ipairs({"PlotA","PlotB","PlotC","PlotD"}) do
     mines[id] = m
     table.insert(all,m)
 end
-split(core.Foundation,all)
+-- Recess the foundation inside the walls so their faces never coincide.
+split(core.Foundation,all,HALF+1)
 for _,m in ipairs(all) do
     local p = m.plot
     deposits.init(m)
-    split(m.base,{m})
+    split(m.base,{m},HALF)
     for _,v in ipairs(p:GetChildren()) do
         if v.Name=="Soil" or v.Name=="DigSite" then
             v.Transparency,v.CanCollide,v.CanQuery = 1,false,false
@@ -193,8 +197,11 @@ for _,m in ipairs(all) do
         part.CanTouch = false
     end
     for i=0,DEPTH-1,1200 do
-        local wall = math.min(1200,DEPTH-i)
-        local y = -i-wall/2
+        -- The sand rim itself closes the top of the shaft.
+        local top = i==0 and (m.base.Position.Y-m.base.Size.Y/2) or -i
+        local bottom = -math.min(i+1200,DEPTH)
+        local wall = top-bottom
+        local y = (top+bottom)/2
         for _,sign in ipairs({-1,1}) do
             local offset = sign*(HALF+thickness/2)
             bedrock(V(m.x+offset,y,m.z),V(thickness,wall,2*(HALF+thickness)))
@@ -211,7 +218,8 @@ for _,m in ipairs(all) do
         -- The next owner gets fresh ground. Rebuild deeper slices only on demand.
         for start = 0,m.loaded-1,1024 do
             local height = math.min(1024,m.loaded-start)
-            terrain:FillBlock(CFrame.new(m.cx,-start-height/2,m.cz),V(152,height,152),Enum.Material.Air)
+            local width=start==0 and 160 or 152
+            terrain:FillBlock(CFrame.new(m.cx,-start-height/2,m.cz),V(width,height,width),Enum.Material.Air)
         end
         deposits.reset(m)
         m.loaded = 0
