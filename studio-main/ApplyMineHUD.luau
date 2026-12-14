@@ -463,10 +463,11 @@ function api.BeginDig(pl)
  end
  return take,commit
 end
-function api.SellAll(pl)
+function api.SellAll(pl,expected)
  local d=get(pl)
  if not d then return 0 end
  local payout=oreCatalog.quote(d.Ores)
+ if expected~=nil and expected~=payout then return 0 end
  if payout<=0 or not integer(d.Coins+payout) then return 0 end
  for key in d.Ores do
   if oreCatalog.goodsByKey[key] then d.Ores[key]=0 end
@@ -562,6 +563,40 @@ end
 Teleport.TeleportInitFailed:Connect(function(pl,_,_,id)
  if id==config.LobbyPlaceId and travelling[pl] then fail(pl) end
 end)
+-- Appraiser interaction is separate from the Robux shop.
+local counters={}
+local function atCounter(pl,root)
+ local character=pl.Character
+ local body=character and character:FindFirstChild("HumanoidRootPart")
+ local hum=character and character:FindFirstChildOfClass("Humanoid")
+ return root and root:IsDescendantOf(workspace) and body and hum and hum.Health>0
+  and (body.Position-root.Position).Magnitude<=12
+end
+for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
+ local plot=workspace.Core52[id]
+ local exchange=plot:FindFirstChild("Ore Exchange")
+ local npc=exchange and exchange:FindFirstChild("Appraiser")
+ local root=npc and npc:FindFirstChild("HumanoidRootPart")
+ if root then
+  local prompt=Instance.new("ProximityPrompt")
+  prompt.Name="AppraiseResources"
+  prompt.ObjectText="광물 감정사"
+  prompt.ActionText="자원 판매"
+  prompt.KeyboardKeyCode=Enum.KeyCode.E
+  prompt.GamepadKeyCode=Enum.KeyCode.ButtonX
+  prompt.HoldDuration=0
+  prompt.MaxActivationDistance=12
+  prompt.RequiresLineOfSight=false
+  prompt.Triggered:Connect(function(pl)
+   if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] or not atCounter(pl,root) then return end
+   counters[pl]=root
+   remote:FireClient(pl,"openExchange",prompt)
+  end)
+  prompt.Parent=root
+ else
+  warn("Missing appraiser at "..id)
+ end
+end
 remote.OnServerEvent:Connect(function(pl,op,id)
  if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] then return end
  if os.clock()<(limits[pl] or 0) then return end
@@ -569,8 +604,9 @@ remote.OnServerEvent:Connect(function(pl,op,id)
  if op=="equip" and type(id)=="string" and #id<=8 then
   api.Equip(pl,id)
  elseif op=="sellAll" then
-  local amount=api.SellAll(pl)
-  if amount>0 then remote:FireClient(pl,"일괄 판매 완료  ·  +"..amount.." 코인") end
+  if not atCounter(pl,counters[pl]) then return end
+  local amount=api.SellAll(pl,id)
+  if amount>0 then remote:FireClient(pl,"exchangePaid",amount) end
  elseif op=="restore" and type(id)=="string" and #id<=32 then
   api.Restore(pl,id)
  elseif op=="surface" then
@@ -593,7 +629,7 @@ end)
 Players.PlayerAdded:Connect(api.load)
 for _,pl in Players:GetPlayers() do task.spawn(api.load,pl) end
 Players.PlayerRemoving:Connect(function(pl)
- states[pl]=nil limits[pl]=nil travelling[pl]=nil api.save(pl,true)
+ counters[pl]=nil states[pl]=nil limits[pl]=nil travelling[pl]=nil api.save(pl,true)
 end)
 task.spawn(function()
  while task.wait(40) do for _,p in Players:GetPlayers() do task.spawn(api.save,p,false) end end
@@ -750,7 +786,15 @@ local canvas,w,h,compact,modal,depthText,percentText,flag,trackLength,hpFill,tem
 local draw
 local feedback
 local bagOffset=0
-local function show(m) bagOffset=0;feedback=nil;modal=m;ui:SetAttribute("Modal",m);draw() end
+local activeCounter
+local function releaseCounter()
+ if activeCounter and activeCounter.Parent then activeCounter.Enabled=true end
+ activeCounter=nil
+end
+local function show(m)
+ if m~="감정사" then releaseCounter() end
+ bagOffset=0;feedback=nil;modal=m;ui:SetAttribute("Modal",m);draw()
+end
 local owns,usedSlots=false,0
 local bagCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
 local function capacity() return bagCatalog.capacity[tier] end
@@ -1116,7 +1160,7 @@ local function sides()
  rect(bag,43,15,208,55,palette[2],12)
  rect(bag,46,18,202,49,palette[4],9)
  pouch(group(bag,0,1,1.2),tier)
- text(bag,full and "판매하기" or palette[1],77,19,91,25,16,full and "B01B40" or "18335C")
+ text(bag,full and "가득 참" or palette[1],77,19,91,25,16,full and "B01B40" or "18335C")
  text(bag,usedSlots.." / "..capacity(),165,19,77,25,16,"18335C")
  gauge(bag,86,46,151,usedSlots/capacity(),full and "FF525A" or palette[2])
 end
@@ -1521,7 +1565,7 @@ local function showPickup(ore,amount)
  label.TextXAlignment=Enum.TextXAlignment.Left
  label.TextScaled=true
  obj("UITextSizeConstraint",label,{MaxTextSize=17,MinTextSize=9})
- text(bar,usedSlots>=capacity() and "가방에서 판매하세요" or "가방  "..usedSlots.." / "..capacity(),57,28,142,19,13,"BAD9FD").TextXAlignment=Enum.TextXAlignment.Left
+ text(bar,usedSlots>=capacity() and "감정사를 찾아가세요" or "가방  "..usedSlots.." / "..capacity(),57,28,142,19,13,"BAD9FD").TextXAlignment=Enum.TextXAlignment.Left
  text(bar,"+"..amount,177,6,56,42,24,"FFD066")
  local tween=game:GetService("TweenService")
  tween:Create(bar,TweenInfo.new(.16),{Position=UDim2.fromScale(.5,.68)}):Play()
@@ -1532,8 +1576,10 @@ local function brightPanel()
  local bag=modal=="가방" or modal=="주머니"
  local petsOpen=modal=="펫 효과"
  local shop=modal=="상점"
+ local exchange=modal=="감정사"
  local lobby=modal=="로비"
  local colors=bag and packs[tier] or petsOpen and {"펫 효과","9659F2","6A37BC","F1E9FF","CEB2FF"}
+  or exchange and {"자원 판매","15BAA2","086759","DBF7F2","FFE285"}
   or shop and {"Robux 상점","A650FF","51279C","FFF1CA","FFD248"}
   or {lobby and "로비 이동" or "지상 이동","1CD8BE","008E99","D8FFF9","78F6DB"}
  local title,top,deep,paper,trim=table.unpack(colors)
@@ -1567,7 +1613,7 @@ local function brightPanel()
  rect(a,14,71,W-28,235,paper,14)
  dot(a,16,13,50,ink);dot(a,19,16,44,deep)
  if bag then pouch(group(a,20,16,.67),tier)
- else emblem(group(a,20,16,.67),petsOpen and "펫" or shop and "상점" or lobby and "로비" or "Up") end
+ else emblem(group(a,20,16,.67),petsOpen and "펫" or (shop or exchange) and "상점" or lobby and "로비" or "Up") end
  if bag then
   local heading=text(a,title,112,11,262,48,26,white)
   heading.Name="BagHeading"
@@ -1578,7 +1624,51 @@ local function brightPanel()
  local close=btn(a,"Close",426,14,45,45,function()show(nil)end)
  raised(close,0,0,45,43,"FF5968","C12651")
  for _,r in ipairs({45,-45}) do rect(close,10,18,25,6,white,3,r) end
- if bag then
+ if exchange then
+  local total=catalog.quote(ores)
+  local function field(parent,str,x,y,bw,bh,size,fg,align)
+   local label=text(parent,str,x,y,bw,bh,size,fg)
+   label.TextXAlignment=align or Enum.TextXAlignment.Center
+   label.TextScaled=true
+   obj("UITextSizeConstraint",label,{MinTextSize=8,MaxTextSize=size})
+   return label
+  end
+  local left,right=Enum.TextXAlignment.Left,Enum.TextXAlignment.Right
+  if total>0 then
+   rect(a,22,78,442,30,deep,9)
+   field(a,"가방 자원",38,78,132,30,14,white,left)
+   field(a,"수량",193,78,50,30,14,white)
+   field(a,"개당",253,78,74,30,14,white,right)
+   field(a,"금액",340,78,97,30,14,white,right)
+   local list=obj("ScrollingFrame",a,{Name="SaleItems",Position=off(22,111),Size=off(442,126),
+    BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=6,ScrollBarImageColor3=color(deep),
+    ScrollingDirection=Enum.ScrollingDirection.Y,ClipsDescendants=true})
+   local count=0
+   for _,item in catalog.goods do
+    local qty=ores[item.key] or 0
+    if qty>0 then
+     local row=rect(list,0,count*42,432,40,white,8)
+     row.Name=item.key
+     mineralIcon(group(row,3,0,.74),item)
+     field(row,item.label,46,0,120,40,15,ink,left)
+     field(row,tostring(qty),171,0,50,40,16,ink)
+     field(row,tostring(item.price),231,0,74,40,15,"51728A",right)
+     field(row,(qty*item.price).." 코인",315,0,100,40,16,"087760",right)
+     count+=1
+    end
+   end
+   list.CanvasSize=off(0,count*42)
+   field(a,"총 "..usedSlots.."개",30,243,154,20,14,deep,left)
+   field(a,total.." 코인",30,263,154,32,23,ink,left).Name="SaleTotal"
+   action("일괄 판매",191,247,267,function() remote:FireServer("sellAll",total) end,true)
+  else
+   dot(a,203,92,80,"B0ECDF")
+   pouch(group(a,208,99,.88),tier)
+   text(a,feedback or "판매할 자원이 없어요",22,178,442,34,22,ink).Name="SaleStatus"
+   text(a,feedback and "가방에 있던 자원을 모두 판매했어요." or "흙이나 광석을 모아 감정사에게 가져오세요.",20,211,446,24,15,deep)
+   action("닫기",123,247,240,function() show(nil) end,false)
+  end
+ elseif bag then
   local cap=capacity()
   local full=usedSlots>=cap
   local items={}
@@ -1625,12 +1715,7 @@ local function brightPanel()
     if grid.Parent then bagOffset=grid.CanvasPosition.Y end
    end)
   end)
-  local total=catalog.quote(ores)
-  if total>0 then
-   action("일괄 판매  ·  "..total.." 코인",26,247,432,function() remote:FireServer("sellAll") end,true)
-  else
-   text(a,"지형 1,024스터드³당 1개  ·  광석과 함께 판매",24,247,438,42,15,ink)
-  end
+  text(a,"부지 옆 광물 감정사에게 자원을 판매하세요.",24,247,438,42,15,ink)
   rect(a,28,198,429,42,white,12)
   local amountLabel=text(a,usedSlots.." / "..cap,30,198,102,42,20,full and "D53048" or deep)
   amountLabel.Name="Capacity"
@@ -1862,7 +1947,26 @@ local function hydrate()
  end
  hydrated=true
 end
-remote.OnClientEvent:Connect(function(msg)
+game:GetService("RunService").Heartbeat:Connect(function()
+ if not activeCounter then return end
+ local root=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+ local npc=activeCounter.Parent
+ if not root or not npc or (npc.Position-root.Position).Magnitude>activeCounter.MaxActivationDistance then
+  show(nil)
+ end
+end)
+remote.OnClientEvent:Connect(function(msg,value)
+ if msg=="openExchange" then
+  if not value or not value:IsA("ProximityPrompt") then return end
+  releaseCounter()
+  activeCounter=value
+  value.Enabled=false
+  show("감정사")
+  return
+ elseif msg=="exchangePaid" then
+  if modal=="감정사" then feedback="판매 완료  ·  +"..value.." 코인" draw() end
+  return
+ end
  local notice=text(ui,msg,0,0,1,1,16,WHITE)
  notice.BackgroundTransparency=.1 notice.BackgroundColor3=color(NAVY)
  notice.Position=UDim2.fromScale(.1,.3) notice.Size=UDim2.fromScale(.8,.09)
@@ -1871,7 +1975,7 @@ remote.OnClientEvent:Connect(function(msg)
 end)
 me:GetAttributeChangedSignal("BestDigDepth"):Connect(function() if ui.Enabled then update() end end)
 me:GetAttributeChangedSignal("HUD16State"):Connect(hydrate)
-me.CharacterAdded:Connect(function() modal=nil ui:SetAttribute("Modal",nil) lastHealth=nil sync() end)
+me.CharacterAdded:Connect(function() releaseCounter() modal=nil ui:SetAttribute("Modal",nil) lastHealth=nil sync() end)
 hydrate()
 me:GetAttributeChangedSignal("Site"):Connect(sync)
 ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(sync)
