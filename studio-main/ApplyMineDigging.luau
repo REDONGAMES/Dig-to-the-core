@@ -20,7 +20,7 @@ local function stage(parent, class, name, source)
     end)
     return item
 end
-assert(shared:FindFirstChild("MineScale") and server:FindFirstChild("HUDData"), "Run ApplyMineHUD first")
+assert(shared:FindFirstChild("OreCatalog") and shared:FindFirstChild("MineScale") and server:FindFirstChild("HUDData"), "Run ApplyMineHUD first")
 assert(core:FindFirstChild("Foundation") and core:FindFirstChild("Plaza"), "Missing mine geometry")
 for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
     local plot = core:FindFirstChild(id)
@@ -369,7 +369,23 @@ stage(digServer, "ModuleScript", "DepositLayout", [===[local hud=require(game.Se
 local M = {}
 local ORES, RELICS = 160, 2
 local V, rgb = Vector3.new, Color3.fromRGB
-local colors = {Iron=rgb(169,121,92), Lapis=rgb(37,82,200), Emerald=rgb(17,182,124), Diamond=rgb(106,221,249)}
+local catalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
+local storage=game:GetService("ServerStorage")
+local function placeMesh(parent,ore,cf,scale)
+    local folder=storage:FindFirstChild("CrystalCabinet100")
+    local template=folder and folder:FindFirstChild(ore.mesh,true)
+    if template and template:IsA("Model") then template=template:FindFirstChildWhichIsA("MeshPart",true) end
+    if not template or not template:IsA("MeshPart") then return false end
+    local p=template:Clone()
+    p.Anchored=true
+    p.CanCollide=false
+    p.CanTouch=false
+    p.CanQuery=false
+    p.Size=p.Size*(3.6*scale/math.max(p.Size.X,p.Size.Y,p.Size.Z))
+    p.CFrame=cf
+    p.Parent=parent
+    return true
+end
 local entropy, used = Random.new(), {}
 local function seed()
     local n
@@ -422,8 +438,7 @@ function M.generate(m,index,height)
         if (pos-entries[1].pos).Magnitude<8 or (relicCount>1 and (pos-entries[2].pos).Magnitude<8) then continue end
         local name
         if ores<oreCount then
-            local roll=rng:NextNumber()
-            name=if roll<.52 then "Iron" elseif roll<.77 then "Lapis" elseif roll<.93 then "Emerald" else "Diamond"
+            name=catalog.pick(-pos.Y,rng)
             ores+=1
         end
         if name then
@@ -470,15 +485,21 @@ local function render(m,e,index)
         end
         piece("Heart",V(.92,.92,1.12),zero,CFrame.Angles(0,0,math.pi/4),rgb(41,235,206),Enum.Material.Neon)
     else
-        local color=colors[e.name]
-        local material=if e.name=="Iron" then Enum.Material.Metal else Enum.Material.SmoothPlastic
-        for i=-1,1 do
-            local height=if i==0 then 2.9 else 1.85
-            local rot=CFrame.Angles(.14*i,.36*i,-.49*i)
-            local offset=V(i*.85,-.25*math.abs(i),0)
-            piece("Crystal",V(1.35,height,1.4),offset,rot,color,material)
-            piece("Facet",V(.96,.96,1.25),offset+rot.UpVector*(height/2-.05),
-                rot*CFrame.Angles(0,0,math.pi/4),color:Lerp(Color3.new(1,1,1),.26),material)
+        local ore=catalog.byKey[e.name]
+        object:SetAttribute("OreKey",ore.key)
+        object:SetAttribute("MeshName",ore.mesh)
+        object:SetAttribute("DisplayName",ore.label)
+        if not placeMesh(object,ore,base,e.scale) then
+            local color=Color3.fromHex(ore.hex)
+            local material=if e.name=="Iron" then Enum.Material.Metal else Enum.Material.SmoothPlastic
+            for i=-1,1 do
+                local height=if i==0 then 2.9 else 1.85
+                local rot=CFrame.Angles(.14*i,.36*i,-.49*i)
+                local offset=V(i*.85,-.25*math.abs(i),0)
+                piece("Crystal",V(1.35,height,1.4),offset,rot,color,material)
+                piece("Facet",V(.96,.96,1.25),offset+rot.UpVector*(height/2-.05),
+                    rot*CFrame.Angles(0,0,math.pi/4),color:Lerp(Color3.new(1,1,1),.26),material)
+            end
         end
     end
     object.Parent=m.deposits

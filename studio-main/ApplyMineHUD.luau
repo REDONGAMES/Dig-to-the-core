@@ -20,6 +20,166 @@ local function stage(parent, class, name, source)
     end)
     return item
 end
+stage(shared, "ModuleScript", "OreCatalog", [===[-- Stable save keys, source GLB mesh names, depth in studs, sampled atlas colors.
+local catalog={list={},byKey={}}
+local function add(mesh,label,depth,hex)
+    local key=if mesh=="LapisLazuli" then "Lapis" else mesh
+    assert(not catalog.byKey[key] and (#catalog.list==0 or catalog.list[#catalog.list].depth<depth))
+    local ore={key=key,mesh=mesh,label=label,depth=depth,hex=hex}
+    catalog.list[#catalog.list+1]=ore
+    catalog.byKey[key]=ore
+end
+
+-- 지각
+add("Quartz","석영",0,"d2c7b7")
+add("Calcite","방해석",40,"c9ae7d")
+add("Gypsum","석고",80,"d8cfc2")
+add("Halite","암염",120,"c9b1d8")
+add("Sulfur","황",160,"b8b14c")
+add("Agate","마노",200,"b47b66")
+add("Jasper","벽옥",260,"ba5f4b")
+add("Copper","구리",320,"ba663a")
+add("Malachite","공작석",380,"448a61")
+add("Turquoise","터키석",440,"6fb8b0")
+add("Muscovite","백운모",500,"c5b6a0")
+add("Biotite","흑운모",600,"776656")
+add("Pyrite","황철석",700,"bea953")
+add("Magnetite","자철석",800,"71554c")
+add("Iron","철",900,"675f61")
+add("Chalcopyrite","황동석",1000,"b9964c")
+add("Galena","방연석",1140,"727b87")
+add("Sphalerite","섬아연석",1280,"95563c")
+add("Fluorite","형석",1420,"737fb9")
+add("Silver","은",1560,"a4b4bf")
+add("Obsidian","흑요석",1700,"69594f")
+add("Azurite","남동석",1860,"685999")
+add("Amethyst","자수정",2020,"9059b4")
+add("LapisLazuli","청금석",2180,"6b6793")
+add("Gold","금",2340,"eba938")
+
+-- 상부 맨틀
+add("Serpentine","사문석",2500,"75976a")
+add("Tremolite","투각섬석",2660,"bfcdbd")
+add("Chromite","크롬철석",2820,"595648")
+add("Spinel","스피넬",2980,"bd4e6a")
+add("Peridot","페리도트",3140,"90ab45")
+add("Apatite","인회석",3300,"5f9192")
+add("Prehnite","포도석",3460,"a2bd8c")
+add("Epidote","녹렴석",3620,"6b8244")
+add("TigersEye","호안석",3780,"986537")
+add("Garnet","가넷",3940,"8a5752")
+add("Barite","중정석",4100,"bdae86")
+add("Aragonite","아라고나이트",4260,"b88b63")
+add("Celestite","천청석",4420,"91afcb")
+add("Sodalite","소달라이트",4580,"77737f")
+add("Opal","오팔",4740,"a0c6ba")
+add("Chrysocolla","크리소콜라",4900,"4ca099")
+add("Rhodonite","로드나이트",5060,"b87383")
+add("Rhodochrosite","능망간석",5220,"b87479")
+add("Labradorite","래브라도라이트",5380,"616c75")
+add("Moonstone","문스톤",5540,"a9a4bc")
+add("Bornite","반동석",5700,"695589")
+add("Cassiterite","주석석",5860,"826d5f")
+add("Amazonite","아마조나이트",6020,"6fac9a")
+add("Aquamarine","아쿠아마린",6180,"77b9c5")
+add("Emerald","에메랄드",6340,"3f8e62")
+add("Andalusite","홍주석",6500,"ae7771")
+add("Kyanite","남정석",6652,"648bae")
+add("Iolite","아이올라이트",6800,"626099")
+add("Jadeite","비취",6952,"6f896e")
+add("Diamond","다이아몬드",7100,"85dce7")
+
+-- 하부 맨틀
+add("Lepidolite","리튬운모",7252,"b192bc")
+add("Spodumene","리튬휘석",7440,"b897b1")
+add("BlackTourmaline","블랙 토르말린",7632,"8b7666")
+add("Topaz","토파즈",7820,"d79355")
+add("Tanzanite","탄자나이트",8012,"6663be")
+add("Hemimorphite","이극석",8200,"80c2cb")
+add("Pyromorphite","녹연석",8392,"97b34d")
+add("Vanadinite","바나디나이트",8580,"cf624c")
+add("Dioptase","다이옵테이스",8772,"4d8e7b")
+add("Ruby","루비",8960,"b6545d")
+add("Cinnabar","진사",9152,"c14539")
+add("Realgar","계관석",9340,"cb5442")
+add("Orpiment","석황",9532,"e1b845")
+add("Shattuckite","샤턱카이트",9720,"4f7e99")
+add("Sapphire","사파이어",9912,"4165b3")
+add("Crocoite","홍연석",10100,"dd5d3d")
+add("Wulfenite","울페나이트",10292,"da8f48")
+add("Morganite","모거나이트",10480,"e2a4ab")
+add("Heliodor","헬리오도르",10672,"ceab4d")
+add("Chrysoberyl","금록석",10860,"aea64f")
+add("Zircon","지르콘",11052,"98624f")
+add("Rutile","금홍석",11240,"af5e42")
+add("Mithril","미스릴",11432,"cbdfe6")
+add("Orichalcum","오리하르콘",11620,"e19247")
+add("LevitationStone","비행석",11812,"40aabf")
+
+-- 외핵
+add("Stibnite","휘안석",12000,"8996a8")
+add("Bismuth","비스무트",12400,"99765e")
+add("Cobaltite","코발트광",12800,"aea0b0")
+add("Ilmenite","티탄철석",13200,"5f565d")
+add("Dilithium","딜리튬",13600,"e6a2b8")
+add("Molybdenite","휘수연석",14000,"7e8f9b")
+add("Energon","에너존",14400,"c373f0")
+add("KyberCrystal","카이버 크리스탈",14800,"50c7ec")
+add("Kryptonite","크립토나이트",15200,"7ce043")
+add("Vibranium","비브라늄",15600,"5063bc")
+
+-- 내핵
+add("Wolframite","철망간중석",16000,"796451")
+add("Scheelite","회중석",16400,"c79e59")
+add("Platinum","백금",16800,"abb8b9")
+add("Beskar","베스카",17200,"9facb3")
+add("Uru","우루",17600,"be8755")
+add("Unobtanium","언옵테이늄",18000,"8a91b0")
+add("Adamantium","아다만티움",18400,"adbebf")
+add("Arkenstone","아르켄스톤",18800,"cdd9d5")
+add("Silmaril","실마릴",19200,"eae4d7")
+add("RedStoneOfAja","에이자의 적석",19600,"bb394b")
+assert(#catalog.list==100)
+
+-- Cumulative thresholds. All weights below are per ore, excluding relics.
+local bands={
+    {{1,1,25}},
+    {{.15,1,25},{1,26,55}},
+    {{.15,1,25},{.30,26,55},{1,56,80}},
+    {{.02,1,25},{.08,26,55},{.20,56,80},{1,81,90}},
+    {{.01,1,25},{.20,81,90},{1,91,100}},
+}
+function catalog.pick(depth,rng)
+    local zone=if depth>=16000 then 5 elseif depth>=12000 then 4
+        elseif depth>=catalog.list[56].depth then 3 elseif depth>=2500 then 2 else 1
+    local roll=rng:NextNumber()
+    local start=0
+    for _,group in ipairs(bands[zone]) do
+        local limit,first,last=table.unpack(group)
+        if roll<limit or limit==1 then
+            while last>first and catalog.list[last].depth>depth do last-=1 end
+            local u=(roll-start)/(limit-start)
+            -- Favor recent discoveries without removing early ores.
+            local index=first+math.min(last-first,math.floor((last-first+1)*math.sqrt(u)))
+            return catalog.list[index].key
+        end
+        start=limit
+    end
+end
+return catalog]===])
+stage(shared, "ModuleScript", "RelicRecipes", [===[return {
+ open_jar={"blue_sherd","clay_foot"},
+ coin_jar={"open_jar","rusted_coin","jug_handle","slotted_lid"},
+ wick_lamp={"brass_tank","braided_wick"},
+ patrol_lantern={"wick_lamp","smoke_glass","enamel_shade","hanging_bail"},
+ open_compass={"bearing_dial","magnet_needle"},
+ return_compass={"open_compass","brass_key","swirl_marble"},
+ drive_spindle={"antique_gear","crankshaft"},
+ prototype_head={"drive_spindle","power_coil","spiral_bit"},
+ founder_sealplate={"founder_badge","laurel_frame"},
+ grand_seal={"founder_sealplate","amber_grip"},
+}
+]===])
 stage(shared, "RemoteEvent", "HUD16Action")
 
 stage(game.ServerScriptService, "ModuleScript", "HUDConfig", [===[return {LobbyPlaceId=85006610134536,Store="DTC_Mine_HUD16_v1",StudioPersistence=false,MasterUserId=4652385659}
@@ -66,7 +226,13 @@ local pets={["pet0"]={1,5},
 ["pet28"]={1,20},
 ["pet29"]={2,20}}
 
-local relics={"rusted_coin","blue_sherd","clay_foot","jug_handle","slotted_lid","open_jar","coin_jar","brass_tank","braided_wick","smoke_glass","enamel_shade","hanging_bail","wick_lamp","patrol_lantern","brass_key","swirl_marble","bearing_dial","magnet_needle","open_compass","return_compass","antique_gear","crankshaft","power_coil","spiral_bit","drive_spindle","prototype_head","founder_badge","laurel_frame","amber_grip","founder_sealplate","grand_seal"}
+local catalog={"rusted_coin","blue_sherd","clay_foot","jug_handle","slotted_lid","open_jar","coin_jar","brass_tank","braided_wick","smoke_glass","enamel_shade","hanging_bail","wick_lamp","patrol_lantern","brass_key","swirl_marble","bearing_dial","magnet_needle","open_compass","return_compass","antique_gear","crankshaft","power_coil","spiral_bit","drive_spindle","prototype_head","founder_badge","laurel_frame","amber_grip","founder_sealplate","grand_seal"}
+local recipes=require(game.ReplicatedStorage:WaitForChild("RelicRecipes"))
+local relics={}
+for _,id in catalog do if not recipes[id] then table.insert(relics,id) end end
+assert(#relics==21)
+
+local oreCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
 local function empty()
  return {BestDepth=0,Coins=0,Gems=0,Pets={},Equipped={},Relics={},Ores={Iron=0,Lapis=0,Emerald=0,Diamond=0},Bag=1,Surface=false}
 end
@@ -81,7 +247,7 @@ local function valid(d)
   if not pets[id] or not d.Pets[id] or check[id] then return false end
   check[id]=true
  end
- for k in empty().Ores do if not integer(d.Ores[k]) then return false end end
+ for _,n in d.Ores do if not integer(n) then return false end end
  return #d.Equipped<=3
 end
 local function sync(pl)
@@ -222,17 +388,26 @@ function api.RemoveOre(pl,key,n)
  if not d or not d.Ores[key] or not integer(n) or d.Ores[key]<n then return false end
  d.Ores[key]-=n sync(pl) return true
 end
+function api.Restore(pl,id)
+ local d=get(pl)
+ local needs=recipes[id]
+ if not d or not needs or d.Relics[id] then return false end
+ for _,v in needs do if d.Relics[v]~=true then return false end end
+ d.Relics[id]=true
+ sync(pl)
+ return true
+end
 function api.Collect(pl,entry)
  local d=get(pl)
  if not d or entry.collected then return false end
  if entry.name=="Relic" then
-  entry.artifact=entry.artifact or relics[math.random(#relics)]
+  if not table.find(relics,entry.artifact) then entry.artifact=relics[math.random(#relics)] end
   d.Relics[entry.artifact]=true
- elseif d.Ores[entry.name] then
+ elseif oreCatalog.byKey[entry.name] then
   local count=0
   for _,n in d.Ores do count+=n end
   if count>=({10,20,40})[d.Bag] then return false end
-  d.Ores[entry.name]+=1
+  d.Ores[entry.name]=(d.Ores[entry.name] or 0)+1
  else return false end
  entry.collected=true
  sync(pl)
@@ -275,6 +450,7 @@ local function measure(pl)
   local feet=pos.Y-body.Size.Y/2-hum.HipHeight-(hum.RigType==Enum.HumanoidRigType.R6 and 2 or 0)
   return math.max(0,math.floor(pad.Size.Y/2-feet+.5))
  end
+ local mineScale=require(game.ReplicatedStorage:WaitForChild('MineScale'))
  local function tickHeat(s,d,dt)
   local slow,cool,guard=0,0,0
   for _,id in ipairs(s.equipped) do
@@ -283,9 +459,23 @@ local function measure(pl)
    elseif stat[1]==2 then cool=cool+stat[2]
    else guard=guard+stat[2] end
   end
-  local rate=d>0 and (1+14*math.min(1,d/8000))*(1-slow/100) or -18*(1+cool/100)
-  local hot=rate>0 and math.max(0,dt-(100-s.heat)/rate) or 0
-  s.heat=math.clamp(s.heat+rate*dt,0,100)
+  -- Equilibrium by current physical depth. Cool on ascent.
+  local layers=mineScale.Layers
+  local crust,mantle,outer=layers[1].bottom,layers[2].bottom,layers[3].bottom
+  local critical=(outer+mineScale.Studs)/2
+  local target
+  if d<=crust then target=20*d/crust
+  elseif d<=mantle then target=20+40*(d-crust)/(mantle-crust)
+  elseif d<=outer then target=60+25*(d-mantle)/(outer-mantle)
+  else target=math.min(100,85+15*(d-outer)/(critical-outer)) end
+  local rate=(.35+2.15*math.min(d/mineScale.Studs,1))*(1-slow/100)
+  local hot=0
+  if target>=100 and rate>0 then hot=math.max(0,dt-(100-s.heat)/rate) end
+  if s.heat<target then
+   s.heat=math.min(target,s.heat+math.max(0,rate)*dt)
+  else
+   s.heat=math.max(target,s.heat-(d==0 and 18 or 4)*(1+cool/100)*dt)
+  end
   return 6*hot*(1-guard/100)
  end
 
@@ -302,6 +492,8 @@ remote.OnServerEvent:Connect(function(pl,op,id)
  limits[pl]=os.clock()+.22
  if op=="equip" and type(id)=="string" and #id<=8 then
   api.Equip(pl,id)
+ elseif op=="restore" and type(id)=="string" and #id<=32 then
+  api.Restore(pl,id)
  elseif op=="surface" then
   local plot=rules.getOwnedSlot(pl.UserId)
   local ch=pl.Character
@@ -309,7 +501,8 @@ remote.OnServerEvent:Connect(function(pl,op,id)
   local hum=ch and ch:FindFirstChildOfClass("Humanoid")
   if not api.CanReturn(pl) or not plot or not root or not hum or hum.Health<=0 or plot.Name~=pl:GetAttribute("Site") then return end
   limits[pl]=os.clock()+1
-  ch:PivotTo(plot.Owner.CFrame*CFrame.new(0,-15,-21)*CFrame.Angles(0,math.pi,0))
+  ch:PivotTo(rules.surfaceCFrame(plot))
+  root.AssemblyAngularVelocity=Vector3.zero
   root.AssemblyLinearVelocity=Vector3.zero
  elseif op=="lobby" then
   if Run:IsStudio() then remote:FireClient(pl,"로비 이동은 게시된 게임에서만 가능해요.") return end
@@ -961,6 +1154,118 @@ local function depthGauge()
  layerText.Name="CurrentLayer"
  portraitMarker(flag)
 end
+local recipes=require(game.ReplicatedStorage:WaitForChild("RelicRecipes"))
+local chosen={}
+local function workshop(a,bw,tab,list,ink,accent,paper,shade,white,raised)
+ local count=#list-2
+ local first,final=list[count+1],list[count+2]
+ local done=seen[final[1]]==true
+ local phase=(done or seen[first[1]]) and 2 or 1
+ local result=phase==1 and first or final
+ local needs=recipes[result[1]]
+ local index,found={},0
+ for j,v in list do
+  index[v[1]]=v
+  if seen[v[1]] then found+=1 end
+ end
+ local function fit(p,s,x,y,W,H,size,c)
+  local l=text(p,s,x,y,W,H,size,c)
+  l.TextScaled=true
+  obj("UITextSizeConstraint",l,{MinTextSize=8,MaxTextSize=size})
+ end
+ local function toggle(id)
+  if not done and seen[id] and table.find(needs,id) then
+   chosen[id]=not chosen[id]
+   draw()
+  end
+ end
+ local small=portrait
+ local cols=small and 3 or count
+ local cw=(bw-44)/cols
+ local rowH=small and 103 or 135
+ local d=small and 65 or 97
+ text(a,found.." / "..#list.." 발견",small and 166 or 222,16,small and 119 or 145,40,small and 14 or 19,ink)
+ for j=1,count do
+  local v=list[j]
+  local id=v[1]
+  local known=seen[id]==true
+  local needed=not done and table.find(needs,id)
+  local selected=needed and chosen[id]
+  local row=math.floor((j-1)/cols)
+  local x=(bw-math.min(cols,count-row*cols)*cw)/2+cw*((j-1)%cols)+4
+  local W,H=cw-8,rowH-9
+  local tile=rect(a,x,134+rowH*row,W,H)
+  rect(tile,0,4,W,H,shade,14)
+  rect(tile,0,0,W,H,selected and "13865F" or known and ink or shade,14)
+  rect(tile,3,3,W-6,H-6,white,11)
+  rect(tile,6,6,W-12,H-12,selected and "87E8AB" or known and accent or paper,9)
+  if known then dot(tile,(W-d*.87)/2,8,d*.87,white).BackgroundTransparency=.45 end
+  picture(tile,v,known,(W-d)/2,3,d)
+  rect(tile,5,H-29,W-10,24,white,8)
+  fit(tile,known and v[2] or "???",7,H-29,W-14,24,small and 13 or 15,ink)
+  if needed then
+   dot(tile,W-26,3,23,ink)
+   text(tile,selected and "✓" or known and "+" or "?",W-26,2,23,23,16,white)
+   if known then btn(tile,"Add_"..id,0,0,W,H,function() toggle(id) end) end
+  end
+ end
+ local y=small and 344 or 274
+ local shelf=rect(a,22,y,bw-44,small and 94 or 99,"F4D291",14)
+ for j,v in {first,final} do
+  local W=(bw-58)/2
+  local box=rect(shelf,5+(j-1)*(W+4),5,W,small and 84 or 89,white,11)
+  local known=seen[v[1]]==true
+  local size=small and 57 or 83
+  picture(box,v,known,2,(small and 1 or 3),size)
+  text(box,j==1 and "1차 복원" or "최종 복원",size,small and 4 or 10,W-size-2,24,small and 13 or 16,"9A5127")
+  fit(box,known and v[2] or "???",small and 3 or size,small and 54 or 37,small and W-6 or W-size-3,26,small and 14 or 18,ink)
+  if small then text(box,known and "완료" or "미복원",size,27,W-size,20,12,known and "15845A" or "947663") end
+  if known and not small then star(box,W-23,20,"FFA31E") end
+  if not done and v==first and known then btn(box,"Add_"..v[1],0,0,W,83,function() toggle(v[1]) end) end
+ end
+ local Y=y+108
+ local W=bw-44
+ local H=small and 192 or 142
+ local panel=rect(a,22,Y,W,H,ink,15)
+ rect(panel,3,3,W-6,H-6,"633739",13)
+ local have,filled=0,0
+ for _,id in needs do
+  if seen[id] then have+=1 end
+  if seen[id] and chosen[id] then filled+=1 end
+ end
+ local ready=filled==#needs
+ local all=have==#needs
+ local state=done and "복원 완료" or phase==1 and "1차 조합" or "최종 조합"
+ text(panel,state,8,6,100,28,17,"FFD474")
+ local note=done and final[2] or not all and ("미발견 재료 "..(#needs-have).."개") or ready and "조합 준비 완료" or "재료를 눌러 넣어 주세요"
+ fit(panel,note,106,6,W-120,28,15,white)
+ local D=small and 54 or 72
+ local start=small and (W-(#needs+1)*(D+5)-22)/2 or 17
+ for k,id in needs do
+  local picked=seen[id] and (done or chosen[id])
+  local slot=rect(panel,start+(k-1)*(D+5),43,D,D,picked and "FFE2A5" or (seen[id] and "9B6E54" or "D9AC82"),10)
+  picture(slot,index[id],seen[id]==true,3,3,D-6)
+  if not picked and seen[id] then
+   local image=slot:FindFirstChildOfClass("ImageLabel")
+   if image then image.ImageTransparency=.38 end
+  end
+  if not picked and seen[id] then dot(slot,D-21,0,21,ink) text(slot,"+",D-22,0,22,22,19,"FFF6C0") end
+  if not done then btn(slot,"Slot_"..id,0,0,D,D,function()toggle(id)end) end
+ end
+ local endX=start+#needs*(D+5)
+ text(panel,"→",endX-2,43,25,D,20,"FFE5A5")
+ local out=rect(panel,endX+23,43,D,D,"FFF5CD",10)
+ picture(out,result,seen[result[1]]==true,2,2,D-4)
+ local B=small and 128 or 161
+ local button=btn(panel,"Combine",W-B-(small and (W-B)/2 or 17),small and 119 or 51,B,52,function()
+  if done or not all then return end
+  if ready then remote:FireServer("restore",result[1])
+  else for _,id in needs do chosen[id]=true end draw() end
+ end)
+ raised(button,0,0,B,51,(done or not all) and "C4B2A1" or ready and "72E8A0" or "FFBF46",ink,13)
+ text(button,done and "완료" or not all and "재료 부족" or ready and "조합하기" or "자동 배치",0,0,B,50,18,ink)
+end
+
 local function book()
  local isPet=modal=="펫"
  local names=isPet and {"일반","드문","희귀","레어","에픽","전설"} or ranks
@@ -970,6 +1275,7 @@ local function book()
  local cols=portrait and 2 or (#list<=6 and 3 or 4)
  local count=math.ceil(#list/cols)
  local bw,bh=portrait and 370 or 728,portrait and (160+count*121) or 472
+ if not isPet then bh=portrait and 680 or 560 end
  local z=math.min(1.15,(w-16)/bw,(h-16)/bh)
  local a=btn(canvas,"Dialog",(w-bw*z)/2,(h-bh*z)/2,bw,bh,function()end)
  obj("UIScale",a,{Scale=z});a.ZIndex=6
@@ -1037,6 +1343,7 @@ local function book()
   end
   text(b,name,0,0,W,selected and 39 or 31,portrait and 14 or 17,ink)
  end
+ if not isPet then workshop(a,bw,tab,list,ink,accent,paper,shade,white,raised) return end
  local cw=(bw-38)/cols
  local ch=portrait and 121 or count==1 and 210 or 155
  local d=math.min(ch-49,cw-22)
@@ -1125,36 +1432,75 @@ local function brightPanel()
  raised(close,0,0,45,43,"FF5968","C12651")
  for _,r in ipairs({45,-45}) do rect(close,10,18,25,6,white,3,r) end
  if bag then
-  local full=usedSlots>=capacity()
-  rect(a,29,89,163,197,trim,17)
-  rect(a,29,85,163,196,white,17)
-  rect(a,35,91,151,184,paper,12)
-  dot(a,47,108,127,trim)
-  rect(a,63,220,94,10,deep,6,0,.58)
-  pouch(group(a,48,104,1.95),tier)
-  star(a,53,110,top);star(a,167,210,top)
-  for i=1,3 do
-   local x=72+(i-1)*31
-   rect(a,x,242,15,15,ink,3,45)
-   rect(a,x+2,244,11,11,i<=tier and top or white,2,45)
+  local cap=capacity()
+  local full=usedSlots>=cap
+  -- CrystalCabinet100_Studio.glb / Iron, LapisLazuli, Emerald, Diamond
+  local minerals={
+   {"Iron","철","rbxassetid://87043874399409","FFE8D5"},
+   {"Lapis","청금석","rbxassetid://134222295965989","D3E6FF"},
+   {"Emerald","에메랄드","rbxassetid://79337180482562","C8F6E4"},
+   {"Diamond","다이아","rbxassetid://100448513074265","CFF5FF"}
+  }
+  local catalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
+  local mineralsByKey={["Quartz"]=15,["Calcite"]=32,["Gypsum"]=34,["Halite"]=33,["Sulfur"]=30,["Agate"]=26,["Jasper"]=27,["Copper"]=1,["Malachite"]=22,["Turquoise"]=24,["Muscovite"]=78,["Biotite"]=79,["Pyrite"]=4,["Magnetite"]=6,["Iron"]=3,["Chalcopyrite"]=7,["Galena"]=5,["Sphalerite"]=53,["Fluorite"]=31,["Silver"]=2,["Obsidian"]=20,["Azurite"]=23,["Amethyst"]=14,["Lapis"]=21,["Gold"]=0,["Serpentine"]=77,["Tremolite"]=81,["Chromite"]=59,["Spinel"]=65,["Peridot"]=19,["Apatite"]=45,["Prehnite"]=76,["Epidote"]=69,["TigersEye"]=28,["Garnet"]=18,["Barite"]=35,["Aragonite"]=49,["Celestite"]=47,["Sodalite"]=29,["Opal"]=40,["Chrysocolla"]=46,["Rhodonite"]=43,["Rhodochrosite"]=42,["Labradorite"]=39,["Moonstone"]=41,["Bornite"]=8,["Cassiterite"]=9,["Amazonite"]=44,["Aquamarine"]=16,["Emerald"]=11,["Andalusite"]=68,["Kyanite"]=36,["Iolite"]=66,["Jadeite"]=25,["Diamond"]=10,["Lepidolite"]=80,["Spodumene"]=38,["BlackTourmaline"]=37,["Topaz"]=17,["Tanzanite"]=63,["Hemimorphite"]=83,["Pyromorphite"]=82,["Vanadinite"]=71,["Dioptase"]=70,["Ruby"]=12,["Cinnabar"]=50,["Realgar"]=74,["Orpiment"]=75,["Shattuckite"]=84,["Sapphire"]=13,["Crocoite"]=73,["Wulfenite"]=72,["Morganite"]=61,["Heliodor"]=62,["Chrysoberyl"]=67,["Zircon"]=64,["Rutile"]=57,["Mithril"]=89,["Orichalcum"]=90,["LevitationStone"]=95,["Stibnite"]=51,["Bismuth"]=48,["Cobaltite"]=54,["Ilmenite"]=58,["Dilithium"]=93,["Molybdenite"]=52,["Energon"]=94,["KyberCrystal"]=91,["Kryptonite"]=88,["Vibranium"]=85,["Wolframite"]=55,["Scheelite"]=56,["Platinum"]=60,["Beskar"]=92,["Uru"]=86,["Unobtanium"]=96,["Adamantium"]=87,["Arkenstone"]=97,["Silmaril"]=98,["RedStoneOfAja"]=99}
+  local icons,items={},{}
+  for _,info in ipairs(minerals) do icons[info[1]]=info end
+  for _,ore in ipairs(catalog.list) do
+   if (ores[ore.key] or 0)>0 then
+    table.insert(items,icons[ore.key] or {ore.key,ore.label,"",paper,ore.hex})
+   end
   end
-  rect(a,205,85,250,196,white,17)
-
- local names={Iron="철",Lapis="청금석",Emerald="에메랄드",Diamond="다이아"}
- for i,k in ipairs({"Iron","Lapis","Emerald","Diamond"}) do
-  text(a,names[k].."  "..(ores[k] or 0),208+(i-1)%2*117,89+math.floor((i-1)/2)*23,122,23,15,ink)
- end
-  text(a,usedSlots.." / "..capacity(),212,124,236,53,36,full and "D53048" or deep)
-  rect(a,223,184,214,23,ink,10)
-  rect(a,226,187,208,17,paper,7)
-  local amount=math.floor(208*usedSlots/capacity())
-  if amount>0 then
-   rect(a,226,187,amount,17,full and "FF5265" or top,7)
-   rect(a,230,189,amount-8,4,white,2,0,.55)
+  if #items==0 then
+   for _,info in minerals do table.insert(items,info) end
   end
-  for i=1,4 do rect(a,225+208*i/5,187,2,17,ink,0,0,.5) end
-  rect(a,221,222,218,43,full and "FFE1E6" or paper,12)
-  text(a,full and "가득 찼어요! 판매소로 가요" or usedSlots==0 and "아직 비어 있어요" or "남은 공간  "..(capacity()-usedSlots).."칸",221,222,218,43,16,full and "AF2140" or ink)
+  local rows=math.max(2,math.ceil(#items/4))
+  local grid=obj("ScrollingFrame",a,{Name="BagOres",Position=off(28,82),Size=off(438,166),
+   CanvasSize=off(0,rows*86-6),BackgroundTransparency=1,BorderSizePixel=0,
+   ScrollBarThickness=5,ScrollBarImageColor3=color(deep),ScrollingDirection=Enum.ScrollingDirection.Y})
+  for slot=1,rows*4 do
+   local info=items[slot]
+   local x,y=(slot-1)%4*109,math.floor((slot-1)/4)*86
+   local cell=rect(grid,x,y,102,78,trim,11)
+   cell.Name=info and info[1].."Slot" or "EmptySlot"..slot
+   rect(cell,0,3,102,76,info and deep or trim,11)
+   rect(cell,0,0,102,76,white,11)
+   rect(cell,3,3,96,70,info and info[4] or paper,9)
+   if info then
+    local amount=ores[info[1]] or 0
+        local ix=mineralsByKey[info[1]]
+    local atlas=info[3]==""
+    local img=obj("ImageLabel",cell,{Name="Mineral",BackgroundTransparency=1,
+      Position=off(21,2),Size=off(55,55),ScaleType=Enum.ScaleType.Fit,
+      Image=atlas and "rbxassetid://94274475553839" or info[3],
+      ImageTransparency=amount==0 and .42 or 0})
+    if atlas then
+     img.ImageRectSize=Vector2.new(204,204)
+     img.ImageRectOffset=Vector2.new((ix%10)*204,math.floor(ix/10)*204)
+    end
+    local label=text(cell,info[2],3,53,96,19,14,ink)
+    label.TextScaled=true
+    obj("UITextSizeConstraint",label,{MaxTextSize=14,MinTextSize=9})
+    rect(cell,70,4,28,21,amount>0 and ink or "657494",8)
+    text(cell,tostring(amount),70,4,28,21,15,white).Name="Quantity"
+   else
+    rect(cell,6,6,90,3,trim,2,0,.54)
+   end
+  end
+  rect(a,28,254,429,42,white,12)
+  local amountLabel=text(a,usedSlots.." / "..cap,30,254,102,42,20,full and "D53048" or deep)
+  amountLabel.Name="Capacity"
+  rect(a,132,265,314,20,ink,9)
+  rect(a,135,268,308,14,paper,6)
+  local width=math.round(308*math.clamp(usedSlots/cap,0,1))
+  if width>0 then
+   rect(a,135,268,width,14,full and "FF5265" or top,5).Name="CapacityFill"
+   if width>8 then rect(a,139,270,width-8,3,white,2,0,.55) end
+  end
+  for k=1,9 do rect(a,134+308*k/10,268,1,14,ink,0,0,.68) end
+  if full then
+      rect(a,333,20,84,32,"AA2845",11)
+   text(a,"가득 참",333,20,84,32,15,white)
+  end
  elseif petsOpen then
   if #equipped==0 then
    dot(a,199,85,88,"D4ADFF");dot(a,204,90,78,deep)
@@ -1466,6 +1812,10 @@ function PlotRules.areaAt(digSite: BasePart, worldPosition: Vector3): Area?
 	return nil
 end
 
+function PlotRules.surfaceCFrame(plot: Model): CFrame
+ local owner=plot:FindFirstChild("Owner") :: BasePart
+ return owner.CFrame*CFrame.new(0,-15,-21)*CFrame.Angles(0,math.pi,0)
+end
 return table.freeze(PlotRules)
 ]===])
 
