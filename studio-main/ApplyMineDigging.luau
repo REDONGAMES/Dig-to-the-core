@@ -368,6 +368,7 @@ stage(digServer, "ModuleScript", "DepositLayout", [===[local hud=require(game.Se
 -- Server-only deposit layouts. Depth is measured down from Y=0.
 local M = {}
 local ORES, RELICS = 160, 2
+local MIN_ORE_DEPTH = 300
 local V, rgb = Vector3.new, Color3.fromRGB
 local catalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
 local storage=game:GetService("ServerStorage")
@@ -411,7 +412,8 @@ function M.generate(m,index,height)
     height=height or 64
     local count=height/16*100
     local relicCount=math.round(RELICS*height/64)
-    local oreCount=math.round(ORES*height/64)
+    local oreHeight=math.clamp(index*64+height-MIN_ORE_DEPTH,0,height)
+    local oreCount=math.round(ORES*oreHeight/64)
     if m.layouts[index] then return m.layouts[index] end
     local rng=Random.new(m.seed*512+index)
     local cells=table.create(count)
@@ -427,6 +429,10 @@ function M.generate(m,index,height)
         entries[i]={name="Relic",pos=pos,scale=rng:NextNumber(.7,1.22),
             angle=rng:NextNumber(0,2*math.pi),cell=400-i}
     end
+    if oreCount==0 then
+        m.layouts[index]=entries
+        return entries
+    end
     local ores=0
     for _,cell in ipairs(cells) do
         -- One object per cell. Jitter leaves >=8 studs between centers.
@@ -434,7 +440,7 @@ function M.generate(m,index,height)
         local z=(math.floor(cell/10)%10-4.5)*15+rng:NextNumber(-3.5,3.5)
         local depth=index*64+math.floor(cell/100)*16+8+rng:NextNumber(-3,3)
         local pos=V(m.x+x,-depth,m.z+z)
-        if cell>=400-RELICS then continue end
+        if depth<MIN_ORE_DEPTH or cell>=400-RELICS then continue end
         if (pos-entries[1].pos).Magnitude<8 or (relicCount>1 and (pos-entries[2].pos).Magnitude<8) then continue end
         local name
         if ores<oreCount then
