@@ -20,6 +20,22 @@ local function stage(parent, class, name, source)
     end)
     return item
 end
+stage(shared, "ModuleScript", "ToolCatalog", [===[-- Base radius in studs, swing interval in seconds. Prices use personal coins.
+local shop={
+ order={"Master","Spade","Steel"},
+ tools={
+  Master={name="마스터 곡괭이",hint="모든 지형에 균형 잡힌 성능",cost=0,soil=4.5,rock=4.5,interval=.22},
+  Spade={name="굴착 삽",hint="넓은 흙 굴착 · 암석에 약함",cost=8,soil=6,rock=3,interval=.22},
+  Steel={name="강철 곡괭이",hint="좁은 범위 · 빠른 암석 굴착",cost=18,soil=3.7,rock=4.4,interval=.16},
+ },
+ upgrades={5,12,25,50},
+ bags={10,20,40},
+ bagPrices={10,30},
+}
+function shop.interval(id,level)
+ return math.round(shop.tools[id].interval*1000/(1+.15*(level-1)))/1000
+end
+return shop]===])
 stage(shared, "ModuleScript", "OreCatalog", [===[-- Stable save keys, source GLB mesh names, depth in studs, sampled atlas colors.
 local catalog={list={},byKey={}}
 local function add(mesh,label,depth,hex)
@@ -264,7 +280,20 @@ end
 local function integer(n)
  return type(n)=="number" and n>=0 and n<=9007199254740991 and n==math.floor(n)
 end
+local shop=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
+local function startingTools()
+ return {active="Master",levels={Master=1}}
+end
+local function validTools(tools)
+ if type(tools)~="table" or type(tools.levels)~="table" or not shop.tools[tools.active]
+  or not tools.levels[tools.active] or not tools.levels.Master then return false end
+ for id,lv in tools.levels do
+  if not shop.tools[id] or not integer(lv) or lv<1 or lv>#shop.upgrades+1 then return false end
+ end
+ return true
+end
 local function valid(d)
+ if type(d)=="table" and d.Tools~=nil and not validTools(d.Tools) then return false end
  if type(d)~="table" or not integer(d.Coins) or not integer(d.Gems) or not table.find({1,2,3},d.Bag) or type(d.Surface)~="boolean" then return false end
  for _,k in {"Pets","Equipped","Relics","Ores"} do if type(d[k])~="table" then return false end end
  local check={}
@@ -309,6 +338,7 @@ function api.load(pl)
   if pl.Parent==P then pl:Kick("데이터를 안전하게 열지 못했습니다. 잠시 뒤 다시 접속해 주세요.") end
   return
  end
+ data.Tools=data.Tools or startingTools()
  data.TerrainRemainder=data.TerrainRemainder or {}
  data.BestDepth=data.BestDepth or 0
  if game:GetService("RunService"):IsStudio() and not persistent and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
@@ -409,6 +439,43 @@ function api.GrantReturn(pl)
  local d=get(pl)
  if not d then return false end
  d.Surface=true sync(pl) return true
+end
+function api.ToolAction(pl,op,id,expected)
+ local d=get(pl)
+ if not d or type(id)~="string" or not shop.tools[id] then return end
+ local gear=d.Tools
+ local lv=gear.levels[id] or 0
+ local cost,message
+ if op=="bagUpgrade" then
+  cost=shop.bagPrices[d.Bag]
+  if not cost or expected~=d.Bag then return end
+  message="가방이 "..shop.bags[d.Bag+1].."칸으로 늘어났어요."
+ elseif op=="toolUpgrade" then
+  cost=shop.upgrades[lv]
+  if not cost or id~=gear.active or expected~=lv then return end
+  message=shop.tools[id].name.." 강화 완료  ·  Lv."..(lv+1)
+ elseif op=="toolBuy" and lv==0 then
+  cost=shop.tools[id].cost
+  message=shop.tools[id].name.." 구매 및 장착 완료"
+ elseif op=="toolEquip" and lv>0 and gear.active~=id then
+  cost=0
+  message=shop.tools[id].name.." 장착 완료"
+ else return end
+ if d.Coins<cost then return (cost-d.Coins).." 코인이 더 필요해요." end
+ d.Coins-=cost
+ if op=="bagUpgrade" then d.Bag+=1
+ else
+  if op~="toolEquip" then gear.levels[id]=lv+1 end
+  gear.active=id
+ end
+ sync(pl)
+ return message
+end
+function api.ActiveTool(pl)
+ local d=get(pl)
+ if not d then return end
+ local id=d.Tools.active
+ return id,d.Tools.levels[id]
 end
 function api.UpgradeBag(pl,tier)
  local d=get(pl)
@@ -564,7 +631,7 @@ Teleport.TeleportInitFailed:Connect(function(pl,_,_,id)
  if id==config.LobbyPlaceId and travelling[pl] then fail(pl) end
 end)
 -- Appraiser interaction is separate from the Robux shop.
-local counters={}
+local counters,workshops={},{}
 local function atCounter(pl,root)
  local character=pl.Character
  local body=character and character:FindFirstChild("HumanoidRootPart")
@@ -574,6 +641,26 @@ local function atCounter(pl,root)
 end
 for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
  local plot=workspace.Core52[id]
+ local smith=plot:FindFirstChild("Tool Works")
+ local artisan=smith and smith:FindFirstChild("Toolsmith")
+ local bench=artisan and artisan:FindFirstChild("HumanoidRootPart")
+ if bench then
+  local prompt=Instance.new("ProximityPrompt")
+  prompt.Name="ToolWorkshop"
+  prompt.ObjectText="도구 상인"
+  prompt.ActionText="강화 · 도구 구매"
+  prompt.KeyboardKeyCode=Enum.KeyCode.E
+  prompt.GamepadKeyCode=Enum.KeyCode.ButtonX
+  prompt.MaxActivationDistance=12
+  prompt.RequiresLineOfSight=false
+  prompt.Triggered:Connect(function(pl)
+   if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] or not atCounter(pl,bench) then return end
+   counters[pl]=nil
+   workshops[pl]=bench
+   remote:FireClient(pl,"openWorkshop",prompt)
+  end)
+  prompt.Parent=bench
+ end
  local exchange=plot:FindFirstChild("Ore Exchange")
  local npc=exchange and exchange:FindFirstChild("Appraiser")
  local root=npc and npc:FindFirstChild("HumanoidRootPart")
@@ -589,6 +676,7 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
   prompt.RequiresLineOfSight=false
   prompt.Triggered:Connect(function(pl)
    if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] or not atCounter(pl,root) then return end
+   workshops[pl]=nil
    counters[pl]=root
    remote:FireClient(pl,"openExchange",prompt)
   end)
@@ -597,12 +685,16 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
   warn("Missing appraiser at "..id)
  end
 end
-remote.OnServerEvent:Connect(function(pl,op,id)
+remote.OnServerEvent:Connect(function(pl,op,id,expected)
  if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] then return end
  if os.clock()<(limits[pl] or 0) then return end
  limits[pl]=os.clock()+.22
  if op=="equip" and type(id)=="string" and #id<=8 then
   api.Equip(pl,id)
+ elseif op=="toolBuy" or op=="toolEquip" or op=="toolUpgrade" or op=="bagUpgrade" then
+  if not atCounter(pl,workshops[pl]) then return end
+  local message=api.ToolAction(pl,op,id,expected)
+  if message then remote:FireClient(pl,"workshopResult",message) end
  elseif op=="sellAll" then
   if not atCounter(pl,counters[pl]) then return end
   local amount=api.SellAll(pl,id)
@@ -629,7 +721,7 @@ end)
 Players.PlayerAdded:Connect(api.load)
 for _,pl in Players:GetPlayers() do task.spawn(api.load,pl) end
 Players.PlayerRemoving:Connect(function(pl)
- counters[pl]=nil states[pl]=nil limits[pl]=nil travelling[pl]=nil api.save(pl,true)
+ workshops[pl]=nil counters[pl]=nil states[pl]=nil limits[pl]=nil travelling[pl]=nil api.save(pl,true)
 end)
 task.spawn(function()
  while task.wait(40) do for _,p in Players:GetPlayers() do task.spawn(api.save,p,false) end end
@@ -792,7 +884,7 @@ local function releaseCounter()
  activeCounter=nil
 end
 local function show(m)
- if m~="감정사" then releaseCounter() end
+ if m~="감정사" and m~="도구 상점" then releaseCounter() end
  bagOffset=0;feedback=nil;modal=m;ui:SetAttribute("Modal",m);draw()
 end
 local owns,usedSlots=false,0
@@ -1572,6 +1664,98 @@ local function showPickup(ore,amount)
  game.Debris:AddItem(bar,2)
 end
 
+local equipment
+local workshop=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
+local function workshopPanel()
+ local shop=workshop
+ local gear=equipment
+ if not gear then return end
+ local id=gear.active
+ local lv=gear.levels[id]
+ local spec=shop.tools[id]
+ local ink,white,teal,gold="172E4F","FFFFFF","107D76","FFCC46"
+ local W,H=578,374
+ local z=math.min(1.17,(w-18)/W,(h-18)/H)
+ local a=btn(canvas,"Dialog",math.floor((w-W*z)/2),math.floor((h-H*z)/2),W,H,function()end)
+ a.ZIndex=6
+ obj("UIScale",a,{Scale=z})
+ rect(a,0,4,W,H-4,"0B1D36",23)
+ rect(a,0,0,W,H-5,ink,23)
+ rect(a,4,4,W-8,H-13,"3468A2",19)
+ rect(a,10,62,W-20,H-78,"E7F2FC",13)
+ local function label(s,x,y,bw,bh,size,c)
+  local l=text(a,s,x,y,bw,bh,size,c or ink)
+  l.TextXAlignment=Enum.TextXAlignment.Left
+  l.TextScaled=true
+  obj("UITextSizeConstraint",l,{MaxTextSize=size,MinTextSize=8})
+  return l
+ end
+ local function toolIcon(kind,x,y)
+  local blue=kind=="Steel"
+  local spade=kind=="Spade"
+  local frame=rect(a,x,y,44,44,blue and "C8F0FF" or spade and "D2F4DB" or "FFEAB7",11)
+  local g=rect(frame,0,0,44,44,nil,36)
+  rect(g,19,9,7,31,ink,3)
+  rect(g,21,10,3,28,"D59247",1)
+  if spade then
+   rect(g,12,4,21,17,ink,5)
+   rect(g,14,6,17,12,"85B7C6",4)
+   rect(g,16,32,13,7,ink,3)
+  else
+   for _,s in {-1,1} do
+    rect(g,13+s*8,8,19,9,ink,4,15*s)
+    rect(g,15+s*8,10,15,4,blue and "52DFFD" or "C0D1E0",2,15*s)
+   end
+   rect(g,18,5,9,13,ink,3)
+   rect(g,20,7,5,9,gold,2)
+  end
+ end
+ local function action(key,title,x,y,bw,op,item,version,cost)
+  local b=btn(a,key,x,y,bw,37,function()
+   if op then remote:FireServer(op,item,version) end
+  end)
+  local fill=not op and "D9E6F1" or cost==0 and "85E5C7" or gold
+  rect(b,0,2,bw,36,op and ink or "C0D1E1",10)
+  rect(b,2,1,bw-4,32,fill,9)
+  text(b,title,2,0,bw-4,34,14,op and ink or "476889")
+ end
+ label("도구 상점",24,10,165,44,26,white)
+ rect(a,354,15,153,33,ink,13)
+ dot(a,363,21,21,"CE810C");dot(a,365,21,17,gold)
+ label(coins.." 코인",392,14,110,34,16,white).Name="Balance"
+ local close=btn(a,"Close",521,11,42,40,function()show(nil)end)
+ rect(close,0,2,42,40,ink,12);rect(close,2,1,38,36,"FA5366",10)
+ for _,r in {-45,45} do rect(close,10,16,22,5,white,2,r) end
+ label("업그레이드",26,68,214,31,18,"205187")
+ label("도구 구매",282,68,255,31,18,"205187")
+ rect(a,23,101,236,125,white,12)
+ toolIcon(id,34,112)
+ label(spec.name,87,110,160,24,16)
+ label("장착 중   Lv."..lv,87,134,160,20,13,teal)
+ local cost=shop.upgrades[lv]
+ local speed=math.round(1/shop.interval(id,lv)*10)/10
+ local nextSpeed=cost and " → "..math.round(1/shop.interval(id,lv+1)*10)/10 or ""
+ label("초당 굴착  "..speed..nextSpeed.."회",36,156,211,23,14,"46617F")
+ action("UpgradeTool",cost and "강화   "..cost.." 코인" or "최대 강화",33,181,216,cost and "toolUpgrade",id,lv,cost)
+ rect(a,23,233,236,87,white,12)
+ local price=shop.bagPrices[tier]
+ label("가방  "..capacity().."칸"..(price and " → "..shop.bags[tier+1].."칸" or ""),36,238,208,29,16)
+ action("UpgradeBag",price and "확장   "..price.." 코인" or "최대 용량",33,274,216,price and "bagUpgrade",id,tier,price)
+ for i,key in ipairs(shop.order) do
+  local item=shop.tools[key]
+  local owned=gear.levels[key]
+  local y=101+75*(i-1)
+  rect(a,273,y,281,69,white,12)
+  toolIcon(key,282,y+12)
+  label(item.name,334,y+7,119,24,15)
+  label(item.hint,334,y+37,215,23,12,"486480")
+  local op=if key==id then nil elseif owned then "toolEquip" else "toolBuy"
+  action("Select"..key,not op and "장착 중" or owned and "장착" or item.cost.." 코인",452,y+4,95,op,key,0,owned and 0 or item.cost)
+ end
+ local note=text(a,feedback or "도구를 구매하면 바로 장착돼요.",18,323,542,29,14,feedback and "12588A" or "536E85")
+ note.Name="WorkshopNotice"
+end
+
 local function brightPanel()
  local bag=modal=="가방" or modal=="주머니"
  local petsOpen=modal=="펫 효과"
@@ -1808,6 +1992,7 @@ end
 local function popup()
  local p=btn(canvas,"Backdrop",0,0,w,h,function() show(nil) end)
  p.BackgroundTransparency=.4;p.ZIndex=5
+ if modal=="도구 상점" then workshopPanel();return end
  if modal=="유물" or modal=="펫" then book();return end
  if modal~="진행도" and modal~="깊이" then brightPanel();return end
  local zoom=math.min(1.12,(w-18)/426,(h-18)/264)
@@ -1928,6 +2113,7 @@ local function hydrate()
  local raw=me:GetAttribute("HUD16State")
  if not raw then return end
  local d=game.HttpService:JSONDecode(raw)
+ equipment=d.Tools
  local before=ores
  coins=d.Coins gems=d.Gems tier=d.Bag owns=d.Surface ores=d.Ores seen=d.Relics owned=d.Pets
  usedSlots=0
@@ -1956,12 +2142,15 @@ game:GetService("RunService").Heartbeat:Connect(function()
  end
 end)
 remote.OnClientEvent:Connect(function(msg,value)
- if msg=="openExchange" then
+ if msg=="workshopResult" then
+  if modal=="도구 상점" then feedback=value draw() end
+  return
+ elseif msg=="openExchange" or msg=="openWorkshop" then
   if not value or not value:IsA("ProximityPrompt") then return end
   releaseCounter()
   activeCounter=value
   value.Enabled=false
-  show("감정사")
+  show(msg=="openWorkshop" and "도구 상점" or "감정사")
   return
  elseif msg=="exchangePaid" then
   if modal=="감정사" then feedback="판매 완료  ·  +"..value.." 코인" draw() end

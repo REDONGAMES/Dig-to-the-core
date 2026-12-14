@@ -283,14 +283,15 @@ for kind,layer in scale.Palette do
     if slots[layer] then resourceBySlot[slots[layer]]="Terrain_"..kind end
 end
 
-local function excavate(m, hit, player)
+local tools=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
+local function excavate(m, hit, player, spec)
     local take,commit=hud.BeginDig(player)
     if not take then return 0 end
     local pos = hit.Position
     if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y < -DEPTH then return 0 end
     local center = pos-hit.Normal*1.8
     extend(m,math.max(0,-center.Y))
-    local delta = V(8,8,8)
+    local delta = V(10,10,10)
     local region = Region3.new(center-delta,center+delta):ExpandToGrid(4)
     local origin = region.CFrame.Position-region.Size/2
     local cells=terrain:ReadVoxelChannels(region,4,{"SolidMaterialIndex","SolidOccupancy","LiquidOccupancy"})
@@ -306,7 +307,8 @@ local function excavate(m, hit, player)
                     and math.abs(point.X-m.x)<=HALF and math.abs(point.Z-m.z)<=HALF then
                     local key=liquid and "Terrain_Liquid" or resourceBySlot[cells.SolidMaterialIndex[x][y][z]]
                     if not key then continue end
-                    local target=math.clamp(((point-center).Magnitude-4.5)/4,0,old)
+                    local radius=key=="Terrain_Soil" and spec.soil or spec.rock
+                    local target=math.clamp(((point-center).Magnitude-radius)/4,0,old)
                     local before=math.round(old*255)
                     local removed=take(key,before-math.round(target*255))
                     if removed==0 then continue end
@@ -339,7 +341,9 @@ end
 remote.OnServerEvent:Connect(function(player,target)
     local now = os.clock()
     if now < (timers[player] or 0) then return end
-    timers[player] = now+.15
+    local id,level=hud.ActiveTool(player)
+    if not id then return end
+    timers[player] = now+tools.interval(id,level)-.012
     local m = mines[player:GetAttribute("Site")]
     if not m or m.plot:GetAttribute("Occupant")~=player.Name then return end
     if rules and rules.getOwnedSlot(player.UserId)~=m.plot then return end
@@ -348,7 +352,7 @@ remote.OnServerEvent:Connect(function(player,target)
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
     if not root or not hum or hum.Health<=0 then return end
     if target=="home" then return end
-    local tool = ch:FindFirstChild("마스터 곡괭이")
+    local tool = ch:FindFirstChildOfClass("Tool")
     if not tool or not tool:IsA("Tool") or not tool:GetAttribute("MasterDig") then return end
     if typeof(target)~="Vector3" then return end
     local pos = root.Position
@@ -366,13 +370,64 @@ remote.OnServerEvent:Connect(function(player,target)
     end
     if not hit or hit.Instance~=terrain then return end
     if not player:GetAttribute("HUD16State") then return end
-    local volume = excavate(m,hit,player)
+    local volume = excavate(m,hit,player,tools.tools[id])
     if volume>0 then player:SetAttribute("DugVolume",(player:GetAttribute("DugVolume") or 0)+volume) end
 end)
 Players.PlayerRemoving:Connect(function(player) timers[player]=nil end)
 remote.Parent = game.ReplicatedStorage
 
+-- The starter tool is the handle for the selected loadout, also after respawns.
+local function dress(tool,id,level)
+    if tool:GetAttribute("GearId")==id and tool:GetAttribute("GearLevel")==level then return end
+    tool:SetAttribute("GearId",id)
+    tool:SetAttribute("GearLevel",level)
+    tool.Name=tools.tools[id].name
+    tool.ToolTip=tool.Name.." Lv."..level.." · 좌클릭 굴착 · F 발밑 파기"
+    tool:SetAttribute("SwingInterval",tools.interval(id,level))
+    local handle=tool.Handle
+    local head=tool:FindFirstChild("Twin steel head")
+    if head then head.Transparency=id=="Spade" and 1 or 0 end
+    local old=tool:FindFirstChild("Fittings")
+    if old then old:Destroy() end
+    local model=Instance.new("Model")
+    model.Name="Fittings"
+    local function part(size,offset,color)
+        local p=Instance.new("Part")
+        p.Size=size
+        p.CFrame=handle.CFrame*offset
+        p.Material=Enum.Material.Metal
+        p.Color=Color3.fromHex(color)
+        p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true
+        local joint=Instance.new("WeldConstraint")
+        joint.Part0=handle joint.Part1=p joint.Parent=p
+        p.Parent=model
+    end
+    if id=="Spade" then
+        part(V(1.24,.16,1.28),CFrame.new(0,0,-2.12),"90ADBD")
+        part(V(1.26,.19,.19),CFrame.new(0,0,-2.76),"E4F0FB")
+        for _,s in {-1,1} do
+            part(V(.2,.19,1.21),CFrame.new(s*.68,.05,-2.12)*CFrame.Angles(0,0,s*.48),"5E7D93")
+        end
+        part(V(.34,.34,.86),CFrame.new(0,0,-1.65),"344758")
+    elseif id=="Steel" then
+        part(V(.78,.64,.69),CFrame.new(0,0,-1.77),"245578")
+        for _,s in {-1,1} do part(V(.11,.66,.71),CFrame.new(s*.31,0,-1.77),"66E4F8") end
+    end
+    for i=1,level-1 do part(V(.39,.39,.09),CFrame.new(0,0,-.58-i*.15),"FFBC48") end
+    model.Parent=tool
+end
 local function setupMaster(player)
+    local function refresh()
+        local ch=player.Character
+        local bag=player:FindFirstChildOfClass("Backpack")
+        local tool=ch and ch:FindFirstChildOfClass("Tool")
+        if not tool or not tool:GetAttribute("MasterDig") then
+            tool=bag and bag:FindFirstChildWhichIsA("Tool")
+        end
+        local id,level=hud.ActiveTool(player)
+        if tool and tool:GetAttribute("MasterDig") and id then dress(tool,id,level) end
+    end
+    player:GetAttributeChangedSignal("HUD16State"):Connect(refresh)
     local function equip()
         local ch = player.Character
         if not ch or not player:GetAttribute("Site") then return end
@@ -382,6 +437,7 @@ local function setupMaster(player)
         local tool = bag:WaitForChild("마스터 곡괭이", 8)
         if tool and tool:GetAttribute("MasterDig") and player.Character == ch and hum.Health > 0 then
             hum:EquipTool(tool)
+            refresh()
         end
     end
     player.CharacterAdded:Connect(function() task.defer(equip) end)
@@ -661,17 +717,18 @@ game:GetService("RunService").Heartbeat:Connect(function()
     local depth=root and -root.Position.Y or 0
     setLiquidView(gui.Enabled and depth>=scale.Layers[2].bottom-100 and depth<=scale.Layers[3].bottom+100)
     if not gui.Enabled then return end
-    local active = ch:FindFirstChild("마스터 곡괭이")
+    local active = ch:FindFirstChildOfClass("Tool")
+    if active and not active:GetAttribute("MasterDig") then active=nil end
     local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
     if hud and hud:GetAttribute("Modal") then reset() down.Visible=false return end
     down.Visible=active~=nil and input.TouchEnabled
     if not active then
         reset()
-        display.Text = "굴착하려면 마스터 곡괭이를 장착하세요"
+        display.Text = "굴착 도구를 장착하세요"
         return
     end
     -- FirstHUD displays the server's maximum excavated depth.
-    if os.clock()-last<.22 then return end
+    if os.clock()-last<(active:GetAttribute("SwingInterval") or .22) then return end
     if drill or held then
         remote:FireServer(root.Position-Vector3.yAxis*12)
     elseif aim then
