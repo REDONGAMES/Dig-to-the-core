@@ -1,0 +1,36 @@
+-- Studio Play server only. Fake profile, no DataStore writes or player changes.
+local server=game.ServerScriptService
+assert(game:GetService("RunService"):IsStudio() and game:GetService("RunService"):IsServer())
+assert(not require(server.HUDConfig).StudioPersistence)
+local hud=require(server.HUDData)
+local catalog=require(game.ReplicatedStorage.OreCatalog)
+local p={UserId=-999,Parent=game.Players}
+function p:SetAttribute(key,value) self[key]=value end
+local function state() return game.HttpService:JSONDecode(p.HUD16State) end
+hud.load(p)
+local voxel=255
+local take,commit=hud.BeginDig(p)
+for _,item in catalog.goods do
+ if item.terrain then assert(take(item.key,voxel*16)==voxel*16) end
+end
+take("Terrain_Soil",voxel*8)
+commit()
+assert(hud.Collect(p,{name="Quartz"}))
+assert(hud.Collect(p,{name="Relic"}))
+local d=state()
+assert(d.Ores.Terrain_Soil==1 and d.Ores.Quartz==1 and next(d.Relics))
+assert(hud.SellAll(p)==31 and hud.SellAll(p)==0)
+assert(state().Coins==31 and next(state().Relics))
+local collect,finish=hud.BeginDig(p)
+assert(collect("Terrain_Soil",voxel*8)==voxel*8)
+assert(collect("Terrain_Stone",voxel*160)==voxel*144)
+assert(collect("Terrain_Lower",voxel)==0)
+finish()
+assert(not hud.BeginDig(p))
+local ore={name="Quartz"}
+assert(not hud.Collect(p,ore) and not ore.collected)
+assert(hud.SellAll(p)==19 and hud.Collect(p,ore))
+assert(not hud.Collect(p,ore))
+assert(hud.SellAll(p)==10 and state().Coins==60)
+hud.save(p,true)
+return "Terrain, mixed sales, carry, capacity and retries passed"

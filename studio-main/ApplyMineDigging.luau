@@ -278,7 +278,14 @@ task.spawn(function()
     end
 end)
 
+local resourceBySlot={}
+for kind,layer in scale.Palette do
+    if slots[layer] then resourceBySlot[slots[layer]]="Terrain_"..kind end
+end
+
 local function excavate(m, hit, player)
+    local take,commit=hud.BeginDig(player)
+    if not take then return 0 end
     local pos = hit.Position
     if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y < -DEPTH then return 0 end
     local center = pos-hit.Normal*1.8
@@ -297,12 +304,18 @@ local function excavate(m, hit, player)
                 local point = origin+V(x-.5,y-.5,z-.5)*4
                 if old>0 and point.Y<0 and point.Y > -DEPTH
                     and math.abs(point.X-m.x)<=HALF and math.abs(point.Z-m.z)<=HALF then
-                    local left = math.clamp(((point-center).Magnitude-4.5)/4,0,old)
+                    local key=liquid and "Terrain_Liquid" or resourceBySlot[cells.SolidMaterialIndex[x][y][z]]
+                    if not key then continue end
+                    local target=math.clamp(((point-center).Magnitude-4.5)/4,0,old)
+                    local before=math.round(old*255)
+                    local removed=take(key,before-math.round(target*255))
+                    if removed==0 then continue end
+                    local left=(before-removed)/255
                     if left<old then
                         -- Only a fully cleared bottom voxel can finish the mine.
                         deepest=math.max(deepest,math.floor(-point.Y+2-4*left))
                     end
-                    volume += (old-left)*64
+                    volume += removed*64/255
                     if liquid then
                         cells.LiquidOccupancy[x][y][z]=left
                     else
@@ -316,6 +329,7 @@ local function excavate(m, hit, player)
     if volume>0 then
         terrain:WriteVoxelChannels(region,4,{SolidMaterialIndex=cells.SolidMaterialIndex,
             SolidOccupancy=occupancy,LiquidOccupancy=cells.LiquidOccupancy})
+        commit()
         hud.RecordDig(player,deepest)
         deposits.reveal(m,center,player)
     end

@@ -166,6 +166,31 @@ function catalog.pick(depth,rng)
         start=limit
     end
 end
+-- Bag resources are distinct from the 100 collectible ore definitions.
+catalog.volumePerUnit=1024
+catalog.capacity={10,20,40}
+catalog.goods={}
+catalog.goodsByKey={}
+local function register(item,price)
+    item.price=price
+    table.insert(catalog.goods,item)
+    catalog.goodsByKey[item.key]=item
+end
+local palette=require(game.ReplicatedStorage:WaitForChild("MineScale")).Palette
+for i,pair in ipairs({{"Soil","흙"},{"Stone","화강암"},{"Upper","상부 맨틀암"},
+    {"Lower","하부 맨틀암"},{"Liquid","액체 철"},{"Iron","내핵 철"}}) do
+    local kind,label=table.unpack(pair)
+    register({key="Terrain_"..kind,label=label,hex=palette[kind].hex,terrain=true},i)
+end
+for _,ore in ipairs(catalog.list) do register(ore,10+math.floor(ore.depth/200)) end
+function catalog.quote(bag)
+    local total=0
+    for key,n in bag do
+        local item=catalog.goodsByKey[key]
+        if item then total+=item.price*n end
+    end
+    return total
+end
 return catalog]===])
 stage(shared, "ModuleScript", "RelicRecipes", [===[return {
  open_jar={"blue_sherd","clay_foot"},
@@ -248,6 +273,12 @@ local function valid(d)
   check[id]=true
  end
  for _,n in d.Ores do if not integer(n) then return false end end
+ if d.TerrainRemainder~=nil then
+  if type(d.TerrainRemainder)~="table" then return false end
+  for _,n in d.TerrainRemainder do
+   if not integer(n) or n>=oreCatalog.volumePerUnit*255 then return false end
+  end
+ end
  return #d.Equipped<=3
 end
 local function sync(pl)
@@ -278,6 +309,7 @@ function api.load(pl)
   if pl.Parent==P then pl:Kick("데이터를 안전하게 열지 못했습니다. 잠시 뒤 다시 접속해 주세요.") end
   return
  end
+ data.TerrainRemainder=data.TerrainRemainder or {}
  data.BestDepth=data.BestDepth or 0
  if game:GetService("RunService"):IsStudio() and not persistent and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
   for id in pets do data.Pets[id]=true end
@@ -397,6 +429,52 @@ function api.Restore(pl,id)
  sync(pl)
  return true
 end
+local function available(d)
+ local free=oreCatalog.capacity[d.Bag]
+ for _,n in d.Ores do free-=n end
+ return math.max(0,free)
+end
+-- Work on a copy until the server has successfully written the terrain.
+-- Store volumes as integer 1/255 stud³ units, matching quantized occupancy.
+function api.BeginDig(pl)
+ local d=get(pl)
+ if not d or available(d)==0 then return nil end
+ local free=available(d)
+ local remainder=table.clone(d.TerrainRemainder)
+ local gains={}
+ local unit=oreCatalog.volumePerUnit*255
+ local function take(key,ticks)
+  if free==0 then return 0 end
+  local carry=remainder[key] or 0
+  local removed=math.min(ticks,math.floor((free*unit-carry)/64))
+  carry+=removed*64
+  local n=math.floor(carry/unit)
+  remainder[key]=carry%unit
+  if n>0 then
+   gains[key]=(gains[key] or 0)+n
+   free-=n
+  end
+  return removed
+ end
+ local function commit()
+  d.TerrainRemainder=remainder
+  for key,n in gains do d.Ores[key]=(d.Ores[key] or 0)+n end
+  if next(gains) then sync(pl) end
+ end
+ return take,commit
+end
+function api.SellAll(pl)
+ local d=get(pl)
+ if not d then return 0 end
+ local payout=oreCatalog.quote(d.Ores)
+ if payout<=0 or not integer(d.Coins+payout) then return 0 end
+ for key in d.Ores do
+  if oreCatalog.goodsByKey[key] then d.Ores[key]=0 end
+ end
+ d.Coins+=payout
+ sync(pl)
+ return payout
+end
 function api.Collect(pl,entry)
  local d=get(pl)
  if not d or entry.collected then return false end
@@ -404,9 +482,7 @@ function api.Collect(pl,entry)
   if not table.find(relics,entry.artifact) then entry.artifact=relics[math.random(#relics)] end
   d.Relics[entry.artifact]=true
  elseif oreCatalog.byKey[entry.name] then
-  local count=0
-  for _,n in d.Ores do count+=n end
-  if count>=({10,20,40})[d.Bag] then return false end
+  if available(d)==0 then return false end
   d.Ores[entry.name]=(d.Ores[entry.name] or 0)+1
  else return false end
  entry.collected=true
@@ -492,6 +568,9 @@ remote.OnServerEvent:Connect(function(pl,op,id)
  limits[pl]=os.clock()+.22
  if op=="equip" and type(id)=="string" and #id<=8 then
   api.Equip(pl,id)
+ elseif op=="sellAll" then
+  local amount=api.SellAll(pl)
+  if amount>0 then remote:FireClient(pl,"일괄 판매 완료  ·  +"..amount.." 코인") end
  elseif op=="restore" and type(id)=="string" and #id<=32 then
   api.Restore(pl,id)
  elseif op=="surface" then
@@ -673,7 +752,8 @@ local feedback
 local bagOffset=0
 local function show(m) bagOffset=0;feedback=nil;modal=m;ui:SetAttribute("Modal",m);draw() end
 local owns,usedSlots=false,0
-local function capacity() return ({10,20,40})[tier] end
+local bagCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
+local function capacity() return bagCatalog.capacity[tier] end
 local function gauge(a,x,y,width,value,c)
  rect(a,x,y,width,14,DARK,6)
  if value>0 then rect(a,x+3,y+3,(width-6)*value,8,c,4) end
@@ -1036,7 +1116,7 @@ local function sides()
  rect(bag,43,15,208,55,palette[2],12)
  rect(bag,46,18,202,49,palette[4],9)
  pouch(group(bag,0,1,1.2),tier)
- text(bag,full and "가득 참" or palette[1],77,19,91,25,16,full and "B01B40" or "18335C")
+ text(bag,full and "판매하기" or palette[1],77,19,91,25,16,full and "B01B40" or "18335C")
  text(bag,usedSlots.." / "..capacity(),165,19,77,25,16,"18335C")
  gauge(bag,86,46,151,usedSlots/capacity(),full and "FF525A" or palette[2])
 end
@@ -1388,7 +1468,7 @@ local function book()
   end
  end
 end
-local catalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
+local catalog=bagCatalog
 local indices={["Chromite"]=59,["Sapphire"]=13,["Bornite"]=8,["Obsidian"]=20,["Tanzanite"]=63,["Ruby"]=12,["Chalcopyrite"]=7,["Fluorite"]=31,["Unobtanium"]=96,["Spodumene"]=38,["Rutile"]=57,["Cassiterite"]=9,["LapisLazuli"]=21,["Moonstone"]=41,["Rhodonite"]=43,["Apatite"]=45,["Aquamarine"]=16,["Magnetite"]=6,["Wolframite"]=55,["Aragonite"]=49,["Dioptase"]=70,["Vanadinite"]=71,["Serpentine"]=77,["Amethyst"]=14,["Malachite"]=22,["Quartz"]=15,["Diamond"]=10,["Opal"]=40,["Bismuth"]=48,["Turquoise"]=24,["Halite"]=33,["Stibnite"]=51,["Wulfenite"]=72,["Muscovite"]=78,["TigersEye"]=28,["Jadeite"]=25,["Labradorite"]=39,["RedStoneOfAja"]=99,["Silver"]=2,["Zircon"]=64,["Sodalite"]=29,["Silmaril"]=98,["Arkenstone"]=97,["Mithril"]=89,["Orpiment"]=75,["Energon"]=94,["Dilithium"]=93,["Calcite"]=32,["Rhodochrosite"]=42,["Beskar"]=92,["Andalusite"]=68,["Ilmenite"]=58,["Uru"]=86,["LevitationStone"]=95,["Gypsum"]=34,["Spinel"]=65,["Molybdenite"]=52,["Cinnabar"]=50,["KyberCrystal"]=91,["Garnet"]=18,["Kryptonite"]=88,["Adamantium"]=87,["Platinum"]=60,["BlackTourmaline"]=37,["Azurite"]=23,["Chrysoberyl"]=67,["Sulfur"]=30,["Shattuckite"]=84,["Hemimorphite"]=83,["Pyromorphite"]=82,["Tremolite"]=81,["Iron"]=3,["Pyrite"]=4,["Heliodor"]=62,["Lepidolite"]=80,["Scheelite"]=56,["Peridot"]=19,["Crocoite"]=73,["Prehnite"]=76,["Sphalerite"]=53,["Realgar"]=74,["Iolite"]=66,["Epidote"]=69,["Galena"]=5,["Vibranium"]=85,["Orichalcum"]=90,["Kyanite"]=36,["Morganite"]=61,["Agate"]=26,["Gold"]=0,["Biotite"]=79,["Topaz"]=17,["Jasper"]=27,["Amazonite"]=44,["Cobaltite"]=54,["Emerald"]=11,["Celestite"]=47,["Chrysocolla"]=46,["Copper"]=1,["Barite"]=35}
 local single={Iron="rbxassetid://87043874399409",Lapis="rbxassetid://134222295965989",Emerald="rbxassetid://79337180482562",Diamond="rbxassetid://100448513074265"}
 local atlasImage="rbxassetid://94274475553839"
@@ -1399,6 +1479,19 @@ task.spawn(function()
  pcall(function() provider:PreloadAsync(assets) end)
 end)
 local function mineralIcon(cell,ore)
+    if ore.terrain then
+     local icon=rect(cell,7,3,46,46,nil)
+     local base=color(ore.hex)
+     local function face(points,shade)
+      local c=base:Lerp(shade>0 and Color3.new(1,1,1) or Color3.new(),math.abs(shade))
+      for _,q in points do rect(icon,q[1],q[2],q[3],q[4],c:ToHex(),q[5] or 3,q[6] or 0) end
+     end
+     face({{4,9,37,31,7}},-.45)
+     face({{6,9,32,27,6}},0)
+     face({{6,6,33,13,5},{10,23,9,4,2},{23,28,5,4,2}},.25)
+     face({{10,8,17,3,2}},.55)
+     return icon
+    end
     local ix=indices[ore.mesh]
     local img=obj("ImageLabel",cell,{Name="Mineral",BackgroundTransparency=1,
      Position=off(7,3),Size=off(48,46),ScaleType=Enum.ScaleType.Fit,
@@ -1428,7 +1521,7 @@ local function showPickup(ore,amount)
  label.TextXAlignment=Enum.TextXAlignment.Left
  label.TextScaled=true
  obj("UITextSizeConstraint",label,{MaxTextSize=17,MinTextSize=9})
- text(bar,"가방  "..usedSlots.." / "..capacity(),57,28,120,19,13,"BAD9FD").TextXAlignment=Enum.TextXAlignment.Left
+ text(bar,usedSlots>=capacity() and "가방에서 판매하세요" or "가방  "..usedSlots.." / "..capacity(),57,28,142,19,13,"BAD9FD").TextXAlignment=Enum.TextXAlignment.Left
  text(bar,"+"..amount,177,6,56,42,24,"FFD066")
  local tween=game:GetService("TweenService")
  tween:Create(bar,TweenInfo.new(.16),{Position=UDim2.fromScale(.5,.68)}):Play()
@@ -1489,11 +1582,11 @@ local function brightPanel()
   local cap=capacity()
   local full=usedSlots>=cap
   local items={}
-  for _,ore in catalog.list do
+  for _,ore in catalog.goods do
    if (ores[ore.key] or 0)>0 then table.insert(items,ore) end
   end
   local rows=math.ceil(cap/6)
-  local grid=obj("ScrollingFrame",a,{Name="BagOres",Position=off(25,80),Size=off(438,168),
+  local grid=obj("ScrollingFrame",a,{Name="BagOres",Position=off(25,80),Size=off(438,111),
    CanvasSize=off(0,rows*57-3),BackgroundTransparency=1,BorderSizePixel=0,
    Active=true,ScrollingEnabled=true,ClipsDescendants=true,ElasticBehavior=Enum.ElasticBehavior.Never,
    ScrollBarThickness=7,ScrollBarImageColor3=color(deep),ScrollingDirection=Enum.ScrollingDirection.Y})
@@ -1532,17 +1625,23 @@ local function brightPanel()
     if grid.Parent then bagOffset=grid.CanvasPosition.Y end
    end)
   end)
-  rect(a,28,254,429,42,white,12)
-  local amountLabel=text(a,usedSlots.." / "..cap,30,254,102,42,20,full and "D53048" or deep)
+  local total=catalog.quote(ores)
+  if total>0 then
+   action("일괄 판매  ·  "..total.." 코인",26,247,432,function() remote:FireServer("sellAll") end,true)
+  else
+   text(a,"지형 1,024스터드³당 1개  ·  광석과 함께 판매",24,247,438,42,15,ink)
+  end
+  rect(a,28,198,429,42,white,12)
+  local amountLabel=text(a,usedSlots.." / "..cap,30,198,102,42,20,full and "D53048" or deep)
   amountLabel.Name="Capacity"
-  rect(a,132,265,314,20,ink,9)
-  rect(a,135,268,308,14,paper,6)
+  rect(a,132,209,314,20,ink,9)
+  rect(a,135,212,308,14,paper,6)
   local width=math.round(308*math.clamp(usedSlots/cap,0,1))
   if width>0 then
-   rect(a,135,268,width,14,full and "FF5265" or top,5).Name="CapacityFill"
-   if width>8 then rect(a,139,270,width-8,3,white,2,0,.55) end
+   rect(a,135,212,width,14,full and "FF5265" or top,5).Name="CapacityFill"
+   if width>8 then rect(a,139,214,width-8,3,white,2,0,.55) end
   end
-  for k=1,9 do rect(a,134+308*k/10,268,1,14,ink,0,0,.68) end
+  for k=1,9 do rect(a,134+308*k/10,212,1,14,ink,0,0,.68) end
   if full then
       rect(a,333,20,84,32,"AA2845",11)
    text(a,"가득 참",333,20,84,32,15,white)
@@ -1758,7 +1857,7 @@ local function hydrate()
  if hydrated and ui.Enabled then
   for key,n in ores do
    local gained=n-(before[key] or 0)
-   if gained>0 and catalog.byKey[key] then showPickup(catalog.byKey[key],gained) end
+   if gained>0 and catalog.goodsByKey[key] then showPickup(catalog.goodsByKey[key],gained) end
   end
  end
  hydrated=true
