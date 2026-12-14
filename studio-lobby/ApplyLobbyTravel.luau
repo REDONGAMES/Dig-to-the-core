@@ -76,6 +76,9 @@ end
 end
 
 local function updateClient(s)
+    -- Let the waterfall fade to silence at the edge of its audible range.
+    s = s:gsub("RollOffMinDistance=23,RollOffMaxDistance=90}",
+        "RollOffMinDistance=23,RollOffMaxDistance=120,RollOffMode=Enum.RollOffMode.LinearSquare}", 1)
     -- Apply the new defaults to existing installations as well as fresh ones.
     s = s:gsub("local spray=music%('Spray',%.11,", "local spray=music('Spray',.5,", 1)
     s = s:gsub('(Name="Plaza_Express"[^\n]-Volume=)%.23}', '%1.5}', 1)
