@@ -1,0 +1,220 @@
+-- Main map, Edit mode. Install after ApplyMineDigging.
+assert(game.PlaceId==101836088541822 and not game:GetService("RunService"):IsRunning())
+local parent=game.StarterPlayer.StarterPlayerScripts
+local client=parent:FindFirstChild("MineFacets") or Instance.new("LocalScript")
+assert(client:IsA("LocalScript"))
+client.Name="MineFacets"
+client.Source=[===[local run=game:GetService("RunService")
+-- Client-side faceted skin. Terrain owns physics, mining, ore checks and save data.
+local Players=game:GetService("Players")
+local player=Players.LocalPlayer
+local terrain=workspace.Terrain
+local core=workspace:WaitForChild("Core52")
+local scale=require(game.ReplicatedStorage:WaitForChild("MineScale"))
+local V=Vector3.new
+local flat=V(1,0,1)
+local params=RaycastParams.new()
+params.FilterType=Enum.RaycastFilterType.Include
+params.FilterDescendantsInstances={terrain}
+params.IgnoreWater=true
+local colors={}
+local slotColors={}
+for _,layer in scale.Palette do
+ if not layer.liquid then colors[layer.material]=Color3.fromHex(layer.hex) end
+end
+local container=Instance.new("Folder")
+container.Name="MineFacets"
+container.Parent=workspace
+local chunks={}
+local function clear()
+ container:ClearAllChildren()
+ table.clear(chunks)
+end
+script.Destroying:Connect(function() container:Destroy() end)
+local function wedge(parent)
+ local p=Instance.new("WedgePart")
+ p.Name="Facet"
+ p.Anchored=true
+ p.CanCollide=false
+ p.CanQuery=false
+ p.CanTouch=false
+ p.CastShadow=false
+ p.Material=Enum.Material.SmoothPlastic
+ p.Parent=parent
+ return p
+end
+local function triangle(chunk,a,b,c,color)
+ local ab,ac,bc=b-a,c-a,c-b
+ if ab.Magnitude>ac.Magnitude and ab.Magnitude>bc.Magnitude then a,c=c,a
+ elseif ac.Magnitude>bc.Magnitude then a,b=b,a end
+ ab,ac,bc=b-a,c-a,c-b
+ local cross=ac:Cross(ab)
+ if cross.Magnitude<.02 then return end
+ local right=cross.Unit
+ local up=bc:Cross(right).Unit
+ local back=bc.Unit
+ local height=math.abs(ab:Dot(up))
+ local first=chunk.used+1
+ local l=chunk.parts[first] or wedge(chunk.folder)
+ local r=chunk.parts[first+1] or wedge(chunk.folder)
+ chunk.parts[first],chunk.parts[first+1]=l,r
+ chunk.used+=2
+ l.Size=V(.024,height,math.abs(ab:Dot(back)))
+ r.Size=V(.024,height,math.abs(ac:Dot(back)))
+ l.CFrame=CFrame.fromMatrix((a+b)/2,right,up,back)
+ r.CFrame=CFrame.fromMatrix((a+c)/2,-right,up,-back)
+ l.Color=color r.Color=color
+end
+local dirs={V(1,0,0),V(-1,0,0),V(0,1,0),V(0,-1,0),V(0,0,1),V(0,0,-1)}
+local function tint(color,rng)
+ local f=rng:NextNumber(-.13,.13)
+ return color:Lerp(if f>0 then Color3.fromRGB(255,213,149) else Color3.fromRGB(56,28,30),math.abs(f))
+end
+-- Each 32-stud chunk reads one extra voxel on every side. Shared corners
+-- have identical samples and projection, even across chunk boundaries.
+local function rebuild(chunk,site,origin)
+ local region=Region3.new(origin-V(4,4,4),origin+V(36,36,36))
+ local data=terrain:ReadVoxelChannels(region,4,{"SolidOccupancy","SolidMaterialIndex"})
+ local density=data.SolidOccupancy
+ local signature=buffer.create(2000)
+ local i=0
+ for x=1,10 do
+  for y=1,10 do
+   local row,slot=density[x][y],data.SolidMaterialIndex[x][y]
+   for z=1,10 do
+    buffer.writeu16(signature,i,math.round(row[z]*255)+slot[z]*256)
+    i+=2
+   end
+  end
+ end
+ local key=buffer.tostring(signature)
+ if key==chunk.key then return end
+ chunk.used=0
+ local corners={}
+ local function corner(v)
+  if corners[v] then return corners[v] end
+  local pos=origin+(v-V(2,2,2))*4
+  local normal=Vector3.zero
+  for x=v.X-1,v.X do
+   for y=v.Y-1,v.Y do
+    for z=v.Z-1,v.Z do
+     normal+=V(v.X-x-.5,v.Y-y-.5,v.Z-z-.5)*density[x][y][z]
+    end
+   end
+  end
+  local n=if normal.Magnitude>.001 then normal.Unit else Vector3.yAxis
+  local hit=workspace:Raycast(pos+n*3.5,-n*7,params)
+  local point
+  if hit and math.abs(hit.Position.Y-pos.Y)<3.3 then
+   point=hit.Position+n*.115
+  else
+   point=pos+n*.1
+  end
+  if pos.Y==0 and n.Y>.999 then
+   -- Tiny variations break up the flat surface without raising its edges.
+   local rng=Random.new(pos.X*1009+pos.Z*9176)
+   point+=V(rng:NextNumber(-.46,.46),rng:NextNumber(-.035,.035),rng:NextNumber(-.46,.46))
+  end
+  point=V(math.clamp(point.X,site.X-74.8,site.X+74.8),math.min(.13,point.Y),math.clamp(point.Z,site.Z-74.8,site.Z+74.8))
+  corners[v]=point
+  return point
+ end
+ for x=2,9 do
+  for y=2,9 do
+   for z=2,9 do
+    if density[x][y][z]<.25 then continue end
+    local cell=V(x,y,z)
+    local center=origin+(cell-V(1.5,1.5,1.5))*4
+    if math.abs(center.X-site.X)>75 or math.abs(center.Z-site.Z)>75 then continue end
+    for j,d in dirs do
+     if density[x+d.X][y+d.Y][z+d.Z]>=.25 then continue end
+     -- MineWall and the floor already close the plot. Never draw hidden faces behind them.
+     local neighbor=center+d*4
+     if math.abs(neighbor.X-site.X)>75 or math.abs(neighbor.Z-site.Z)>75 or neighbor.Y < -scale.Studs then continue end
+     local start=cell+d:Max(Vector3.zero)
+     local u=if d.X==0 then Vector3.xAxis else Vector3.yAxis
+     local v=if d.Z==0 then Vector3.zAxis else Vector3.yAxis
+     local a,b,c,e=corner(start),corner(start+u),corner(start+v),corner(start+u+v)
+     local seed=center.X*1381+center.Z*197+center.Y*523+j*11
+     local rng=Random.new(seed)
+     local depth=-center.Y
+     local palette=scale.Palette
+     local layer=if depth<scale.Layers[1].bottom then palette.Soil elseif depth<scale.MantleSplit then palette.Upper elseif depth<scale.Layers[2].bottom then palette.Lower else palette.Iron
+     local slot=data.SolidMaterialIndex[x][y][z]
+     if not slotColors[slot] then
+      slotColors[slot]=colors[terrain:GetMaterialSlot(slot)]
+     end
+     local color=slotColors[slot] or Color3.fromHex(layer.hex)
+     if (a-e).Magnitude+rng:NextNumber(-.9,.9)<(b-c).Magnitude then
+      triangle(chunk,a,b,e,tint(color,rng))
+      triangle(chunk,a,e,c,tint(color,rng))
+     else
+      triangle(chunk,a,b,c,tint(color,rng))
+      triangle(chunk,b,e,c,tint(color,rng))
+     end
+    end
+   end
+  end
+ end
+ for k=#chunk.parts,chunk.used+1,-1 do chunk.parts[k]:Destroy() chunk.parts[k]=nil end
+ chunk.key=key
+end
+local active
+local function update()
+ local id=player:GetAttribute("Site")
+ local plot=id and core:FindFirstChild(id)
+ local pad=plot and plot:FindFirstChild("DigSite")
+ local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ if not root or not pad or not player:GetAttribute("MineReady") then
+  if active then clear() active=nil end
+  return
+ end
+ if active~=id then clear() active=id end
+ local site=pad.Position*flat
+ local base=V(math.round(site.X/4)*4-80,0,math.round(site.Z/4)*4-80)
+ local pos=root.Position
+ local depth=math.clamp(-pos.Y,0,scale.Studs)
+ local first=math.max(0,math.floor((depth-48)/32))
+ local last=math.min(math.ceil(scale.Studs/32)-1,math.floor((depth+48)/32))
+ local wanted,queue={},{}
+ local now=os.clock()
+ for level=first,last do
+  for ix=0,4 do
+   for iz=0,4 do
+    local origin=base+V(ix,-level-1,iz)*32
+    local middle=origin+V(16,16,16)
+    local distance=(pos-middle).Magnitude
+    if level==0 or distance<49 then
+     wanted[origin]=true
+     local chunk=chunks[origin]
+     if not chunk then
+      chunk={parts={},used=0,folder=Instance.new("Folder"),next=0}
+      chunk.folder.Name="Surface"
+      chunk.folder.Parent=container
+      chunks[origin]=chunk
+     end
+     if chunk.next<=now then table.insert(queue,{chunk,origin,distance}) end
+    end
+   end
+  end
+ end
+ for origin,chunk in chunks do
+  if not wanted[origin] then chunk.folder:Destroy() chunks[origin]=nil end
+ end
+ table.sort(queue,function(a,b) return a[3]<b[3] end)
+ local start=os.clock()
+ for _,entry in queue do
+  if active~=player:GetAttribute("Site") then break end
+  local chunk,origin,distance=entry[1],entry[2],entry[3]
+  rebuild(chunk,site,origin)
+  chunk.next=os.clock()+(if distance<=44 then .095 else .75)
+  if os.clock()-start>.003 then
+   run.Heartbeat:Wait()
+   start=os.clock()
+  end
+ end
+end
+while task.wait(.055) do update() end]===]
+client.Enabled=true
+client.Parent=parent
+game:GetService("ChangeHistoryService"):SetWaypoint("Render faceted terrain on the active mine")
