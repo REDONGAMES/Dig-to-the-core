@@ -579,15 +579,34 @@ local function installRig(m)
         part.CanTouch=false
         part.CanQuery=false
     end
-    model:SetAttribute("BitOrigin",home)
-    model:SetAttribute("ChuckOrigin",socket)
+    local beam=model:FindFirstChild("WalkingBeam",true)
+    local baseBeam,baseSize=beam.CFrame,beam.Size
+    local firstBit,firstChuck=home,socket
+    local centre=V(m.x,home.Y,m.z)
+    local level,x,z,half
+    local function configure(tier)
+        level=tier
+        local spec=tools.rigs[tier]
+        local shift=(centre-firstBit.Position)*(1-spec.offset/tools.rigs[1].offset)
+        home,socket=firstBit+shift,firstChuck+shift
+        x,z=math.round(home.X/4)*4,math.round(home.Z/4)*4
+        half=spec.width/2
+        -- Extend only the moving end of the beam. Keep the platform on the sand.
+        beam.Size=baseSize+V(shift.Magnitude,0,0)
+        beam.CFrame=baseBeam+shift*.5
+        model:SetAttribute("BitOrigin",home)
+        model:SetAttribute("ChuckOrigin",socket)
+        model:SetAttribute("RigLevel",level)
+        model:SetAttribute("BoreWidth",spec.width)
+    end
+    configure(1)
     local stepTime=2
     model:SetAttribute("StepTime",stepTime)
     local running=false
     local active=nil
     local nextStep=0
     local function show(depth)
-        prompt.ObjectText="1단계 시추기  ·  "..depth.." 스터드"
+        prompt.ObjectText=level.."단계 시추기  ·  "..depth.." 스터드"
         prompt.ActionText=if running then "시추 정지" else "시추 시작"
         prompt.Enabled=active~=nil and depth<DEPTH
         model:SetAttribute("Drilling",running)
@@ -608,23 +627,23 @@ local function installRig(m)
         running=not running
         show(active.rigDepth)
     end)
-    local x=math.round(home.X/4)*4
-    local z=math.round(home.Z/4)*4
     local function tickRig()
         local owner=m.owner
         local data=if allowed(owner) then m.archive else nil
-        if data~=active then
+        local tier=if data then hud.RigLevel(owner) else 1
+        if data~=active or tier~=level then
             active=data
             running=false
+            configure(tier)
             show(if data then data.rigDepth else 0)
         end
         if not running or not data or os.clock()<nextStep then return end
         nextStep=os.clock()+stepTime
         local d=data.rigDepth
-        local region=Region3.new(V(x-8,-d-4,z-8),V(x+8,-d,z+8))
+        local region=Region3.new(V(x-half,-d-4,z-half),V(x+half,-d,z+half))
         local hit={Position=V(x,-d,z),Normal=Vector3.yAxis}
         local _,cleared=excavate(m,hit,owner,{soil=8,rock=8},false,region)
-        if m.archive~=data then return end
+        if m.archive~=data or hud.RigLevel(owner)~=level then return end
         if cleared then data.rigDepth=d+4 end
         if not cleared or data.rigDepth>=DEPTH then
             running=false

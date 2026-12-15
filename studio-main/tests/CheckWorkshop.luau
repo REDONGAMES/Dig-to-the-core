@@ -88,5 +88,23 @@ for i,key in ipairs(slots) do
  assert(api.SelectSlot(p,i) and api.ActiveTool(p)==key)
 end
 assert(not api.SelectSlot(p,6) and state().Coins==balance)
+local mine=api.Mine(p)
+assert(api.RigLevel(p)==1 and mine.rigDepth==0)
+api.ChangeCurrency(p,"Coins",-balance)
+api.UpgradeRig(p,1)
+assert(api.RigLevel(p)==1 and state().Coins==0)
+balance=40000
+api.ChangeCurrency(p,"Coins",balance)
+for i=2,#catalog.rigs do
+ local prev,stage=catalog.rigs[i-1],catalog.rigs[i]
+ assert(stage.offset<prev.offset and stage.width>prev.width)
+ assert(stage.offset+stage.width/2<75 and stage.width%8==0)
+ mine.rigDepth=128
+ assert(api.UpgradeRig(p,i-1))
+ balance-=stage.cost
+ assert(api.RigLevel(p)==i and state().RigLevel==i and mine.rigDepth==0)
+ assert(not api.UpgradeRig(p,i-1) and state().Coins==balance)
+end
+assert(catalog.rigs[#catalog.rigs].offset==0 and not api.UpgradeRig(p,#catalog.rigs))
 api.save(p,true)
 return "Workshop checks passed"

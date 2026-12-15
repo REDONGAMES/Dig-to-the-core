@@ -67,6 +67,17 @@ local shop={
   Rift={name="리프트 레일건",model=24,cost=4500,soil=4.4,rock=4.4,liquid=10.25,interval=0.095},
  },
  upgrades={5,12,25,50},
+ -- Price to enter each tier. Offset is measured along each axis from plot centre.
+ rigs={
+  {width=16,offset=56,cost=0},
+  {width=24,offset=48,cost=250},
+  {width=32,offset=40,cost=500},
+  {width=40,offset=32,cost=1000},
+  {width=48,offset=24,cost=2000},
+  {width=56,offset=16,cost=4000},
+  {width=64,offset=8,cost=8000},
+  {width=72,offset=0,cost=16000},
+ },
  bags={10,20,40},
  bagPrices={10,30},
 }
@@ -510,6 +521,7 @@ local function validTools(tools)
  return true
 end
 local function valid(d)
+ if type(d)=="table" and d.RigLevel~=nil and (not integer(d.RigLevel) or not shop.rigs[d.RigLevel]) then return false end
  if type(d)=="table" and d.BestDepth~=nil and not integer(d.BestDepth) then return false end
  if type(d)=="table" and d.Tools~=nil and not validTools(d.Tools) then return false end
  if type(d)~="table" or not integer(d.Coins) or not integer(d.Gems) or not table.find({1,2,3},d.Bag) or type(d.Surface)~="boolean" then return false end
@@ -762,6 +774,24 @@ function api.GrantReturn(pl)
  local d=get(pl)
  if not d then return false end
  d.Surface=true sync(pl) return true
+end
+function api.RigLevel(pl)
+ local d=get(pl)
+ return d and d.RigLevel or 1
+end
+function api.UpgradeRig(pl,expected)
+ local d=get(pl)
+ local mine=api.Mine(pl)
+ if not d or not mine or api.Host(pl)~=pl then return "부지 주인만 시추기를 업그레이드할 수 있어요." end
+ local level=api.RigLevel(pl)
+ local nextRig=shop.rigs[level+1]
+ if expected~=level or not nextRig then return end
+ if d.Coins<nextRig.cost then return (nextRig.cost-d.Coins).." 코인이 더 필요해요." end
+ d.Coins-=nextRig.cost
+ d.RigLevel=level+1
+ mine.rigDepth=0
+ sync(pl)
+ return "시추기 "..d.RigLevel.."단계 업그레이드 완료 · 시추기 옆에서 다시 시작하세요."
 end
 function api.ToolAction(pl,op,id,expected)
  local d=get(pl)
@@ -1125,6 +1155,12 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
  limits[pl]=os.clock()+.22
  if op=="equip" and type(id)=="string" and #id<=8 then
   api.Equip(pl,id)
+ elseif op=="rigUpgrade" then
+  if not currentCounter(pl,workshops[pl]) or not pl:GetAttribute("MineReady") then return end
+  local site=workspace.Core52:FindFirstChild(pl:GetAttribute("Site"))
+  if not site or site:GetAttribute("Occupant")~=pl.Name or not site:FindFirstChild("VerticalExcavator1") then return end
+  local result=api.UpgradeRig(pl,expected)
+  if result then remote:FireClient(pl,"workshopResult",result) end
  elseif op=="toolBuy" or op=="toolEquip" or op=="toolUpgrade" or op=="bagUpgrade" then
   if not currentCounter(pl,workshops[pl]) then return end
   local message=api.ToolAction(pl,op,id,expected)
@@ -2206,7 +2242,7 @@ local function toolIcon(a,kind,x,y,side)
  local bg=({[0]="FFF0C4","D9F4E4","D7ECFF","FFE7C5","EAE1FF"})[row]
  side=side or 44
  local frame=rect(a,x,y,side,side,bg,11)
- local key=if side==44 then "slot"..row elseif x<100 then "active" else "offer"..row
+ local key=if side==44 then "slot"..row elseif side>54 then "active" else "offer"..row
  local view=previewCache[key]
  if view and view.Name~="Preview_"..kind then
   view:Destroy()
@@ -2276,6 +2312,7 @@ local function hotbar()
   b:SetAttribute("Equipped",active)
  end
 end
+local workshopTab,myRigLevel,confirmRig=1,1,nil
 local function workshopPanel()
  local shop=workshop
  local gear=equipment
@@ -2317,54 +2354,129 @@ local function workshopPanel()
  local close=btn(a,"Close",521,11,42,40,function()show(nil)end)
  rect(close,0,2,42,40,ink,12);rect(close,2,1,38,36,"FA5366",10)
  for _,r in {-45,45} do rect(close,10,16,22,5,white,2,r) end
- label("업그레이드",26,68,118,31,18,"205187")
- local owned=gear.slots
- if #owned>1 then
-  local pos=table.find(owned,id)
-  local function cycle(dir,x)
-   local b=btn(a,dir<0 and "PrevOwned" or "NextOwned",x,65,33,34,function()
-    remote:FireServer("toolEquip",owned[(pos-1+dir)%#owned+1])
-   end)
-   rect(b,1,2,31,30,"25588A",8)
-   text(b,dir<0 and "‹" or "›",0,-2,33,34,26,white)
+ local hint
+ for i,title in {"장비 업그레이드","장비 구매","시추기 업그레이드"} do
+  local x=20+(i-1)*181
+  local selected=workshopTab==i
+  local tab=btn(a,"WorkshopTab"..i,x,71,175,39,function()
+   if workshopTab==i then return end
+   workshopTab=i
+   confirmRig=nil
+   feedback=nil
+   draw()
+  end)
+  rect(tab,0,0,175,39,selected and ink or "CDDFF1",10)
+  text(tab,title,0,0,175,38,16,selected and white or "365678")
+  if selected then rect(tab,32,35,111,4,gold,2) end
+ end
+ if workshopTab==1 then
+  local owned=gear.slots
+  local pos=table.find(owned,id) or 1
+  rect(a,20,120,538,182,white,14)
+  toolIcon(a,id,72,139,126)
+  if #owned>1 then
+   local function cycle(dir,x)
+    local b=btn(a,dir<0 and "PrevOwned" or "NextOwned",x,182,34,42,function()
+     remote:FireServer("toolEquip",owned[(pos-1+dir)%#owned+1])
+    end)
+    rect(b,0,0,34,42,"25588A",10)
+    text(b,dir<0 and "‹" or "›",0,-2,34,42,28,white)
+   end
+   cycle(-1,30)
+   cycle(1,206)
   end
-  cycle(-1,139)
-  label(pos.." / "..#owned,177,68,44,30,13,ink)
-  cycle(1,225)
+  text(a,"보유 장비   "..pos.." / "..#owned,40,267,190,25,13,"46617F")
+  label(spec.name,258,132,277,35,22)
+  local master=id=="Master" and unlimited()
+  local cost=not master and shop.upgrades[lv]
+  label(master and "관리자 전용  ·  전체 굴착" or "장착 중   Lv."..lv..(cost and "  →  Lv."..(lv+1) or ""),258,172,269,24,15,teal)
+  local speed=math.round(10/shop.interval(id,lv))/10
+  local nextSpeed=cost and " → "..math.round(10/shop.interval(id,lv+1))/10 or ""
+  label(master and "0.75초마다 64스터드" or "초당 굴착   "..speed..nextSpeed.."회",258,202,276,24,15,"46617F")
+  action("UpgradeTool",master and "고정 성능" or cost and "강화   "..cost.." 코인" or "최대 강화",258,245,278,cost and "toolUpgrade",id,lv,cost)
+  rect(a,20,312,538,82,white,12)
+  local price=not unlimited() and shop.bagPrices[tier]
+  label(unlimited() and "관리자 무제한 가방" or "가방 용량",40,322,249,26,17)
+  label(unlimited() and "용량 제한 없음" or capacity().."칸"..(price and "  →  "..shop.bags[tier+1].."칸" or ""),40,350,228,26,15,teal)
+  action("UpgradeBag",price and "확장   "..price.." 코인" or "최대 용량",309,334,227,price and "bagUpgrade",id,tier,price)
+  hint="보유 장비를 선택하면 장착되고 강화할 수 있어요."
+ elseif workshopTab==2 then
+  for row,track in ipairs(shop.tracks) do
+   local offer=shop.offer(gear.levels,row)
+   local key=offer or track[#track]
+   local item=shop.tools[key]
+   local y=119+70*(row-1)
+   rect(a,20,y,538,65,white,12)
+   toolIcon(a,key,29,y+5,54)
+   label(item.name,96,y+6,216,26,17).Name="Offer"..row
+   label(item.stage.."단계",321,y+6,68,26,14,teal)
+   local stat=if row==1 then "흙 반경 "..item.soil elseif row==4 then "액체 반경 "..item.liquid else "암석 반경 "..item.rock
+   local current=gear.levels[track[item.stage-1]] or gear.levels[key] or 1
+   label(stat.."스터드   ·   초당 "..math.round(10/shop.interval(key,current))/10 .."회",96,y+33,292,23,13,"486480")
+   action("Select"..key,offer and item.cost.." 코인" or "구매 완료",397,y+13,148,offer and "toolBuy",key,0,item.cost)
+  end
+  hint="상위 장비를 구매하면 기존 슬롯과 강화 단계가 유지돼요."
+ else
+  local plot=workspace.Core52:FindFirstChild(me:GetAttribute("Site") or "")
+  local rig=plot and plot:FindFirstChild("VerticalExcavator1")
+  local owner=rig and plot:GetAttribute("Occupant")==me.Name
+  local level=owner and myRigLevel or (rig and rig:GetAttribute("RigLevel") or 1)
+  local current,nextRig=shop.rigs[level],shop.rigs[level+1]
+  local nextLevel=nextRig and level+1 or level
+  rect(a,20,120,538,274,white,14)
+  label("수직 시추기",40,132,177,31,21)
+  local target=nextRig or current
+  local start=rig and rig:GetAttribute("BitOrigin")
+  local plotCenter=plot and plot.DigSite.Position
+  local sx=if start and start.X<plotCenter.X then -1 else 1
+  local sz=if start and start.Z<plotCenter.Z then -1 else 1
+  local map=rect(a,41,173,176,176,"193954",12)
+  for i=1,7 do
+   rect(map,i*22,5,1,166,"2D506F")
+   rect(map,5,i*22,166,1,"2D506F")
+  end
+  local function area(spec,c)
+   local side=spec.width*1.1
+   rect(map,88+sx*spec.offset*1.1-side/2,88+sz*spec.offset*1.1-side/2,side,side,c,3)
+  end
+  if nextRig then area(nextRig,gold) end
+  area(current,"56D6D2")
+  dot(map,85,85,6,white)
+  dot(a,42,365,10,"1DB7B4")
+  label("현재 범위",58,357,70,24,12)
+  if nextRig then dot(a,132,365,10,gold) label("다음 범위",148,357,71,24,12) end
+  label(level.."단계"..(nextRig and "   →   "..nextLevel.."단계" or "   ·   최대 단계"),241,132,294,32,21)
+  for i=1,#shop.rigs do
+   rect(a,241+(i-1)*37,173,32,9,i<=level and "159C99" or i==level+1 and gold or "D4E2EF",4)
+  end
+  label("굴착 폭",241,193,86,25,15,"46617F")
+  label(current.width..(nextRig and " → "..target.width or "").."스터드",330,193,215,25,16)
+  label("굴착 속도",241,224,86,25,15,"46617F")
+  label("2초마다 4스터드",330,224,210,25,16)
+  label("시추 깊이",241,255,86,25,15,"46617F")
+  label((rig and rig:GetAttribute("RigDepth") or 0).."스터드",330,255,210,25,16,teal).Name="RigDepthLabel"
+  local pending=confirmRig==level
+  label(not owner and "부지 주인만 업그레이드할 수 있어요." or nextRig and "업그레이드하면 지표면부터 다시 시추해요." or "부지 중앙에 도달했어요.",241,292,295,28,14,"AD5523")
+  if owner and nextRig then
+   local b=btn(a,"UpgradeRig",241,332,294,42,function()
+    if pending then
+     confirmRig=nil
+     remote:FireServer("rigUpgrade","Rig",level)
+    else
+     feedback=nil
+     confirmRig=level
+     draw()
+    end
+   end)
+   rect(b,0,3,294,39,ink,10)
+   rect(b,1,0,292,38,pending and "FFAA55" or gold,10)
+   text(b,(pending and "업그레이드 확정" or "업그레이드").."   "..nextRig.cost.." 코인",0,0,294,38,16,ink)
+  else
+   action("UpgradeRig",owner and "최대 단계" or "조회 전용",241,332,294)
+  end
+  hint="이미 파낸 땅과 최대 굴착 기록은 유지돼요."
  end
- label("도구 구매",282,68,255,31,18,"205187")
- rect(a,23,101,236,125,white,12)
- toolIcon(a,id,29,106,54)
- label(spec.name,87,110,160,24,16)
- label("장착 중   Lv."..lv,87,134,160,20,13,teal)
- local cost=shop.upgrades[lv]
- local speed=math.round(1/shop.interval(id,lv)*10)/10
- local nextSpeed=cost and " → "..math.round(1/shop.interval(id,lv+1)*10)/10 or ""
- label("초당 굴착  "..speed..nextSpeed.."회",36,156,211,23,14,"46617F")
- action("UpgradeTool",cost and "강화   "..cost.." 코인" or "최대 강화",33,181,216,cost and "toolUpgrade",id,lv,cost)
- rect(a,23,233,236,87,white,12)
- local price=not unlimited() and shop.bagPrices[tier]
- label(unlimited() and "관리자 무제한 가방" or "가방  "..capacity().."칸"..(price and " → "..shop.bags[tier+1].."칸" or ""),36,238,208,29,16)
- action("UpgradeBag",price and "확장   "..price.." 코인" or "최대 용량",33,274,216,price and "bagUpgrade",id,tier,price)
- for row,track in ipairs(shop.tracks) do
-  local offer=shop.offer(gear.levels,row)
-  local key=offer or track[#track]
-  local item=shop.tools[key]
-  local y=101+75*(row-1)
-  rect(a,273,y,281,69,white,12)
-  toolIcon(a,key,278,y+7,54)
-  label(item.name,334,y+7,116,24,15).Name="Offer"..row
-  local stat=if row==1 then "흙 반경 "..item.soil.."스터드"
-   elseif row==4 then "액체 반경 "..item.liquid.."스터드"
-   else "암석 반경 "..item.rock.."스터드"
-  label(item.stage.."단계  ·  "..stat,334,y+37,215,23,12,"486480")
-  action("Select"..key,offer and item.cost.." 코인" or "구매 완료",452,y+4,95,offer and "toolBuy",key,0,item.cost)
- end
- rect(a,23,326,236,69,white,12)
- label("지형별 추천 장비",34,330,210,19,13,teal)
- label("흙 · 삽     암석 · 곡괭이 / 드릴",34,349,212,19,13)
- label("액체 · 레일건     드릴과 레일건은 꾹 누르기",34,368,214,20,12)
- local note=text(a,feedback or "상위 장비를 구매하면 기존 슬롯과 강화 단계가 유지돼요.",18,398,542,29,14,feedback and "12588A" or "536E85")
+ local note=text(a,feedback or hint,18,398,542,29,14,feedback and "12588A" or "536E85")
  note.Name="WorkshopNotice"
 end
 
@@ -2666,6 +2778,12 @@ local function distance()
  return me:GetAttribute("DTCDepth") or 0
 end
 local function update()
+ if modal=="도구 상점" and workshopTab==3 and canvas then
+  local depthLabel=canvas:FindFirstChild("RigDepthLabel",true)
+  local plot=workspace.Core52:FindFirstChild(me:GetAttribute("Site") or "")
+  local rig=plot and plot:FindFirstChild("VerticalExcavator1")
+  if rig and depthLabel then depthLabel.Text=(rig:GetAttribute("RigDepth") or 0).."스터드" end
+ end
  if not flag then return end
  local d=math.clamp(distance(),0,total)
  local record=math.clamp(me:GetAttribute("BestDigDepth") or 0,0,total)
@@ -2747,6 +2865,7 @@ local function hydrate()
  if not raw then return end
  local d=game.HttpService:JSONDecode(raw)
  equipment=d.Tools
+ myRigLevel=d.RigLevel or 1
  if equipment then prepareOffers(equipment) end
  local before=ores
  coins=d.Coins gems=d.Gems tier=d.Bag ores=d.Ores seen=d.Relics owned=d.Pets
@@ -2784,6 +2903,7 @@ remote.OnClientEvent:Connect(function(msg,value)
   releaseCounter()
   activeCounter=value
   value.Enabled=false
+  workshopTab,confirmRig=1,nil
   show(msg=="openWorkshop" and "도구 상점" or "감정사")
   return
  elseif msg=="exchangePaid" then
