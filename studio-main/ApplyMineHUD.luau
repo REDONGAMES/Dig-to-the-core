@@ -257,7 +257,7 @@ stage(shared, "ModuleScript", "RelicRecipes", [===[return {
 ]===])
 stage(shared, "RemoteEvent", "HUD16Action")
 
-stage(game.ServerScriptService, "ModuleScript", "HUDConfig", [===[return {LobbyPlaceId=85006610134536,Store="DTC_Mine_HUD16_v1",StudioPersistence=true,MasterUserId=4652385659}
+stage(game.ServerScriptService, "ModuleScript", "HUDConfig", [===[return {LobbyPlaceId=85006610134536,Store="DTC_Mine_HUD16_v1",StudioPersistence=true,MasterUserId=4652385659,MineAdmins={[4652385659]=true,[12177246024]=true}}
 ]===])
 
 stage(game.ServerScriptService, "ModuleScript", "MineArchive", [===[-- Each 64-stud section stores remaining occupancy and two bits per deposit.
@@ -475,7 +475,11 @@ local function valid(d)
  end
  return #d.Equipped<=3
 end
+function api.IsMineAdmin(pl)
+ return Config.MineAdmins~=nil and Config.MineAdmins[pl.UserId]==true
+end
 local function sync(pl)
+ pl:SetAttribute("MineAdmin",api.IsMineAdmin(pl))
  local s=profiles[pl]
  local d=s.d
  if s.host and profiles[s.host] then
@@ -713,6 +717,7 @@ function api.ToolAction(pl,op,id,expected)
  local lv=gear.levels[id] or 0
  local cost,message
  if op=="bagUpgrade" then
+  if api.IsMineAdmin(pl) then return end
   cost=shop.bagPrices[d.Bag]
   if not cost or expected~=d.Bag then return end
   message="가방이 "..shop.bags[d.Bag+1].."칸으로 늘어났어요."
@@ -776,7 +781,8 @@ function api.Restore(pl,id)
  sync(pl)
  return true
 end
-local function available(d)
+local function available(d,pl)
+ if api.IsMineAdmin(pl) then return math.huge end
  local free=oreCatalog.capacity[d.Bag]
  for _,n in d.Ores do free-=n end
  return math.max(0,free)
@@ -785,15 +791,15 @@ end
 -- Store volumes as integer 1/255 stud³ units, matching quantized occupancy.
 function api.BeginDig(pl)
  local d=get(pl)
- if not d or available(d)==0 then return nil end
- local free=available(d)
+ if not d or available(d,pl)==0 then return nil end
+ local free=available(d,pl)
  local remainder=table.clone(d.TerrainRemainder)
  local gains={}
  local unit=oreCatalog.volumePerUnit*255
  local function take(key,ticks)
   if free==0 then return 0 end
   local carry=remainder[key] or 0
-  local removed=math.min(ticks,math.floor((free*unit-carry)/64))
+  local removed=if free==math.huge then ticks else math.min(ticks,math.floor((free*unit-carry)/64))
   carry+=removed*64
   local n=math.floor(carry/unit)
   remainder[key]=carry%unit
@@ -823,19 +829,30 @@ function api.SellAll(pl,expected)
  sync(pl)
  return payout
 end
-function api.Collect(pl,entry)
+local function collect(pl,entry,batch)
  local d=get(pl)
  if not d or entry.collected then return false end
  if entry.name=="Relic" then
   if not buriedRelics[entry.artifact] and not table.find(relics,entry.artifact) then entry.artifact=relics[math.random(#relics)] end
   d.Relics[entry.artifact]=true
  elseif oreCatalog.byKey[entry.name] then
-  if available(d)==0 then return false end
+  if available(d,pl)==0 then return false end
   d.Ores[entry.name]=(d.Ores[entry.name] or 0)+1
  else return false end
  entry.collected=true
- sync(pl)
+ if not batch then sync(pl) end
  return true
+end
+function api.Collect(pl,entry)
+ return collect(pl,entry,false)
+end
+function api.CollectLayer(pl,entries)
+ if not api.IsMineAdmin(pl) or api.Host(pl)~=pl then return end
+ local changed=false
+ for _,entry in entries do
+  if collect(pl,entry,true) then changed=true end
+ end
+ if changed then sync(pl) end
 end
 api.PetStats=pets
 return api
@@ -1160,7 +1177,9 @@ local function show(m)
 end
 local owns,usedSlots=false,0
 local bagCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
-local function capacity() return bagCatalog.capacity[tier] end
+local function unlimited() return me:GetAttribute("MineAdmin")==true end
+local function capacity() return unlimited() and math.huge or bagCatalog.capacity[tier] end
+local function limitText() return unlimited() and "∞" or tostring(capacity()) end
 local function gauge(a,x,y,width,value,c)
  rect(a,x,y,width,14,DARK,6)
  if value>0 then rect(a,x+3,y+3,(width-6)*value,8,c,4) end
@@ -1524,8 +1543,8 @@ local function sides()
  rect(bag,43,15,208,55,palette[2],12)
  rect(bag,46,18,202,49,palette[4],9)
  pouch(group(bag,0,1,1.2),tier)
- text(bag,full and "가득 참" or palette[1],77,19,91,25,16,full and "B01B40" or "18335C")
- text(bag,usedSlots.." / "..capacity(),165,19,77,25,16,"18335C")
+ text(bag,full and "가득 참" or (unlimited() and "무제한 가방" or palette[1]),77,19,91,25,16,full and "B01B40" or "18335C")
+ text(bag,usedSlots.." / "..limitText(),165,19,77,25,16,"18335C").TextScaled=unlimited()
  gauge(bag,86,46,151,usedSlots/capacity(),full and "FF525A" or palette[2])
 end
 
@@ -1929,7 +1948,7 @@ local function showPickup(ore,amount)
  label.TextXAlignment=Enum.TextXAlignment.Left
  label.TextScaled=true
  obj("UITextSizeConstraint",label,{MaxTextSize=17,MinTextSize=9})
- text(bar,usedSlots>=capacity() and "감정사를 찾아가세요" or "가방  "..usedSlots.." / "..capacity(),57,28,142,19,13,"BAD9FD").TextXAlignment=Enum.TextXAlignment.Left
+ text(bar,usedSlots>=capacity() and "감정사를 찾아가세요" or "가방  "..usedSlots.." / "..limitText(),57,28,142,19,13,"BAD9FD").TextXAlignment=Enum.TextXAlignment.Left
  text(bar,"+"..amount,177,6,56,42,24,"FFD066")
  local tween=game:GetService("TweenService")
  tween:Create(bar,TweenInfo.new(.16),{Position=UDim2.fromScale(.5,.68)}):Play()
@@ -1997,7 +2016,7 @@ local function hotbar()
   toolIcon(b,id,11,4)
   rect(b,1,1,20,20,edge,6)
   text(b,tostring(slot%10),1,1,20,20,15,active and "182A44" or "FFFFFF")
-  local caption=text(b,workshop.tools[id].name,3,47,59,16,12,active and "FFE28B" or "FFFFFF")
+  local caption=text(b,id=="Master" and unlimited() and "전체 채굴" or workshop.tools[id].name,3,47,59,16,12,active and "FFE28B" or "FFFFFF")
   caption.TextScaled=true
   obj("UITextSizeConstraint",caption,{MaxTextSize=12,MinTextSize=7})
   b:SetAttribute("Equipped",active)
@@ -2070,8 +2089,8 @@ local function workshopPanel()
  label("초당 굴착  "..speed..nextSpeed.."회",36,156,211,23,14,"46617F")
  action("UpgradeTool",cost and "강화   "..cost.." 코인" or "최대 강화",33,181,216,cost and "toolUpgrade",id,lv,cost)
  rect(a,23,233,236,87,white,12)
- local price=shop.bagPrices[tier]
- label("가방  "..capacity().."칸"..(price and " → "..shop.bags[tier+1].."칸" or ""),36,238,208,29,16)
+ local price=not unlimited() and shop.bagPrices[tier]
+ label(unlimited() and "관리자 무제한 가방" or "가방  "..capacity().."칸"..(price and " → "..shop.bags[tier+1].."칸" or ""),36,238,208,29,16)
  action("UpgradeBag",price and "확장   "..price.." 코인" or "최대 용량",33,274,216,price and "bagUpgrade",id,tier,price)
  for row,track in ipairs(shop.tracks) do
   local offer=shop.offer(gear.levels,row)
@@ -2194,13 +2213,14 @@ local function brightPanel()
   for _,ore in catalog.goods do
    if (ores[ore.key] or 0)>0 then table.insert(items,ore) end
   end
-  local rows=math.ceil(cap/6)
+  local slots=unlimited() and math.max(12,math.ceil(#items/6)*6) or cap
+  local rows=math.ceil(slots/6)
   local grid=obj("ScrollingFrame",a,{Name="BagOres",Position=off(25,80),Size=off(438,111),
    CanvasSize=off(0,rows*57-3),BackgroundTransparency=1,BorderSizePixel=0,
    Active=true,ScrollingEnabled=true,ClipsDescendants=true,ElasticBehavior=Enum.ElasticBehavior.Never,
    ScrollBarThickness=7,ScrollBarImageColor3=color(deep),ScrollingDirection=Enum.ScrollingDirection.Y})
   local current
-  for slot=1,cap do
+  for slot=1,slots do
    local ore=items[slot]
    local x,y=(slot-1)%6*71,math.floor((slot-1)/6)*57
    local cell=rect(grid,x,y,68,54,ore and deep or trim,8)
@@ -2209,9 +2229,11 @@ local function brightPanel()
    if ore then
     mineralIcon(cell,ore)
     local wide=ores[ore.key]>=10
-    local q=wide and 33 or 26
+    local q=unlimited() and 62 or (wide and 33 or 26)
     rect(cell,65-q,3,q,18,ink,6)
-    text(cell,"X"..ores[ore.key],65-q,3,q,18,12,white).Name="Quantity"
+    local qty=text(cell,"X"..ores[ore.key],65-q,3,q,18,12,white)
+    qty.Name="Quantity"
+    qty.TextScaled=unlimited()
     local tag=rect(cell,1,32,66,20,ink,5)
     local l=text(tag,ore.label,2,0,62,20,12,white)
     l.TextScaled=true
@@ -2236,8 +2258,9 @@ local function brightPanel()
   end)
   text(a,"부지 옆 광물 감정사에게 자원을 판매하세요.",24,247,438,42,15,ink)
   rect(a,28,198,429,42,white,12)
-  local amountLabel=text(a,usedSlots.." / "..cap,30,198,102,42,20,full and "D53048" or deep)
+  local amountLabel=text(a,usedSlots.." / "..limitText(),30,198,102,42,20,full and "D53048" or deep)
   amountLabel.Name="Capacity"
+  amountLabel.TextScaled=unlimited()
   rect(a,132,209,314,20,ink,9)
   rect(a,135,212,308,14,paper,6)
   local width=math.round(308*math.clamp(usedSlots/cap,0,1))

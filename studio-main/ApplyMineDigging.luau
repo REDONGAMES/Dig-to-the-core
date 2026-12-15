@@ -357,7 +357,7 @@ local function triangleCut(normal)
         return math.clamp(.5+math.max(side,cap)/3,0,1)
     end
 end
-local function excavate(m, hit, player, spec)
+local function excavate(m, hit, player, spec, whole)
     local take,commit=hud.BeginDig(player)
     if not take then
         local now=os.clock()
@@ -371,11 +371,21 @@ local function excavate(m, hit, player, spec)
     local pos = hit.Position
     if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y < -DEPTH then return 0 end
     local center = pos-hit.Normal*1.8
-    extend(m,math.max(0,-center.Y))
+    local top,bottom
+    if whole then
+        -- Match the archive's 38 x 38 cells, including the partial wall voxels.
+        top=math.max(0,math.floor(-center.Y/4)*4)
+        if top>=DEPTH then return 0 end
+        bottom=math.min(DEPTH,top+64)
+        extend(m,bottom)
+    else
+        extend(m,math.max(0,-center.Y))
+    end
     local cut=triangleCut(hit.Normal)
     local reach=math.max(spec.soil,spec.rock)*1.86+4
     local delta = V(reach,reach,reach)
-    local region = Region3.new(center-delta,center+delta):ExpandToGrid(4)
+    local region = if whole then Region3.new(V(m.cx-76,-bottom,m.cz-76),V(m.cx+76,-top,m.cz+76))
+        else Region3.new(center-delta,center+delta):ExpandToGrid(4)
     local origin = region.CFrame.Position-region.Size/2
     local cells=terrain:ReadVoxelChannels(region,4,{"SolidMaterialIndex","SolidOccupancy","LiquidOccupancy"})
     local occupancy=cells.SolidOccupancy
@@ -394,7 +404,9 @@ local function excavate(m, hit, player, spec)
                     local radius=key=="Terrain_Soil" and spec.soil or spec.rock
                     local offset=point-center
                     local target
-                    if liquid then
+                    if whole then
+                        target=0
+                    elseif liquid then
                         target=math.clamp((offset.Magnitude-radius)/4,0,old)
                     else
                         target=math.max(0,old-(1-cut(offset,radius)))
@@ -428,7 +440,11 @@ local function excavate(m, hit, player, spec)
         end
         commit()
         m.archive.volume+=volume
-        deposits.reveal(m,center,player)
+        if whole then
+            deposits.sweep(m,top,bottom,player)
+        else
+            deposits.reveal(m,center,player)
+        end
         hud.RecordDig(player,deepest)
     end
     return volume
@@ -467,18 +483,23 @@ remote.OnServerEvent:Connect(function(player,target)
     end
     if not hit or hit.Instance~=terrain then return end
     if not player:GetAttribute("HUD16State") then return end
-    excavate(m,hit,player,tools.tools[id])
+    local whole=id=="Master" and owner==player and hud.IsMineAdmin(player)
+    if whole then timers[player]=now+.75 end
+    excavate(m,hit,player,tools.tools[id],whole)
 end)
 Players.PlayerRemoving:Connect(function(player) timers[player]=nil bagNotice[player]=nil end)
 remote.Parent = game.ReplicatedStorage
 
 -- The starter tool is the handle for the selected loadout, also after respawns.
-local function dress(tool,id,level)
+local function dress(tool,id,level,admin)
     if tool:GetAttribute("GearId")==id and tool:GetAttribute("GearLevel")==level then return end
     tool:SetAttribute("GearId",id)
     tool:SetAttribute("GearLevel",level)
     tool.Name=tools.tools[id].name
     tool.ToolTip=tool.Name.." Lv."..level.." · 좌클릭 굴착 · F 발밑 파기"
+    if admin and id=="Master" then
+        tool.ToolTip="관리자 · 내 부지 전체 64스터드 채굴 · 좌클릭 또는 F"
+    end
     tool:SetAttribute("SwingInterval",tools.interval(id,level))
     local handle=tool.Handle
     local head=tool:FindFirstChild("Twin steel head")
@@ -545,7 +566,7 @@ local function setupMaster(player)
             tool=bag and bag:FindFirstChildWhichIsA("Tool")
         end
         local id,level=hud.ActiveTool(player)
-        if tool and tool:GetAttribute("MasterDig") and id then dress(tool,id,level) end
+        if tool and tool:GetAttribute("MasterDig") and id then dress(tool,id,level,hud.IsMineAdmin(player)) end
     end
     player:GetAttributeChangedSignal("HUD16State"):Connect(refresh)
     local function equip()
@@ -878,6 +899,45 @@ function M.pickupNearby(m,player,origin)
                 and uncovered(e,origin) then
                 award(m,e,i,player)
             end
+        end
+    end
+end
+
+-- Only award a large artifact once its entire volume has been excavated.
+local function cleared(e)
+    local h=e.half
+    if math.abs(math.sin(e.angle))>.5 then h=V(h.Z,h.Y,h.X) end
+    local region=Region3.new(e.pos-h,e.pos+h):ExpandToGrid(4)
+    local data=workspace.Terrain:ReadVoxelChannels(region,4,{"SolidOccupancy","LiquidOccupancy"})
+    for x,plane in data.SolidOccupancy do
+        for y,row in plane do
+            for z,n in row do
+                if n>0 or data.LiquidOccupancy[x][y][z]>0 then return false end
+            end
+        end
+    end
+    return true
+end
+function M.sweep(m,top,bottom,player)
+    if m.owner~=player or not hud.IsMineAdmin(player) then return end
+    local batch={}
+    for i=math.max(0,math.floor((top-64)/64)),math.floor((bottom+64)/64) do
+        for _,e in m.layouts[i] or {} do
+            if e.collected then continue end
+            local depth=-e.pos.Y
+            if e.template then
+                if depth-e.half.Y>=bottom or depth+e.half.Y<=top then continue end
+                e.clear=nil
+                if depth+e.half.Y>m.loaded or not cleared(e) then continue end
+            elseif depth<top or depth>=bottom then continue end
+            table.insert(batch,e)
+        end
+    end
+    hud.CollectLayer(player,batch)
+    for _,e in batch do
+        if e.collected then
+            archive.mark(m.archive,math.floor(-e.pos.Y/64),e.cell,true)
+            if e.model then e.model:Destroy() e.model=nil end
         end
     end
 end
