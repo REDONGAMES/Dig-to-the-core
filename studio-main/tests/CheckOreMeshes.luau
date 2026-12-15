@@ -17,7 +17,14 @@ for _, entry in ipairs(entries) do
     local part = assert(entry.model:FindFirstChildWhichIsA("MeshPart"), name)
     assert(part.MeshId ~= "" and part.MeshId == original.MeshId, name)
     assert(part.Anchored and not part.CanCollide and not part.CanQuery, name)
+    assert(part.CFrame.UpVector:Dot(Vector3.yAxis)>.999 and part.Color==Color3.new(1,1,1), name)
+    local ratio=part.Size/original.Size
+    assert(math.abs(ratio.X-ratio.Y)<.001 and math.abs(ratio.X-ratio.Z)<.001, name)
     local surface = part:FindFirstChildOfClass("SurfaceAppearance")
+    local sourceSurface=original:FindFirstChildOfClass("SurfaceAppearance")
+    assert(surface and sourceSurface and surface.ColorMap==sourceSurface.ColorMap
+        and surface.MetalnessMap==sourceSurface.MetalnessMap
+        and surface.RoughnessMap==sourceSurface.RoughnessMap, name)
     assert((surface and surface.ColorMap ~= "") or part.TextureID ~= "", name)
 end
 deposits:Destroy()

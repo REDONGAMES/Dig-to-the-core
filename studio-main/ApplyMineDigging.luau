@@ -312,6 +312,11 @@ task.spawn(function()
             if m and m.ready and m.owner==hud.Host(player) and root and m.plot:GetAttribute("Occupant")==m.owner.Name then
                 local p=root.Position
                 local d=-p.Y
+                local hum=player.Character:FindFirstChildOfClass("Humanoid")
+                if hum and hum.Health>0 and hud.Host(m.owner)==m.owner and d<=m.loaded
+                    and math.abs(p.X-m.x)<=HALF and math.abs(p.Z-m.z)<=HALF then
+                    deposits.pickupNearby(m,player,p)
+                end
                 if d>=liquidTop-16 and d<=liquidBottom and d<=m.loaded
                     and math.abs(p.X-m.x)<=HALF and math.abs(p.Z-m.z)<=HALF then
                     extend(m,d)
@@ -541,6 +546,7 @@ local function placeMesh(parent,ore,cf,scale)
     p.CanTouch=false
     p.CanQuery=false
     p.Size=p.Size*(3.6*scale/math.max(p.Size.X,p.Size.Y,p.Size.Z))
+    p.Color=Color3.new(1,1,1)
     p.CFrame=cf
     p.Parent=parent
     return true
@@ -653,7 +659,7 @@ local function render(m,e,index)
         object:SetAttribute("OreKey",ore.key)
         object:SetAttribute("MeshName",ore.mesh)
         object:SetAttribute("DisplayName",ore.label)
-        if not placeMesh(object,ore,base,e.scale) then
+        if not placeMesh(object,ore,CFrame.new(e.pos)*CFrame.Angles(0,e.angle,0),e.scale) then
             local color=Color3.fromHex(ore.hex)
             local material=if e.name=="Iron" then Enum.Material.Metal else Enum.Material.SmoothPlastic
             for i=-1,1 do
@@ -681,20 +687,51 @@ function M.restore(m,list,index)
     end
 end
 
-local function uncovered(model)
+-- Sample the smooth terrain at the ore, not every corner of its grid-aligned box.
+local terrainOnly=RaycastParams.new()
+terrainOnly.FilterType=Enum.RaycastFilterType.Include
+terrainOnly.FilterDescendantsInstances={workspace.Terrain}
+local directions={V(1,0,0),V(0,1,0),V(0,0,1)}
+for _,y in {-1,1} do
+    for _,z in {-1,1} do table.insert(directions,V(1,y,z).Unit) end
+end
+local function uncovered(model,origin)
     local cf,size=model:GetBoundingBox()
-    local half=size*.5
-    local extent=cf.RightVector:Abs()*half.X+cf.UpVector:Abs()*half.Y+cf.LookVector:Abs()*half.Z
-    local region=Region3.new(cf.Position-extent,cf.Position+extent):ExpandToGrid(4)
+    local pos=cf.Position
+    local toOre=pos-origin
+    if toOre.Magnitude>.01 and workspace:Raycast(origin,toOre,terrainOnly) then return false end
+    -- A cast starting inside solid terrain can miss. Reject buried centers too.
+    local low=V(math.floor(pos.X/4),math.floor(pos.Y/4),math.floor(pos.Z/4))*4
+    local region=Region3.new(low,low+V(4,4,4))
     local cells=workspace.Terrain:ReadVoxelChannels(region,4,{"SolidOccupancy","LiquidOccupancy"})
-    for x,plane in ipairs(cells.SolidOccupancy) do
-        for y,row in ipairs(plane) do
-            for z,solid in ipairs(row) do
-                if solid>0 or cells.LiquidOccupancy[x][y][z]>0 then return false end
+    if cells.SolidOccupancy[1][1][1]>=.5 or cells.LiquidOccupancy[1][1][1]>=.5 then return false end
+    for _,axis in directions do
+        local offset=cf:VectorToWorldSpace(axis*size*.5)
+        if workspace:Raycast(pos,offset,terrainOnly) or workspace:Raycast(pos,-offset,terrainOnly) then return false end
+    end
+    return true
+end
+
+local function award(m,e,index,player)
+    if not hud.Collect(player,e) then return end
+    if m.archive then archive.mark(m.archive,index,e.cell,true) end
+    if e.model then e.model:Destroy() e.model=nil end
+end
+
+-- Recheck exposed ores after reconnects or freeing bag space, even without a new dig.
+function M.pickupNearby(m,player,origin)
+    local depth=-origin.Y
+    if depth<MIN_ORE_DEPTH-6 then return end
+    for i=math.floor((depth-6)/64),math.floor((depth+6)/64) do
+        local list=m.layouts[i]
+        if not list then continue end
+        for _,e in list do
+            if e.model and not e.collected and e.name~="Relic" and (origin-e.pos).Magnitude<=6
+                and uncovered(e.model,origin) then
+                award(m,e,i,player)
             end
         end
     end
-    return true
 end
 
 function M.reveal(m,center,player)
@@ -710,10 +747,9 @@ function M.reveal(m,center,player)
                         render(m,e,i)
                         if m.archive then archive.mark(m.archive,i,e.cell,false) end
                     end
-                    local ready=if e.name=="Relic" then distance<=5.5 else distance<=14 and uncovered(e.model)
-                    if player and ready and hud.Collect(player,e) then
-                        if m.archive then archive.mark(m.archive,i,e.cell,true) end
-                        if e.model then e.model:Destroy() e.model=nil end
+                    if player then
+                        local ready=if e.name=="Relic" then distance<=5.5 else distance<=14 and uncovered(e.model,center)
+                        if ready then award(m,e,i,player) end
                     end
                 end
             end
