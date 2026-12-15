@@ -1028,6 +1028,10 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
   local hum=ch and ch:FindFirstChildOfClass("Humanoid")
   if not plot or not root or not hum or hum.Health<=0 or plot.Name~=pl:GetAttribute("Site") then return end
   if root.Anchored or hum.SeatPart or ch:GetAttribute("FocusUntil") then return end
+  local state=hum:GetState()
+  if state==Enum.HumanoidStateType.Freefall or
+   (hum.FloorMaterial==Enum.Material.Air and root.AssemblyLinearVelocity.Y<0
+    and state~=Enum.HumanoidStateType.Swimming and state~=Enum.HumanoidStateType.Climbing) then return end
   local feet=root.Position.Y-root.Size.Y/2-hum.HipHeight-(hum.RigType==Enum.HumanoidRigType.R6 and 2 or 0)
   local seconds=1+8*math.clamp((.25-feet)/require(game.ReplicatedStorage.MineScale).Studs,0,1)
   limits[pl]=os.clock()+seconds
@@ -1665,6 +1669,18 @@ local function vitals()
  bulb=dot(p,55,base-8,31,"098CD6")
  snow(p,70.5,base+7.5)
 end
+local function requestFocus()
+ if not ui.Enabled or modal or input:GetFocusedTextBox() or not me:GetAttribute("MineReady") then return end
+ local ch=me.Character
+ local root=ch and ch:FindFirstChild("HumanoidRootPart")
+ local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+ if not root or not hum or hum.Health<=0 or root.Anchored or hum.SeatPart or ch:GetAttribute("FocusUntil") then return end
+ local state=hum:GetState()
+ if state==Enum.HumanoidStateType.Freefall or
+  (hum.FloorMaterial==Enum.Material.Air and root.AssemblyLinearVelocity.Y<0
+   and state~=Enum.HumanoidStateType.Swimming and state~=Enum.HumanoidStateType.Climbing) then return end
+ remote:FireServer("focus")
+end
 local function depthGauge()
  local size=compact and .84 or 1.16
  local inset=portrait and 18 or compact and 113 or 42
@@ -1680,7 +1696,7 @@ local function depthGauge()
  local stack=rect(canvas,cx-77*scale,top-head-gap,154,head/scale)
  obj("UIScale",stack,{Scale=scale})
  do
-  local up=btn(stack,"Up",0,0,154,49,function()show("올라가기")end)
+  local up=btn(stack,"Up",0,0,154,49,requestFocus)
   card(up,0,0,154,47,CYAN);emblem(group(up,10,5,.58),"Up");text(up,"올라가기",42,4,72,39,16)
   local keycap=rect(up,117,11,26,25,"163744",5)
   text(keycap,"B",0,0,26,25,16,CYAN).Name="FocusKey"
@@ -2069,14 +2085,7 @@ local numericKeys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.Key
  Enum.KeyCode.Five,Enum.KeyCode.Six,Enum.KeyCode.Seven,Enum.KeyCode.Eight,Enum.KeyCode.Nine,Enum.KeyCode.Zero}
 input.InputBegan:Connect(function(key,processed)
  if processed or key.UserInputType~=Enum.UserInputType.Keyboard then return end
- if key.KeyCode==Enum.KeyCode.B then
-  if not ui.Enabled or modal or input:GetFocusedTextBox() then return end
-  local ch=me.Character
-  if ch and me:GetAttribute("MineReady") and not ch:GetAttribute("FocusUntil") then
-   remote:FireServer("focus")
-  end
-  return
- end
+ if key.KeyCode==Enum.KeyCode.B then requestFocus() return end
  local slot=table.find(numericKeys,key.KeyCode)
  if slot then selectSlot(slot) end
 end)
@@ -2197,11 +2206,10 @@ local function brightPanel()
  local petsOpen=modal=="펫 효과"
  local shop=modal=="상점"
  local exchange=modal=="감정사"
- local lobby=modal=="로비"
  local colors=bag and packs[tier] or petsOpen and {"펫 효과","9659F2","6A37BC","F1E9FF","CEB2FF"}
   or exchange and {"자원 판매","15BAA2","086759","DBF7F2","FFE285"}
   or shop and {"Robux 상점","A650FF","51279C","FFF1CA","FFD248"}
-  or {lobby and "로비 이동" or "지상 이동","1CD8BE","008E99","D8FFF9","78F6DB"}
+  or {"로비 이동","1CD8BE","008E99","D8FFF9","78F6DB"}
  local title,top,deep,paper,trim=table.unpack(colors)
  local ink,white="18335C","FFFFFF"
  local W,H=486,330
@@ -2233,7 +2241,7 @@ local function brightPanel()
  rect(a,14,71,W-28,235,paper,14)
  dot(a,16,13,50,ink);dot(a,19,16,44,deep)
  if bag then pouch(group(a,20,16,.67),tier)
- else emblem(group(a,20,16,.67),petsOpen and "펫" or (shop or exchange) and "상점" or lobby and "로비" or "Up") end
+ else emblem(group(a,20,16,.67),petsOpen and "펫" or (shop or exchange) and "상점" or "로비") end
  if bag then
   local heading=text(a,title,112,11,262,48,26,white)
   heading.Name="BagHeading"
@@ -2412,19 +2420,13 @@ local function brightPanel()
   rect(a,22,157,442,26,"6DD796",10)
   rect(a,22,157,442,7,"AEF17C",3)
   rect(a,175,162,136,14,"25AD98",7)
-  if lobby then emblem(group(a,196,81,1.47),"로비")
-  else dot(a,200,85,86,ink);emblem(group(a,209,94,1.06),"Up") end
+  emblem(group(a,196,81,1.47),"로비")
   star(a,180,127,white);star(a,309,97,white)
-
-  text(a,lobby and "로비로 이동할까요?" or "지상으로 올라갈까요?",22,184,442,38,22,ink)
-  if lobby then
-   text(a,"진행상황은 저장됩니다",22,219,442,22,16,"246457").Name="LobbySaveNotice"
-  else
-   text(a,"정신집중 후 지상으로 순간이동합니다",22,219,442,22,15,"246457")
-  end
+  text(a,"로비로 이동할까요?",22,184,442,38,22,ink)
+  text(a,"진행상황은 저장됩니다",22,219,442,22,16,"246457").Name="LobbySaveNotice"
   action("취소",42,248,176,function()show(nil)end,false)
   action("이동하기",231,248,213,function()
-   remote:FireServer(lobby and "lobby" or "focus")
+   remote:FireServer("lobby")
    show(nil)
   end,true)
  end
