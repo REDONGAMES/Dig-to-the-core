@@ -1352,28 +1352,10 @@ local function widget(class, label, x, y, width)
     w.Parent = gui
     return w
 end
-local display = widget("TextLabel","",0,6,296)
-local down = widget("TextButton","발밑 파기 [F]",-76,49,144)
-display.Visible=false
-down.Position=UDim2.new(.5,0,1,-58)
-local aim, drill, held = false,false,nil
+local autoTool,autoId,autoMode,autoPoint
 local function reset()
-    aim,drill,held = false,false,nil
+    autoTool,autoId,autoMode,autoPoint=nil,nil,nil,nil
 end
-
-down.InputBegan:Connect(function(key)
-    if key.UserInputType==Enum.UserInputType.Touch or key.UserInputType==Enum.UserInputType.MouseButton1 then held=key end
-end)
-input.InputBegan:Connect(function(key,used)
-    if used or not gui.Enabled then return end
-    if key.KeyCode==Enum.KeyCode.F then drill=true
-    elseif key.UserInputType==Enum.UserInputType.MouseButton1 then aim=true end
-end)
-input.InputEnded:Connect(function(key)
-    if key==held then held=nil end
-    if key.KeyCode==Enum.KeyCode.F then drill=false end
-    if key.UserInputType==Enum.UserInputType.MouseButton1 then aim=false held=nil end
-end)
 input.WindowFocusReleased:Connect(reset)
 player.CharacterAdded:Connect(reset)
 -- Layer poses after Animate, then remove our offsets before the next animation step.
@@ -1596,15 +1578,7 @@ remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint)
     end
 end)
 local last=-10
-local swingTime=.22
-local swingTool
-display.Name="SwingCadence"
-display.Size=UDim2.fromOffset(202,27)
-display.TextSize=13
-display.Position=UDim2.fromScale(.5,.61)
-local recovery=meter:Clone()
-recovery.BackgroundColor3=Color3.fromRGB(255,199,87)
-recovery.Parent=display
+-- Keep the terrain preview independent of tool cooldown.
 local outline={}
 local shown=0
 local nextPreview=0
@@ -1690,9 +1664,7 @@ local function strike(ch,tool,target,whole)
     local interval=whole and .75 or tool:GetAttribute("SwingInterval")
     if not interval or not catalog.tools[id] or os.clock()-last<interval then return end
     last=os.clock()
-    swingTime=interval
-    swingTool=tool
-    display.Text=string.format("%s   ·   %.2f초 / 회",whole and "전체 채굴" or catalog.tools[id].name,interval)
+    -- One accepted strike schedules one impact.
     swing(ch,id,interval)
     task.delay(interval*.44,function()
         if player.Character==ch and tool.Parent==ch and tool:GetAttribute("GearId")==id and not ch:GetAttribute("FocusUntil") and gui.Enabled then
@@ -1701,19 +1673,42 @@ local function strike(ch,tool,target,whole)
         end
     end)
 end
-input.TouchTapInWorld:Connect(function(point,used)
-    if used or not gui.Enabled then return end
-    local ray = workspace.CurrentCamera:ViewportPointToRay(point.X,point.Y)
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {player.Character}
-    local hit = workspace:Raycast(ray.Origin,ray.Direction*100,params)
+local function aimAt(root,mode,point)
+    if mode=="down" then return root.Position-Vector3.yAxis*12 end
+    if mode=="mouse" then return mouse.Hit.Position end
+    local view=workspace.CurrentCamera:ViewportPointToRay(point.X,point.Y)
+    local params=RaycastParams.new()
+    params.FilterType=Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances={player.Character}
+    local hit=workspace:Raycast(view.Origin,view.Direction*100,params)
+    return hit and hit.Position
+end
+local function activate(mode,point)
+    if not gui.Enabled then return end
     local ch=player.Character
     local tool=ch and ch:FindFirstChildOfClass("Tool")
     local root=ch and ch:FindFirstChild("HumanoidRootPart")
-    if hit and root and tool and tool:GetAttribute("MasterDig") and not ch:GetAttribute("FocusUntil") then
-        strike(ch,tool,hit.Position,targetAt(ch,root,hit.Position,tool))
+    local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
+    if not root or not tool or not tool:GetAttribute("MasterDig") or ch:GetAttribute("FocusUntil") or (hud and hud:GetAttribute("Modal")) then return end
+    local id=tool:GetAttribute("GearId")
+    local spec=catalog.tools[id]
+    if autoTool==tool and autoId==id and autoMode==mode then reset() return end
+    reset()
+    if not spec then return end
+    local target=aimAt(root,mode,point)
+    if not target then return end
+    if spec.row==3 then
+        autoTool,autoId,autoMode,autoPoint=tool,id,mode,point
     end
+    strike(ch,tool,target,targetAt(ch,root,target,tool))
+end
+input.InputBegan:Connect(function(key,used)
+    if used then return end
+    if key.KeyCode==Enum.KeyCode.F then activate("down")
+    elseif key.UserInputType==Enum.UserInputType.MouseButton1 then activate("mouse") end
+end)
+input.TouchTapInWorld:Connect(function(point,used)
+    if not used then activate("touch",point) end
 end)
 game:GetService("RunService").Heartbeat:Connect(function()
     local ch = player.Character
@@ -1721,7 +1716,6 @@ game:GetService("RunService").Heartbeat:Connect(function()
     gui.Enabled = root~=nil and player:GetAttribute("Site")~=nil
     local depth=root and -root.Position.Y or 0
     setLiquidView(gui.Enabled and depth>=scale.Layers[2].bottom-100 and depth<=scale.Layers[3].bottom+100)
-    display.Visible=false
     local finish=ch and ch:GetAttribute("FocusUntil")
     focus.Visible=finish~=nil
     if finish then
@@ -1729,27 +1723,19 @@ game:GetService("RunService").Heartbeat:Connect(function()
         focus.Text=string.format("정신집중   %.1f초",left)
         meter.Size=UDim2.new(1-math.clamp(left/(ch:GetAttribute("FocusDuration") or 1),0,1),0,0,3)
     end
-    if not gui.Enabled or ch:GetAttribute("FocusUntil") then hide() reset() down.Visible=false return end
-    local active = ch:FindFirstChildOfClass("Tool")
-    if active and not active:GetAttribute("MasterDig") then active=nil end
+    local active=ch and ch:FindFirstChildOfClass("Tool")
     local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
-    if hud and hud:GetAttribute("Modal") then hide() reset() down.Visible=false return end
-    down.Visible=active~=nil and input.TouchEnabled
-    if not active then
+    if not gui.Enabled or finish or not active or not active:GetAttribute("MasterDig") or (hud and hud:GetAttribute("Modal")) then
         hide()
         reset()
-        display.Text = "굴착 도구를 장착하세요"
         return
     end
-    local target=(drill or held) and root.Position-Vector3.yAxis*12 or mouse.Hit.Position
+    if autoTool~=active or autoId~=active:GetAttribute("GearId") then reset() end
+    local target=aimAt(root,autoMode or "mouse",autoPoint)
+    if not target then hide() return end
     local whole=targetAt(ch,root,target,active)
     if whole==nil then hide() end
-    if drill or held or aim then strike(ch,active,target,whole) end
-    local elapsed=os.clock()-last
-    if swingTool==active and elapsed<swingTime+.38 then
-        display.Visible=true
-        recovery.Size=UDim2.new(math.min(1,elapsed/swingTime),0,0,3)
-    end
+    if autoTool and whole~=nil then strike(ch,active,target,whole) end
 end)]===])
 
 for _,apply in ipairs(pending) do apply() end
