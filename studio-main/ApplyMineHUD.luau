@@ -991,6 +991,7 @@ local function currentCounter(pl,part)
 end
 remote.OnServerEvent:Connect(function(pl,op,id,expected)
  if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] then return end
+ if pl.Character and pl.Character:GetAttribute("FocusUntil") then return end
  if op=="quickSlot" then
   if type(id)~="number" or id%1~=0 or id<1 or id>10 then return end
   local ch=pl.Character
@@ -1020,16 +1021,36 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
   if amount>0 then remote:FireClient(pl,"exchangePaid",amount) end
  elseif op=="restore" and type(id)=="string" and #id<=32 then
   api.Restore(pl,id)
- elseif op=="surface" then
+ elseif op=="focus" then
   local plot=rules.getOwnedSlot(api.Host(pl).UserId)
   local ch=pl.Character
   local root=ch and ch:FindFirstChild("HumanoidRootPart")
   local hum=ch and ch:FindFirstChildOfClass("Humanoid")
-  if not api.CanReturn(pl) or not plot or not root or not hum or hum.Health<=0 or plot.Name~=pl:GetAttribute("Site") then return end
-  limits[pl]=os.clock()+1
-  ch:PivotTo(rules.surfaceCFrame(plot))
-  root.AssemblyAngularVelocity=Vector3.zero
-  root.AssemblyLinearVelocity=Vector3.zero
+  if not plot or not root or not hum or hum.Health<=0 or plot.Name~=pl:GetAttribute("Site") then return end
+  if root.Anchored or hum.SeatPart or ch:GetAttribute("FocusUntil") then return end
+  local feet=root.Position.Y-root.Size.Y/2-hum.HipHeight-(hum.RigType==Enum.HumanoidRigType.R6 and 2 or 0)
+  local seconds=1+8*math.clamp((.25-feet)/require(game.ReplicatedStorage.MineScale).Studs,0,1)
+  limits[pl]=os.clock()+seconds
+  root.Anchored=true
+  ch:SetAttribute("FocusDuration",seconds)
+  ch:SetAttribute("FocusUntil",workspace:GetServerTimeNow()+seconds)
+  local ok,err=pcall(function()
+   while workspace:GetServerTimeNow()<ch:GetAttribute("FocusUntil") do
+    Run.Heartbeat:Wait()
+    if pl.Character~=ch or not root.Parent or hum.Health<=0 or pl:GetAttribute("Site")~=plot.Name then return end
+   end
+   if rules.getOwnedSlot(api.Host(pl).UserId)==plot then
+    ch:PivotTo(rules.surfaceCFrame(plot))
+   end
+  end)
+  ch:SetAttribute("FocusUntil",nil)
+  ch:SetAttribute("FocusDuration",nil)
+  if root.Parent then
+   root.AssemblyAngularVelocity=Vector3.zero
+   root.AssemblyLinearVelocity=Vector3.zero
+   root.Anchored=false
+  end
+  if not ok then warn(err) end
  elseif op=="lobby" then
   if Run:IsStudio() then remote:FireClient(pl,"로비 이동은 게시된 게임에서만 가능해요.") return end
   if not config.LobbyPlaceId or config.LobbyPlaceId<=0 then fail(pl) return end
@@ -1188,11 +1209,39 @@ local function releaseCounter()
  if activeCounter and activeCounter.Parent then activeCounter.Enabled=true end
  activeCounter=nil
 end
+local function shopMotion(success)
+ local panel=canvas and canvas:FindFirstChild("Dialog")
+ if not panel then return end
+ local size=panel:FindFirstChildOfClass("UIScale")
+ if not size then return end
+ local tween=game:GetService("TweenService")
+ local z=size.Scale
+ panel.AnchorPoint=Vector2.new(.5,.5)
+ panel.Position=UDim2.fromScale(.5,.5)
+ size.Scale=z*(success and .96 or .86)
+ tween:Create(size,TweenInfo.new(.28,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=z}):Play()
+ if not success then return end
+ local sale=modal=="감정사"
+ for i=1,16 do
+  local side=i%2==0 and 1 or -1
+  local x=panel.Size.X.Offset*(side>0 and .84 or .16)
+  local y=panel.Size.Y.Offset*.78
+  local r=6+i%4*2
+  local chip=rect(panel,x,y,r,r,sale and "FFCA36" or "51F5DB",sale and r/2 or 2,45)
+  chip.ZIndex=15
+  obj("UIStroke",chip,{Color=color(sale and "FFECA0" or "D7FFFF"),Thickness=1.5})
+  local info=TweenInfo.new(.44+i%5*.06,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+  tween:Create(chip,info,{Position=off(x+side*(24+i%6*14),y-64-i*10),Rotation=210,BackgroundTransparency=1}):Play()
+  tween:Create(chip.UIStroke,info,{Transparency=1}):Play()
+  game.Debris:AddItem(chip,.8)
+ end
+end
 local function show(m)
  if m~="감정사" and m~="도구 상점" then releaseCounter() end
  bagOffset=0;feedback=nil;modal=m;ui:SetAttribute("Modal",m);draw()
+ if m=="감정사" or m=="도구 상점" then shopMotion(false) end
 end
-local owns,usedSlots=false,0
+local usedSlots=0
 local bagCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
 local function unlimited() return me:GetAttribute("MineAdmin")==true end
 local function capacity() return unlimited() and math.huge or bagCatalog.capacity[tier] end
@@ -1623,21 +1672,25 @@ local function depthGauge()
  local scale=short and .76 or portrait and .86 or 1
  local bottom=portrait and 220 or compact and 10 or 28
  local gap=compact and 29 or 35
- local head=(owns and 108 or 54)*scale
+ local head=108*scale
  local available=h-bottom-head-gap-(portrait and 136 or short and 62 or 96)
  trackLength=math.floor(math.min(h*(compact and .32 or .38),portrait and 146 or 346,available-40*size)/size)
  local top=h-(trackLength+40)*size-bottom
  local cx=w-inset-59*size
  local stack=rect(canvas,cx-77*scale,top-head-gap,154,head/scale)
  obj("UIScale",stack,{Scale=scale})
- if owns then
+ do
   local up=btn(stack,"Up",0,0,154,49,function()show("올라가기")end)
   card(up,0,0,154,47,CYAN);emblem(group(up,10,5,.58),"Up");text(up,"올라가기",48,4,96,39,17)
  end
- local prog=btn(stack,"Progress",0,owns and 54 or 0,154,49,function()show("진행도")end)
- card(prog,0,0,154,47,EDGE);text(prog,"진행도",7,4,62,24,15)
- percentText=text(prog,"0%",68,3,79,26,18,CYAN)
- rect(prog,12,31,130,8,DARK,3);progressFill=rect(prog,12,31,1,8,CYAN,3)
+ local prog=btn(stack,"Progress",0,54,154,49,function()show("진행도")end)
+ rect(prog,0,0,154,47,"101D27",8)
+ rect(prog,3,3,148,41,"243541",6)
+ text(prog,"최대 굴착",8,4,62,24,13,"D9E4EA")
+ percentText=text(prog,"0%",70,3,76,26,17,"FFCF62")
+ rect(prog,12,31,130,7,"0C1822",2)
+ progressFill=rect(prog,12,31,1,7,"FFC34C",2)
+ for i=1,9 do rect(prog,12+13*i,31,2,7,"243541") end
  local p=btn(canvas,"Depth",w-inset-52*size,top,60,trackLength+40,function() show("깊이") end)
  obj("UIScale",p,{Scale=size})
  rect(p,14,10,38,trackLength+19,DARK,11)
@@ -1673,9 +1726,11 @@ local function depthGauge()
  end
  flag=btn(p,"Marker",-80,0,140,54,function()show("진행도")end)
  rect(flag,53,25,71,4,CYAN,2)
- dot(flag,0,-6,66,DARK);dot(flag,3,-3,60,"49707A");dot(flag,5,-1,56,NAVY)
- depthText=text(flag,"0",2,5,62,29,17,WHITE)
- layerText=text(flag,"지각 km",3,30,60,18,11,CYAN)
+ rect(flag,-17,3,93,48,"101D27",8)
+ rect(flag,-14,6,87,42,"243541",6)
+ rect(flag,-11,13,3,28,CYAN,2)
+ depthText=text(flag,"0",-6,21,78,25,17,WHITE)
+ layerText=text(flag,"지각 · km",-6,8,78,15,11,CYAN)
  layerText.Name="CurrentLayer"
  portraitMarker(flag)
 end
@@ -2048,7 +2103,7 @@ local function workshopPanel()
  local spec=shop.tools[id]
  local ink,white,teal,gold="172E4F","FFFFFF","107D76","FFCC46"
  local W,H=578,374
- local z=math.min(1.17,(w-18)/W,(h-18)/H)
+ local z=math.min(1.39,(w-18)/W,(h-18)/H)
  local a=btn(canvas,"Dialog",math.floor((w-W*z)/2),math.floor((h-H*z)/2),W,H,function()end)
  a.ZIndex=6
  obj("UIScale",a,{Scale=z})
@@ -2140,7 +2195,7 @@ local function brightPanel()
  local title,top,deep,paper,trim=table.unpack(colors)
  local ink,white="18335C","FFFFFF"
  local W,H=486,330
- local z=math.min(1.17,(w-22)/W,(h-22)/H)
+ local z=math.min(exchange and 1.46 or 1.17,(w-22)/W,(h-22)/H)
  local a=btn(canvas,"Dialog",math.floor((w-W*z)/2),math.floor((h-H*z)/2),W,H,function()end)
  a.ZIndex=6;obj("UIScale",a,{Scale=z})
  local function raised(p,x,y,bw,bh,fill,bottom)
@@ -2354,11 +2409,12 @@ local function brightPanel()
   text(a,lobby and "로비로 이동할까요?" or "지상으로 올라갈까요?",22,184,442,38,22,ink)
   if lobby then
    text(a,"진행상황은 저장됩니다",22,219,442,22,16,"246457").Name="LobbySaveNotice"
+  else
+   text(a,"정신집중 후 지상으로 순간이동합니다",22,219,442,22,15,"246457")
   end
   action("취소",42,248,176,function()show(nil)end,false)
   action("이동하기",231,248,213,function()
-   if not lobby and not owns then return end
-   remote:FireServer(lobby and "lobby" or "surface")
+   remote:FireServer(lobby and "lobby" or "focus")
    show(nil)
   end,true)
  end
@@ -2440,10 +2496,10 @@ local function update()
   prev=record
   local pct=math.clamp(best/total,0,1)
   flag.Position=off(-80,-9+trackLength*currentDepth/total)
-  progressFill.Size=off(130*pct,8);progressFill.Visible=pct>0
+  progressFill.Size=off(130*pct,7);progressFill.Visible=pct>0
   depthText.Name="CurrentKilometers" percentText.Name="BestPercent"
   depthText.Text=scaleDepth.format(currentDepth)
-  layerText.Text=zone(currentDepth).." km"
+  layerText.Text=zone(currentDepth).." · km"
   depthText.TextSize=#depthText.Text>=7 and 12 or #depthText.Text>=6 and 14 or 17
   if #depthText.Text>=8 then depthText.TextSize=11 end
   percentText.Text=pct==0 and "0%" or pct>=1 and "100%" or pct<.0001 and "<0.01%" or string.format("%.2f%%",math.min(9999,math.round(best*10000/total))/100)
@@ -2512,7 +2568,7 @@ local function hydrate()
  local d=game.HttpService:JSONDecode(raw)
  equipment=d.Tools
  local before=ores
- coins=d.Coins gems=d.Gems tier=d.Bag owns=d.Surface ores=d.Ores seen=d.Relics owned=d.Pets
+ coins=d.Coins gems=d.Gems tier=d.Bag ores=d.Ores seen=d.Relics owned=d.Pets
  usedSlots=0
  for _,n in ores do usedSlots+=n end
  equipped={}
@@ -2540,7 +2596,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
 end)
 remote.OnClientEvent:Connect(function(msg,value)
  if msg=="workshopResult" then
-  if modal=="도구 상점" then feedback=value draw() end
+  if modal=="도구 상점" then feedback=value draw() if value:find("완료") or value:find("늘어") then shopMotion(true) end end
   return
  elseif msg=="openExchange" or msg=="openWorkshop" then
   if not value or not value:IsA("ProximityPrompt") then return end
@@ -2550,7 +2606,7 @@ remote.OnClientEvent:Connect(function(msg,value)
   show(msg=="openWorkshop" and "도구 상점" or "감정사")
   return
  elseif msg=="exchangePaid" then
-  if modal=="감정사" then feedback="판매 완료  ·  +"..value.." 코인" draw() end
+  if modal=="감정사" then feedback="판매 완료  ·  +"..value.." 코인" draw() shopMotion(true) end
   return
  end
  local notice=text(ui,msg,0,0,1,1,16,WHITE)

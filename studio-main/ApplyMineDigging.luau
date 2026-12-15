@@ -561,7 +561,7 @@ remote.OnServerEvent:Connect(function(player,target)
     local root = ch and ch:FindFirstChild("HumanoidRootPart")
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
     if not root or not hum or hum.Health<=0 then return end
-    if target=="home" then return end
+    if target=="home" or ch:GetAttribute("FocusUntil") then return end
     local tool = ch:FindFirstChildOfClass("Tool")
     if not tool or not tool:IsA("Tool") or not tool:GetAttribute("MasterDig") then return end
     if typeof(target)~="Vector3" then return end
@@ -582,7 +582,10 @@ remote.OnServerEvent:Connect(function(player,target)
     if not player:GetAttribute("HUD16State") then return end
     local whole=id=="Master" and owner==player and hud.IsMineAdmin(player)
     if whole then timers[player]=now+.75 end
-    excavate(m,hit,player,tools.tools[id],whole)
+    if excavate(m,hit,player,tools.tools[id],whole)>0 then
+        local tint=if hit.Material and hit.Material~=Enum.Material.Water then terrain:GetMaterialColor(hit.Material) else Color3.fromRGB(255,123,66)
+        remote:FireAllClients(ch,id,whole and .75 or tools.interval(id,level),hit.Position,hit.Normal,tint)
+    end
 end)
 Players.PlayerRemoving:Connect(function(player) timers[player]=nil bagNotice[player]=nil end)
 remote.Parent = game.ReplicatedStorage
@@ -1269,6 +1272,235 @@ input.InputEnded:Connect(function(key)
 end)
 input.WindowFocusReleased:Connect(reset)
 player.CharacterAdded:Connect(reset)
+-- Layer poses after Animate, then remove our offsets before the next animation step.
+local run=game:GetService("RunService")
+local catalog=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
+local poses={}
+local function line(name,tint,width)
+    local p=Instance.new("Part")
+    p.Name=name
+    p.Color=tint
+    p.Material=Enum.Material.Neon
+    p.Size=Vector3.new(width,width,1)
+    p.Anchored=true
+    p.CanCollide=false
+    p.CanTouch=false
+    p.CanQuery=false
+    p.CastShadow=false
+    p.Transparency=1
+    p.Parent=workspace
+    return p
+end
+local function connect(p,a,b)
+    p.Size=Vector3.new(p.Size.X,p.Size.Y,math.max(.01,(b-a).Magnitude))
+    p.CFrame=CFrame.lookAt((a+b)*.5,b)
+    p.Transparency=.18
+end
+local function pose(ch)
+    if poses[ch] then return poses[ch] end
+    local state={joints={},base={},start=-10,duration=1}
+    for _,j in ch:GetDescendants() do
+        if j:IsA("Motor6D") or j:IsA("AnimationConstraint") then
+            state.joints[j.Name:gsub(" ","")]=j
+        end
+    end
+    poses[ch]=state
+    return state
+end
+local function swing(ch,id,interval)
+    local state=pose(ch)
+    state.start=os.clock()
+    state.duration=interval
+    state.kind=catalog.tools[id].row
+end
+local function watch(ch)
+    local function lift()
+        if ch:GetAttribute("FocusUntil") then pose(ch) end
+    end
+    ch:GetAttributeChangedSignal("FocusUntil"):Connect(lift)
+    lift()
+end
+local function observe(pl)
+    pl.CharacterAdded:Connect(watch)
+    if pl.Character then watch(pl.Character) end
+end
+game.Players.PlayerAdded:Connect(observe)
+for _,pl in game.Players:GetPlayers() do observe(pl) end
+run.PreAnimation:Connect(function()
+    for _,s in poses do
+        for j,base in s.base do if j.Parent then j.Transform=base end end
+        table.clear(s.base)
+    end
+end)
+local function bend(s,key,x,y,z)
+    local j=s.joints[key]
+    if not j or not j.Parent then return end
+    s.base[j]=j.Transform
+    local rotation=CFrame.Angles(math.rad(x),math.rad(y),math.rad(z))
+    if not s.joints.Waist and j:IsA("Motor6D") then
+        local frame=j.C0.Rotation
+        rotation=frame:Inverse()*rotation*frame
+    end
+    j.Transform=j.Transform*rotation
+end
+run.PreSimulation:Connect(function()
+    for ch,s in poses do
+        local root=ch:FindFirstChild("HumanoidRootPart")
+        local t=(os.clock()-s.start)/s.duration
+        if not root or not ch.Parent then
+            if s.orbs then for _,p in s.orbs do p:Destroy() end end
+            poses[ch]=nil
+        elseif ch:GetAttribute("FocusUntil") then
+            local left=math.max(0,ch:GetAttribute("FocusUntil")-workspace:GetServerTimeNow())
+            local f=1-math.clamp(left/(ch:GetAttribute("FocusDuration") or 1),0,1)
+            local weight=math.min(1,f*5)
+            local pulse=math.sin(f*math.pi*4)
+            if not s.orbs then
+                s.orbs={}
+                for i=1,9 do
+                    local p=line("FocusSpark",Color3.fromRGB(115,255,232),.11)
+                    p.Shape=Enum.PartType.Ball
+                    p.Size=Vector3.one*.13
+                    p.Transparency=.12
+                    s.orbs[i]=p
+                end
+            end
+            for i,p in s.orbs do
+                local phase=(f*1.8+i/9)%1
+                local angle=i*2.4+f*9
+                local radius=(1.9-phase*.6)*(1-f^6)
+                p.Position=root.Position+Vector3.new(math.cos(angle)*radius,-2.5+phase*5,math.sin(angle)*radius)
+            end
+            bend(s,"Neck",-24*weight,0,0)
+            bend(s,"Waist",(-11+pulse*2)*weight,0,0)
+            bend(s,"LeftShoulder",60*weight,-32*weight,-20*weight)
+            bend(s,"RightShoulder",(ch:FindFirstChildOfClass("Tool") and -32 or 60)*weight,32*weight,20*weight)
+            bend(s,"LeftElbow",62*weight,0,0)
+            bend(s,"RightElbow",62*weight,0,0)
+            bend(s,"LeftHip",17*weight,0,0)
+            bend(s,"RightHip",17*weight,0,0)
+            bend(s,"LeftKnee",-21*weight,0,0)
+            bend(s,"RightKnee",-21*weight,0,0)
+        elseif s.orbs or t>=1 or not ch:FindFirstChildOfClass("Tool") then
+            if s.orbs then for _,p in s.orbs do p:Destroy() end end
+            poses[ch]=nil
+        else
+            -- Anticipation, contact at 44%, follow-through and recovery.
+            local wind=math.sin(math.pi*math.clamp(t/.44,0,1))
+            local hit=if t<.44 then math.clamp((t-.22)/.22,0,1)^2 else .5+.5*math.cos(math.pi*(t-.44)/.56)
+            local arc=wind-hit
+            if s.kind==3 then
+                bend(s,"RightShoulder",-24*hit,0,4*arc)
+                bend(s,"RightWrist",0,15*arc,0)
+                bend(s,"Waist",-9*hit,0,0)
+            else
+                local shovel=s.kind==1
+                bend(s,"RightShoulder",(shovel and 32 or 67)*wind-69*hit,12*arc,17*wind)
+                bend(s,"RightElbow",30*wind,0,0)
+                bend(s,"RightWrist",-24*hit,0,shovel and 32*hit or 0)
+                bend(s,"LeftShoulder",38*hit-18*wind,0,-12*hit)
+                bend(s,"Waist",9*wind-28*hit,19*arc,-7*hit)
+                bend(s,"Neck",10*hit,0,0)
+                bend(s,"RightHip",15*hit,0,0)
+                bend(s,"RightKnee",-23*hit,0,0)
+            end
+        end
+    end
+end)
+local focus=widget("TextLabel","",0,0,228)
+focus.Name="FocusCountdown"
+focus.Position=UDim2.fromScale(.5,.68)
+focus.Visible=false
+local meter=Instance.new("Frame")
+meter.BorderSizePixel=0
+meter.BackgroundColor3=Color3.fromRGB(102,255,225)
+meter.Position=UDim2.new(0,0,1,-3)
+meter.Parent=focus
+remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint)
+    if ch and ch~=player.Character then swing(ch,id,interval) end
+    if (workspace.CurrentCamera.CFrame.Position-point).Magnitude>110 then return end
+    local tween=game:GetService("TweenService")
+    for i=1,6 do
+        local a=i*2.4
+        local chip=line("MineChip",tint,.14+i*.017)
+        chip.Material=Enum.Material.Slate
+        chip.Size=Vector3.one*chip.Size.X
+        chip.Position=point
+        chip.Transparency=0
+        local delta=normal*(1+i*.19)+Vector3.new(math.cos(a),.45,math.sin(a))*1.6
+        tween:Create(chip,TweenInfo.new(.28),{CFrame=CFrame.new(point+delta)*CFrame.Angles(a,0,a),Transparency=1}):Play()
+        game.Debris:AddItem(chip,.32)
+    end
+end)
+local last=-10
+local swingTime=.22
+local swingTool
+display.Name="SwingCadence"
+display.Size=UDim2.fromOffset(202,27)
+display.TextSize=13
+display.Position=UDim2.fromScale(.5,.61)
+local recovery=meter:Clone()
+recovery.BackgroundColor3=Color3.fromRGB(255,199,87)
+recovery.Parent=display
+local outline={}
+for i=1,4 do outline[i]=line("DigBoundary",Color3.fromRGB(255,203,91),.075) end
+local function hide()
+    for _,edge in outline do edge.Transparency=1 end
+end
+local ray=RaycastParams.new()
+ray.FilterType=Enum.RaycastFilterType.Exclude
+local function targetAt(ch,root,target,active)
+    local core=workspace:FindFirstChild("Core52")
+    local plot=core and core:FindFirstChild(player:GetAttribute("Site") or "")
+    local pad=plot and plot:FindFirstChild("DigSite")
+    local id=active:GetAttribute("GearId")
+    local spec=catalog.tools[id]
+    if not pad or not spec then return end
+    local offset=pad.CFrame:PointToObjectSpace(root.Position)
+    if math.abs(offset.X)>75 or math.abs(offset.Z)>75 then return end
+    local dir=target-root.Position
+    if dir.Magnitude<.01 or dir.Magnitude>=20 then return end
+    ray.FilterDescendantsInstances={ch,plot:FindFirstChild("Deposits")}
+    local hit=workspace:Raycast(root.Position,dir.Unit*16,ray)
+    if not hit or hit.Instance~=terrain then return end
+    local normal=hit.Normal
+    local p=hit.Position+normal*.14
+    local whole=id=="Master" and player:GetAttribute("MineAdmin") and plot:GetAttribute("Occupant")==player.Name
+    if whole then
+        local center=Vector3.new(pad.Position.X,p.Y,pad.Position.Z)
+        local x,z=Vector3.xAxis*75,Vector3.zAxis*75
+        connect(outline[1],center-x-z,center+x-z)
+        connect(outline[2],center+x-z,center+x+z)
+        connect(outline[3],center+x+z,center-x+z)
+        connect(outline[4],center-x+z,center-x-z)
+    else
+        local axis=math.abs(normal.Y)>.85 and Vector3.zAxis or Vector3.yAxis
+        local right=axis:Cross(normal).Unit
+        local up=normal:Cross(right)
+        local r=(hit.Material==scale.Palette.Soil.material and spec.soil or spec.rock)*.83
+        local a,b,c=p+up*2*r,p-up*r+right*math.sqrt(3)*r,p-up*r-right*math.sqrt(3)*r
+        connect(outline[1],a,b)
+        connect(outline[2],b,c)
+        connect(outline[3],c,a)
+    end
+    return whole
+end
+local function strike(ch,tool,target,whole)
+    local id=tool:GetAttribute("GearId")
+    local interval=whole and .75 or tool:GetAttribute("SwingInterval")
+    if not interval or not catalog.tools[id] or os.clock()-last<interval then return end
+    last=os.clock()
+    swingTime=interval
+    swingTool=tool
+    display.Text=string.format("%s   ·   %.2f초 / 회",whole and "전체 채굴" or catalog.tools[id].name,interval)
+    swing(ch,id,interval)
+    task.delay(interval*.44,function()
+        if player.Character==ch and tool.Parent==ch and tool:GetAttribute("GearId")==id and not ch:GetAttribute("FocusUntil") and gui.Enabled then
+            local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
+            if not (hud and hud:GetAttribute("Modal")) then remote:FireServer(target) end
+        end
+    end)
+end
 input.TouchTapInWorld:Connect(function(point,used)
     if used or not gui.Enabled then return end
     local ray = workspace.CurrentCamera:ViewportPointToRay(point.X,point.Y)
@@ -1276,16 +1508,29 @@ input.TouchTapInWorld:Connect(function(point,used)
     params.FilterType = Enum.RaycastFilterType.Exclude
     params.FilterDescendantsInstances = {player.Character}
     local hit = workspace:Raycast(ray.Origin,ray.Direction*100,params)
-    if hit then remote:FireServer(hit.Position) end
+    local ch=player.Character
+    local tool=ch and ch:FindFirstChildOfClass("Tool")
+    local root=ch and ch:FindFirstChild("HumanoidRootPart")
+    if hit and root and tool and tool:GetAttribute("MasterDig") and not ch:GetAttribute("FocusUntil") then
+        strike(ch,tool,hit.Position,targetAt(ch,root,hit.Position,tool))
+    end
 end)
-local last = -1
 game:GetService("RunService").Heartbeat:Connect(function()
     local ch = player.Character
     local root = ch and ch:FindFirstChild("HumanoidRootPart")
     gui.Enabled = root~=nil and player:GetAttribute("Site")~=nil
     local depth=root and -root.Position.Y or 0
     setLiquidView(gui.Enabled and depth>=scale.Layers[2].bottom-100 and depth<=scale.Layers[3].bottom+100)
-    if not gui.Enabled then return end
+    hide()
+    display.Visible=false
+    local finish=ch and ch:GetAttribute("FocusUntil")
+    focus.Visible=finish~=nil
+    if finish then
+        local left=math.max(0,finish-workspace:GetServerTimeNow())
+        focus.Text=string.format("정신집중   %.1f초",left)
+        meter.Size=UDim2.new(1-math.clamp(left/(ch:GetAttribute("FocusDuration") or 1),0,1),0,0,3)
+    end
+    if not gui.Enabled or ch:GetAttribute("FocusUntil") then reset() down.Visible=false return end
     local active = ch:FindFirstChildOfClass("Tool")
     if active and not active:GetAttribute("MasterDig") then active=nil end
     local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
@@ -1296,14 +1541,14 @@ game:GetService("RunService").Heartbeat:Connect(function()
         display.Text = "굴착 도구를 장착하세요"
         return
     end
-    -- FirstHUD displays the server's maximum excavated depth.
-    if os.clock()-last<(active:GetAttribute("SwingInterval") or .22) then return end
-    if drill or held then
-        remote:FireServer(root.Position-Vector3.yAxis*12)
-    elseif aim then
-        remote:FireServer(mouse.Hit.Position)
-    else return end
-    last = os.clock()
+    local target=(drill or held) and root.Position-Vector3.yAxis*12 or mouse.Hit.Position
+    local whole=targetAt(ch,root,target,active)
+    if drill or held or aim then strike(ch,active,target,whole) end
+    local elapsed=os.clock()-last
+    if swingTool==active and elapsed<swingTime+.38 then
+        display.Visible=true
+        recovery.Size=UDim2.new(math.min(1,elapsed/swingTime),0,0,3)
+    end
 end)]===])
 
 for _,apply in ipairs(pending) do apply() end
