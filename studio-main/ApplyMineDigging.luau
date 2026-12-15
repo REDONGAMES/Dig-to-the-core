@@ -59,6 +59,7 @@ local pickaxe = game.StarterPack:FindFirstChild("마스터 곡괭이")
 assert(not pickaxe or (pickaxe:IsA("Tool") and pickaxe:GetAttribute("MasterDig")), "Existing tool has a different role")
 local newTool = not pickaxe and createPickaxe()
 
+stage(shared,"RemoteEvent","MineDiscovery")
 local digServer = stage(game.ServerScriptService, "Script", "DigServer", [===[local hud=require(game.ServerScriptService:WaitForChild("HUDData"))
 local archive=require(script.Parent.MineArchive)
 local Players = game:GetService("Players")
@@ -677,7 +678,7 @@ local function render(m,e,index)
     e.spawned=true
 end
 
--- Check the voxels intersecting the visible ore before granting it.
+local discovery=game.ReplicatedStorage:WaitForChild("MineDiscovery")
 local archive=require(game.ServerScriptService.MineArchive)
 function M.restore(m,list,index)
     for _,e in list do
@@ -695,11 +696,9 @@ local directions={V(1,0,0),V(0,1,0),V(0,0,1)}
 for _,y in {-1,1} do
     for _,z in {-1,1} do table.insert(directions,V(1,y,z).Unit) end
 end
-local function uncovered(model,origin)
+local function clearOfTerrain(model)
     local cf,size=model:GetBoundingBox()
     local pos=cf.Position
-    local toOre=pos-origin
-    if toOre.Magnitude>.01 and workspace:Raycast(origin,toOre,terrainOnly) then return false end
     -- A cast starting inside solid terrain can miss. Reject buried centers too.
     local low=V(math.floor(pos.X/4),math.floor(pos.Y/4),math.floor(pos.Z/4))*4
     local region=Region3.new(low,low+V(4,4,4))
@@ -712,22 +711,31 @@ local function uncovered(model,origin)
     return true
 end
 
+local function uncovered(e,origin)
+    -- Fixed deposits only need a fresh contact check after nearby excavation.
+    -- Visibility depends on the current player and must never be cached.
+    if e.clear==nil then e.clear=clearOfTerrain(e.model) end
+    if not e.clear then return false end
+    local delta=e.pos-origin
+    return delta.Magnitude<=.01 or not workspace:Raycast(origin,delta,terrainOnly)
+end
+
 local function award(m,e,index,player)
     if not hud.Collect(player,e) then return end
     if m.archive then archive.mark(m.archive,index,e.cell,true) end
     if e.model then e.model:Destroy() e.model=nil end
+    discovery:FireClient(player,e.name,e.pos)
 end
 
--- Recheck exposed ores after reconnects or freeing bag space, even without a new dig.
+-- Retry exposed deposits after reconnects or freeing bag space.
 function M.pickupNearby(m,player,origin)
     local depth=-origin.Y
-    if depth<MIN_ORE_DEPTH-6 then return end
     for i=math.floor((depth-6)/64),math.floor((depth+6)/64) do
         local list=m.layouts[i]
         if not list then continue end
         for _,e in list do
-            if e.model and not e.collected and e.name~="Relic" and (origin-e.pos).Magnitude<=6
-                and uncovered(e.model,origin) then
+            if e.model and not e.collected and (origin-e.pos).Magnitude<=6
+                and uncovered(e,origin) then
                 award(m,e,i,player)
             end
         end
@@ -743,12 +751,13 @@ function M.reveal(m,center,player)
                 if not e.collected then
                     local distance=(e.pos-center).Magnitude
                     if distance>16 then continue end
+                    e.clear=nil
                     if not e.spawned then
                         render(m,e,i)
                         if m.archive then archive.mark(m.archive,i,e.cell,false) end
                     end
                     if player then
-                        local ready=if e.name=="Relic" then distance<=5.5 else distance<=14 and uncovered(e.model,center)
+                        local ready=distance<=14 and uncovered(e,center)
                         if ready then award(m,e,i,player) end
                     end
                 end

@@ -848,7 +848,6 @@ local config=require(script.Parent.HUDConfig)
 local pets=api.PetStats
 local rules=require(script.Parent.PlotRules)
 local remote=game.ReplicatedStorage:WaitForChild("HUD16Action")
-local REGEN=4
 local states,limits,travelling={},{},{}
 local function get(pl)
  local s=states[pl]
@@ -875,12 +874,11 @@ local function measure(pl)
  end
  local mineScale=require(game.ReplicatedStorage:WaitForChild('MineScale'))
  local function tickHeat(s,d,dt)
-  local slow,cool,guard=0,0,0
+  local slow,cool=0,0
   for _,id in ipairs(s.equipped) do
    local stat=pets[id]
    if stat[1]==1 then slow=slow+stat[2]
-   elseif stat[1]==2 then cool=cool+stat[2]
-   else guard=guard+stat[2] end
+   elseif stat[1]==2 then cool=cool+stat[2] end
   end
   -- Equilibrium by current physical depth. Cool on ascent.
   local layers=mineScale.Layers
@@ -892,14 +890,11 @@ local function measure(pl)
   elseif d<=outer then target=60+25*(d-mantle)/(outer-mantle)
   else target=math.min(100,85+15*(d-outer)/(critical-outer)) end
   local rate=(.35+2.15*math.min(d/mineScale.Studs,1))*(1-slow/100)
-  local hot=0
-  if target>=100 and rate>0 then hot=math.max(0,dt-(100-s.heat)/rate) end
   if s.heat<target then
    s.heat=math.min(target,s.heat+math.max(0,rate)*dt)
   else
    s.heat=math.max(target,s.heat-(d==0 and 18 or 4)*(1+cool/100)*dt)
   end
-  return 6*hot*(1-guard/100)
  end
 
 local function fail(pl)
@@ -1037,16 +1032,8 @@ local elapsed=0
     local hum=s.char and s.char:FindFirstChildOfClass("Humanoid")
     if hum and hum.Health>0 then
      local d=measure(pl)
-     local loss=tickHeat(s,d,step)
-     if loss>0 then
-      s.cap=math.max(0,math.min(s.cap or hum.Health,hum.Health)-loss)
-      hum.Health=s.cap
-     else
-      s.cap=nil
-      if d==0 and s.heat<100 and hum.Health<hum.MaxHealth then
-       hum.Health=math.min(hum.MaxHealth,hum.Health+REGEN*math.min(step,1))
-      end
-     end
+     -- Heat is a display value only.
+     tickHeat(s,d,step)
      pl:SetAttribute("Heat",math.floor(s.heat))
      pl:SetAttribute("DTCDepth",d)
     end
@@ -1492,7 +1479,8 @@ local currency={{"Coin","Coin","fefbc7f9f0abfdf190fbeb8bf8e68ffae57ff4dc84feef52
 local equipped,owned,petPage={}, {},1
 feedback=nil
 local function effects(item)
- return ({"온도 상승 속도 −","지상 냉각 속도 +","과열 피해 −"})[item[5]]..item[6].."%"
+ if item[5]==3 then return "과열 피해 없음 · 효과 비활성" end
+ return ({"온도 상승 속도 −","지상 냉각 속도 +"})[item[5]]..item[6].."%"
 end
 local function equip(item)
  local id=item[1]
