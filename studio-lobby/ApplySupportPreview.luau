@@ -247,6 +247,47 @@ local function showSupport(tier)
   end
  end)
 end
+-- Preview announcements are local and display the latest contribution, not the tier total.
+local announceSupport = (function()
+ local card=round(panel(view,UDim2.new(.5,0,0,-80),dim(490,56),ink,.03),18,gold,1.8)
+ card.Name="SupportAnnouncement"
+ card.AnchorPoint=Vector2.new(.5,0)
+ card.Visible=false
+ card.ZIndex=20
+ local portrait=round(mk("ImageLabel",card,{Name="Headshot",Size=dim(42,42),Position=dim(8,7),
+  BackgroundColor3=hex("294767"),BorderSizePixel=0,
+  Image="rbxthumb://type=AvatarHeadShot&id="..pl.UserId.."&w=150&h=150"}),21,gold,1.4)
+ local label=text(card,"",dim(59,6),UDim2.new(1,-73,1,-12),17,white)
+ label.Name="Message"
+ label.TextScaled=true
+ label.RichText=true
+ mk("UITextSizeConstraint",label,{MaxTextSize=17,MinTextSize=10})
+ local function target()
+  -- Keep clear of the wallet on narrower screens.
+  local width=view.AbsoluteSize.X/scaler.Scale
+  return UDim2.new(.5,math.max(0,590-width/2),0,6)
+ end
+ view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+  if card.Visible then card.Position=target() end
+ end)
+ local serial=0
+ return function(amount)
+  serial+=1
+  local id=serial
+  local name=pl.DisplayName:gsub("&","&amp;"):gsub("<","&lt;"):gsub(">","&gt;")
+  label.Text='<font color="#91EDFF">'..name..'</font>님이 <font color="#FFD36C">'..amount..'로벅스</font>를 후원하였습니다!'
+  local pos=target()
+  card.Position=pos-UDim2.fromOffset(0,74)
+  card.Visible=true
+  ease(card,.32,{Position=pos})
+  task.delay(4,function()
+   if serial~=id then return end
+   ease(card,.26,{Position=pos-UDim2.fromOffset(0,74)})
+   task.wait(.28)
+   if serial==id then card.Visible=false end
+  end)
+ end
+end)()
 local function demoGive(q)
  if not q or q<1 or q>1000000 or q%1~=0 then toast('1~1,000,000 사이의 정수를 입력해 주세요');return end
  award+=q
@@ -254,7 +295,7 @@ local function demoGive(q)
  if tier.title then grant(tier.title) end
  close()
  showSupport(tier)
- toast('미리보기  ·  +'..q..' R$  ·  누적 '..award..' R$  ·  '..(tier.title or '기본'))
+ announceSupport(q)
 end
 ]==]
 editor:UpdateSourceAsync(client,function(s)
@@ -263,4 +304,4 @@ editor:UpdateSourceAsync(client,function(s)
  assert(s:find("local function demoGive(q)",a,true)<b)
  return s:sub(1,a-1)..replacement..s:sub(b)
 end)
-game:GetService("ChangeHistoryService"):SetWaypoint("Add white Robux glyph and tiered fountain light show")
+game:GetService("ChangeHistoryService"):SetWaypoint("Show personal support announcement with avatar")
