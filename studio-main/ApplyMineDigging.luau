@@ -575,6 +575,92 @@ local MIN_ORE_DEPTH = 300
 local V, rgb = Vector3.new, Color3.fromRGB
 local catalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
 local storage=game:GetService("ServerStorage")
+-- Depth at bounding-box center, source assembly number and longest dimension.
+local relicSpecs={
+    {"DieselCar",2000,4,36,"오래된 디젤 자동차"},
+    {"PharaohTomb",4000,9,48,"파라오의 무덤"},
+    {"DavyJonesShip",6000,3,106,"데비존스의 함선"},
+    {"PoseidonTrident",8000,5,15,"포세이돈의 삼지창"},
+    {"TrojanHorse",10000,7,64,"트로이 목마"},
+    {"NoahsArk",12000,6,122,"노아의 방주"},
+    {"Tyrannosaurus",14000,1,95,"티라노사우르스 화석"},
+    {"Megalodon",16000,8,138,"메갈로돈 화석"},
+    {"UFO",18000,2,76,"UFO"},
+    {"TimeMachine",19000,10,24,"타임머신"},
+}
+local templates={}
+local function relicTemplate(spec)
+    local id=spec[1]
+    if templates[id] then return templates[id] end
+    local model=Instance.new("Model")
+    model.Name=id
+    local prefix=string.format("R%02d",spec[3])
+    for _,part in storage.DTC_Relics10:GetDescendants() do
+        if part:IsA("MeshPart") and part.Name:sub(1,3)==prefix then
+            local p=part:Clone()
+            p.Anchored=true
+            p.CanCollide=false
+            p.CanTouch=false
+            p.CanQuery=false
+            p.CastShadow=false
+            p.Parent=model
+        end
+    end
+    assert(#model:GetChildren()>0,id)
+    model.WorldPivot=CFrame.new(model:GetChildren()[1].Position)
+    local cf,size=model:GetBoundingBox()
+    model.WorldPivot=cf
+    model:ScaleTo(spec[4]/math.max(size.X,size.Y,size.Z))
+    model.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+    templates[id]=model
+    return model
+end
+
+local function nearbyRelic(m,index)
+    for i,spec in relicSpecs do
+        local depth=spec[2]
+        if math.abs(index*64+32-depth)>104 then continue end
+        local template=relicTemplate(spec)
+        local size=template:GetExtentsSize()
+        if math.abs(index*64+32-depth)>32+size.Y/2+3 then continue end
+        local rng=Random.new(m.seed*512+400+i)
+        local yaw=rng:NextInteger(0,3)*math.pi/2
+        local c,s=math.abs(math.cos(yaw)),math.abs(math.sin(yaw))
+        local dx=71-(c*size.X+s*size.Z)/2
+        local dz=71-(s*size.X+c*size.Z)/2
+        assert(dx>0 and dz>0,spec[1])
+        local pos=V(m.x+rng:NextNumber(-dx,dx),-depth,m.z+rng:NextNumber(-dz,dz))
+        return {name="Relic",artifact=spec[1],label=spec[5],template=template,
+            pos=pos,angle=yaw,scale=template:GetScale(),cell=399,
+            box=CFrame.new(pos)*CFrame.Angles(0,yaw,0),half=size*.5}
+    end
+end
+
+-- Keep ore IDs, depths and the original random stream. Move intersecting ores
+-- sideways, including in adjacent 64-stud sections of the same large fossil.
+local function placeRelic(m,index,entries)
+    local e=nearbyRelic(m,index)
+    if not e then return end
+    local function inside(pos)
+        local q=e.box:PointToObjectSpace(pos):Abs()-e.half
+        return math.max(q.X,q.Y,q.Z)<2.5
+    end
+    local rng=Random.new(m.seed*512+index+800)
+    for _,ore in entries do
+        if not inside(ore.pos) then continue end
+        for _=1,256 do
+            local candidate=V(m.x+rng:NextNumber(-71,71),ore.pos.Y,m.z+rng:NextNumber(-71,71))
+            if inside(candidate) then continue end
+            local free=true
+            for _,other in entries do
+                if other~=ore and (other.pos-candidate).Magnitude<5 then free=false break end
+            end
+            if free then ore.pos=candidate break end
+        end
+    end
+    if math.floor(-e.pos.Y/64)==index then table.insert(entries,e) end
+end
+
 local function placeMesh(parent,ore,cf,scale)
     local folder=storage:FindFirstChild("CrystalCabinet100")
     local template=folder and folder:FindFirstChild(ore.mesh,true)
@@ -624,13 +710,14 @@ function M.generate(m,index,height)
     for i=1,count do cells[i]=i-1 end
     rng:Shuffle(cells)
     local entries={}
-    -- Sample across the full usable volume, including the drill axis.
+    -- Replay the old two exclusion points only to preserve saved ore layouts.
+    local legacy={}
     for i=1,relicCount do
         local pos
         repeat
             pos=V(m.x+rng:NextNumber(-71,71),-index*64-rng:NextNumber(5,height-5),m.z+rng:NextNumber(-71,71))
-        until i==1 or (pos-entries[1].pos).Magnitude>=8
-        entries[i]={name="Relic",pos=pos,scale=rng:NextNumber(.7,1.22),
+        until i==1 or (pos-legacy[1].pos).Magnitude>=8
+        legacy[i]={pos=pos,scale=rng:NextNumber(.7,1.22),
             angle=rng:NextNumber(0,2*math.pi),cell=400-i}
     end
     if oreCount==0 then
@@ -645,7 +732,7 @@ function M.generate(m,index,height)
         local depth=index*64+math.floor(cell/100)*16+8+rng:NextNumber(-3,3)
         local pos=V(m.x+x,-depth,m.z+z)
         if depth<MIN_ORE_DEPTH or cell>=400-RELICS then continue end
-        if (pos-entries[1].pos).Magnitude<8 or (relicCount>1 and (pos-entries[2].pos).Magnitude<8) then continue end
+        if (pos-legacy[1].pos).Magnitude<8 or (relicCount>1 and (pos-legacy[2].pos).Magnitude<8) then continue end
         local name
         if ores<oreCount then
             name=catalog.pick(-pos.Y,rng)
@@ -657,11 +744,25 @@ function M.generate(m,index,height)
         end
         if ores==oreCount then break end
     end
+    placeRelic(m,index,entries)
     m.layouts[index]=entries
     return entries
 end
 
 local function render(m,e,index)
+    if e.template then
+        local model=e.template:Clone()
+        model:PivotTo(e.box)
+        model:SetAttribute("Artifact",e.artifact)
+        model:SetAttribute("DisplayName",e.label)
+        model:SetAttribute("Kind","Relic")
+        model:SetAttribute("DepositId",index*400+e.cell)
+        model:SetAttribute("Depth",-e.pos.Y)
+        model.Parent=m.deposits
+        e.model=model
+        e.spawned=true
+        return
+    end
     local object=Instance.new("Model")
     object.Name=e.name
     object:SetAttribute("Kind",if e.name=="Relic" then "Relic" else "Ore")
@@ -723,7 +824,7 @@ function M.restore(m,list,index)
     for _,e in list do
         local state=archive.status(m.archive,index,e.cell)
         if state==2 then e.collected=true
-        elseif state==1 then render(m,e,index) end
+        elseif e.template or state==1 then render(m,e,index) end
     end
 end
 
@@ -753,7 +854,7 @@ end
 local function uncovered(e,origin)
     -- Fixed deposits only need a fresh contact check after nearby excavation.
     -- Visibility depends on the current player and must never be cached.
-    if e.clear==nil then e.clear=clearOfTerrain(e.model) end
+    if e.template or e.clear==nil then e.clear=clearOfTerrain(e.model) end
     if not e.clear then return false end
     local delta=e.pos-origin
     return delta.Magnitude<=.01 or not workspace:Raycast(origin,delta,terrainOnly)

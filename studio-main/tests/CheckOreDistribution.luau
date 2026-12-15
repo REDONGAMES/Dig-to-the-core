@@ -4,16 +4,30 @@ local d=require(game.ServerScriptService.DigServer.DepositLayout)
 local cat=require(game.ReplicatedStorage.OreCatalog)
 local seen,mix={},{}
 local total=0
+local order={"DieselCar","PharaohTomb","DavyJonesShip","PoseidonTrident","TrojanHorse","NoahsArk","Tyrannosaurus","Megalodon","UFO","TimeMachine"}
+local previous={}
 for seed=1,4 do
  local m={seed=seed*53421,x=225,z=225,layouts={}}
+ local number=0
  for i=0,312 do
   local list=d.generate(m,i,i==312 and 32 or 64)
   local expectedOres=if i<4 then 0 elseif i==4 then 50 elseif i==312 then 80 else 160
   local relics=0
-  assert(#list==expectedOres+(if i==312 then 1 else 2))
+
   for _,entry in ipairs(list) do
    if entry.name=="Relic" then
     relics+=1
+    number+=1
+    assert(entry.artifact==order[number] and -entry.pos.Y==math.min(2000*number,19000))
+    assert(math.floor(-entry.pos.Y/64)==i and entry.cell==399)
+    assert(not previous[number] or previous[number]~=entry.pos)
+    previous[number]=entry.pos
+    local size=entry.template:GetExtentsSize()
+    for _,x in {-1,1} do for _,z in {-1,1} do
+     local p=entry.box*Vector3.new(x*size.X/2,0,z*size.Z/2)
+     assert(math.abs(p.X-m.x)<=71.001 and math.abs(p.Z-m.z)<=71.001)
+    end end
+    if number==8 then assert(math.abs(size.X-138)<.01) end
    else
     local ore=cat.byKey[entry.name]
     local depth=-entry.pos.Y
@@ -25,9 +39,10 @@ for seed=1,4 do
     total+=1
    end
   end
-  assert(relics==(if i==312 then 1 else 2))
+  assert(relics<=1 and #list==expectedOres+relics)
   m.layouts[i]=nil
  end
+ assert(number==10)
 end
 for _,ore in ipairs(cat.list) do assert(seen[ore.key],ore.key) end
 assert(total==197000 and #cat.list==100)

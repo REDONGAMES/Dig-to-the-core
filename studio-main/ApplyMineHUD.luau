@@ -419,6 +419,7 @@ local recipes=require(game.ReplicatedStorage:WaitForChild("RelicRecipes"))
 local relics={}
 for _,id in catalog do if not recipes[id] then table.insert(relics,id) end end
 assert(#relics==21)
+local buriedRelics={DieselCar=true,PharaohTomb=true,DavyJonesShip=true,PoseidonTrident=true,TrojanHorse=true,NoahsArk=true,Tyrannosaurus=true,Megalodon=true,UFO=true,TimeMachine=true}
 
 local oreCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
 local function empty()
@@ -826,7 +827,7 @@ function api.Collect(pl,entry)
  local d=get(pl)
  if not d or entry.collected then return false end
  if entry.name=="Relic" then
-  if not table.find(relics,entry.artifact) then entry.artifact=relics[math.random(#relics)] end
+  if not buriedRelics[entry.artifact] and not table.find(relics,entry.artifact) then entry.artifact=relics[math.random(#relics)] end
   d.Relics[entry.artifact]=true
  elseif oreCatalog.byKey[entry.name] then
   if available(d)==0 then return false end
