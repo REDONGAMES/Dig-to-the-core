@@ -23,13 +23,13 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
     local shaft = model:FindFirstChild("Chuck",true)
     local bit = model:FindFirstChild("Auger",true)
     local axis = (shaft.Position-model:FindFirstChild("Stand",true).Position)*flat
-    model:ScaleTo(model:GetScale()*16/bit.Size.X)
+    model:ScaleTo(model:GetScale()*12/bit.Size.X)
     local origin = shaft.Position*flat + Vector3.yAxis*(foot.Position.Y-foot.Size.Y/2)
     local target = center*flat + corner*offset + Vector3.yAxis*ground
     model:PivotTo(CFrame.lookAlong(target,forward)*CFrame.lookAlong(origin,axis.Unit):Inverse()*model:GetPivot())
     -- Move the chassis out over solid sand. Keep both the auger axis and
     -- rear crank attachment fixed to their respective ends of the longer beam.
-    local shift=corner*9.6
+    local shift=corner*13
     local beam=model:FindFirstChild("WalkingBeam",true)
     local rear=shaft.Position-forward*(8.11*foot.Size.X/7.04)
     local reach=(shaft.Position-rear).Magnitude
@@ -111,4 +111,4 @@ for _, item in planned do
     end
     clearFootprint(item.plot, item.model)
 end
-game:GetService("ChangeHistoryService"):SetWaypoint("Move rig platforms clear of all digging areas")
+game:GetService("ChangeHistoryService"):SetWaypoint("Resize level-one iron rigs")

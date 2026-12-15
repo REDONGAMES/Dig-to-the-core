@@ -454,12 +454,12 @@ local function triangleCut(normal)
         return math.clamp(.5+math.max(side,cap)/3,0,1)
     end
 end
-local function excavate(m, hit, player, spec, whole)
+local function excavate(m, hit, player, spec, whole, rigRegion)
     local take,commit=hud.BeginDig(player)
     if not take then
         local now=os.clock()
         local notice=game.ReplicatedStorage:FindFirstChild("HUD16Action")
-        if notice and player:GetAttribute("HUD16State") and now>=(bagNotice[player] or 0) then
+        if not rigRegion and notice and player:GetAttribute("HUD16State") and now>=(bagNotice[player] or 0) then
             bagNotice[player]=now+3.2
             notice:FireClient(player,"가방이 가득 찼어요. 광물 감정사에게 자원을 판매해 주세요.")
         end
@@ -469,7 +469,9 @@ local function excavate(m, hit, player, spec, whole)
     if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y < -DEPTH then return 0 end
     local center = pos-hit.Normal*1.8
     local top,bottom
-    if whole then
+    if rigRegion then
+        extend(m,-center.Y)
+    elseif whole then
         -- Match the archive's 38 x 38 cells, including the partial wall voxels.
         top=math.max(0,math.floor(-center.Y/4)*4)
         if top>=DEPTH then return 0 end
@@ -481,12 +483,13 @@ local function excavate(m, hit, player, spec, whole)
     local cut=triangleCut(hit.Normal)
     local reach=math.max(spec.soil,spec.rock)*1.86+4
     local delta = V(reach,reach,reach)
-    local region = if whole then Region3.new(V(m.cx-76,-bottom,m.cz-76),V(m.cx+76,-top,m.cz+76))
+    local region = if rigRegion then rigRegion elseif whole then Region3.new(V(m.cx-76,-bottom,m.cz-76),V(m.cx+76,-top,m.cz+76))
         else Region3.new(center-delta,center+delta):ExpandToGrid(4)
     local origin = region.CFrame.Position-region.Size/2
     local cells=terrain:ReadVoxelChannels(region,4,{"SolidMaterialIndex","SolidOccupancy","LiquidOccupancy"})
     local occupancy=cells.SolidOccupancy
     local volume,deepest = 0,0
+    local cleared=true
     local changes={}
     for x,plane in ipairs(occupancy) do
         for y,row in ipairs(plane) do
@@ -497,11 +500,11 @@ local function excavate(m, hit, player, spec, whole)
                 if old>0 and point.Y<0 and point.Y > -DEPTH
                     and math.abs(point.X-m.x)<=HALF and math.abs(point.Z-m.z)<=HALF then
                     local key=liquid and "Terrain_Liquid" or resourceBySlot[cells.SolidMaterialIndex[x][y][z]]
-                    if not key then continue end
+                    if not key then cleared=false continue end
                     local radius=key=="Terrain_Soil" and spec.soil or spec.rock
                     local offset=point-center
                     local target
-                    if whole then
+                    if whole or rigRegion then
                         target=0
                     elseif liquid then
                         target=math.clamp((offset.Magnitude-radius)/4,0,old)
@@ -510,6 +513,7 @@ local function excavate(m, hit, player, spec, whole)
                     end
                     local before=math.round(old*255)
                     local removed=take(key,before-math.round(target*255))
+                    if removed<before then cleared=false end
                     if removed==0 then continue end
                     local left=(before-removed)/255
                     table.insert(changes,{point,before-removed})
@@ -544,8 +548,103 @@ local function excavate(m, hit, player, spec, whole)
         end
         hud.RecordDig(player,deepest)
     end
-    return volume
+    return volume,cleared
 end
+
+-- The rig cuts one grid-aligned layer, using exactly the same inventory,
+-- archive, depth and deposit transaction as a manual excavation.
+local function installRig(m)
+    local model=m.plot:FindFirstChild("VerticalExcavator1")
+    if not model or model:GetAttribute("DTCModel")~="Basic_Iron" then return end
+    local foot=model:FindFirstChild("Skid",true)
+    local bit=model:FindFirstChild("Auger",true)
+    local chuck=model:FindFirstChild("Chuck",true)
+    local mount=Instance.new("Attachment")
+    mount.Name="RigConsole"
+    mount.Position=V(0,foot.Size.Y/2+2,foot.Size.Z/2)
+    mount.Parent=foot
+    local prompt=Instance.new("ProximityPrompt")
+    prompt.Name="RigSwitch"
+    prompt.MaxActivationDistance=15
+    prompt.RequiresLineOfSight=false
+    prompt.HoldDuration=.25
+    prompt.KeyboardKeyCode=Enum.KeyCode.E
+    prompt.Enabled=false
+    prompt.Parent=mount
+    local home=bit.CFrame
+    local socket=chuck.CFrame
+    for _,part in {bit,chuck} do
+        part.CanCollide=false
+        part.CanTouch=false
+        part.CanQuery=false
+    end
+    model:SetAttribute("BitOrigin",home)
+    model:SetAttribute("ChuckOrigin",socket)
+    local stepTime=2
+    model:SetAttribute("StepTime",stepTime)
+    local running=false
+    local active=nil
+    local nextStep=0
+    local function show(depth)
+        prompt.ObjectText="1단계 시추기  ·  "..depth.." 스터드"
+        prompt.ActionText=if running then "시추 정지" else "시추 시작"
+        prompt.Enabled=active~=nil and depth<DEPTH
+        model:SetAttribute("Drilling",running)
+        model:SetAttribute("RigDepth",depth)
+        bit.CFrame=home-Vector3.yAxis*depth
+        chuck.CFrame=socket-Vector3.yAxis*depth
+    end
+    local function allowed(player)
+        return player and player.Parent==Players and m.ready and m.owner==player
+            and m.archive and hud.Mine(player)==m.archive and hud.Host(player)==player
+            and player:GetAttribute("Site")==m.plot.Name and m.plot:GetAttribute("Occupant")==player.Name
+    end
+    prompt.Triggered:Connect(function(player)
+        local ch=player.Character
+        local root=ch and ch:FindFirstChild("HumanoidRootPart")
+        if not root or not allowed(player) or not active or active~=m.archive or active.rigDepth>=DEPTH then return end
+        if (root.Position-mount.WorldPosition).Magnitude>prompt.MaxActivationDistance+1 then return end
+        running=not running
+        show(active.rigDepth)
+    end)
+    local x=math.round(home.X/4)*4
+    local z=math.round(home.Z/4)*4
+    local function tickRig()
+        local owner=m.owner
+        local data=if allowed(owner) then m.archive else nil
+        if data~=active then
+            active=data
+            running=false
+            show(if data then data.rigDepth else 0)
+        end
+        if not running or not data or os.clock()<nextStep then return end
+        nextStep=os.clock()+stepTime
+        local d=data.rigDepth
+        local region=Region3.new(V(x-8,-d-4,z-8),V(x+8,-d,z+8))
+        local hit={Position=V(x,-d,z),Normal=Vector3.yAxis}
+        local _,cleared=excavate(m,hit,owner,{soil=8,rock=8},false,region)
+        if m.archive~=data then return end
+        if cleared then data.rigDepth=d+4 end
+        if not cleared or data.rigDepth>=DEPTH then
+            running=false
+            if not cleared then
+                game.ReplicatedStorage.HUD16Action:FireClient(owner,"시추 정지  ·  가방을 비우고 다시 시작하세요.")
+            end
+        end
+        show(data.rigDepth)
+    end
+    show(0)
+    while model.Parent do
+        task.wait(.15)
+        local ok,message=pcall(tickRig)
+        if not ok then
+            running=false
+            show(active and active.rigDepth or 0)
+            warn("Vertical rig",m.plot.Name,message)
+        end
+    end
+end
+for _,m in all do task.spawn(installRig,m) end
 
 remote.OnServerEvent:Connect(function(player,target)
     local now = os.clock()
@@ -1279,6 +1378,64 @@ input.WindowFocusReleased:Connect(reset)
 player.CharacterAdded:Connect(reset)
 -- Layer poses after Animate, then remove our offsets before the next animation step.
 local run=game:GetService("RunService")
+-- Replicate only completed 4-stud cuts. Interpolate the moving head locally.
+-- Fixed length sections avoid the part size limit in a 20,000-stud mine.
+local function animateRig(plot)
+    local rig=plot:WaitForChild("VerticalExcavator1",15)
+    if not rig then return end
+    local bit=rig:FindFirstChild("Auger",true)
+    local chuck=rig:FindFirstChild("Chuck",true)
+    if not bit or not chuck then return end
+    local pipes={}
+    local angle=0
+    local depth=nil
+    local segment=512
+    local function draw(at)
+        local home=rig:GetAttribute("BitOrigin")
+        local mount=rig:GetAttribute("ChuckOrigin")
+        local drop=Vector3.yAxis*at
+        bit.CFrame=(home-drop)*CFrame.Angles(0,angle,0)
+        chuck.CFrame=mount-drop
+        local top=mount.Position+Vector3.yAxis*(chuck.Size.Y*.48)
+        local count=math.ceil(at/segment)
+        for i=#pipes,count+1,-1 do pipes[i]:Destroy() pipes[i]=nil end
+        for i=1,count do
+            local p=pipes[i]
+            local length=math.min(segment,at-(i-1)*segment)
+            if not p then
+                p=Instance.new("Part")
+                p.Name="DrillShaft"
+                p.Shape=Enum.PartType.Cylinder
+                p.Material=Enum.Material.Metal
+                p.Color=Color3.fromRGB(126,149,166)
+                p.Anchored=true
+                p.CanCollide=false
+                p.CanTouch=false
+                p.CanQuery=false
+                p.CastShadow=false
+                pipes[i]=p
+            elseif i<count and p.Size.X>=segment then continue end
+            local diameter=chuck.Size.X*.36
+            p.Size=Vector3.new(length+.16,diameter,diameter)
+            p.CFrame=CFrame.new(top-Vector3.yAxis*((i-1)*segment+length/2))*CFrame.Angles(0,0,math.pi/2)
+            p.Parent=rig
+        end
+    end
+    while rig.Parent do
+        local dt=run.Heartbeat:Wait()
+        local goal=rig:GetAttribute("RigDepth")
+        if not goal or not rig:GetAttribute("ChuckOrigin") or not rig:GetAttribute("BitOrigin") then continue end
+        local moving=rig:GetAttribute("Drilling")
+        if not moving and goal==depth then continue end
+        if depth==nil or goal<depth or goal-depth>4.01 then depth=goal end
+        depth=math.min(goal,depth+dt*4/(rig:GetAttribute("StepTime") or 2))
+        if moving or depth<goal then angle=(angle+dt*5.5)%(2*math.pi) end
+        draw(depth)
+    end
+end
+for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
+    task.spawn(animateRig,workspace:WaitForChild("Core52"):WaitForChild(id))
+end
 local catalog=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
 local poses={}
 local function line(name,tint,width)

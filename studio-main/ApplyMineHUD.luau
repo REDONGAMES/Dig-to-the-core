@@ -308,7 +308,7 @@ local function section(a,i)
  return b
 end
 function A.new(seed)
- return {seed=seed,volume=0,blocks={},dirty={},packed={},pages={},last=0}
+ return {seed=seed,volume=0,rigDepth=0,blocks={},dirty={},packed={},pages={},last=0}
 end
 function A.write(a,x,y,z,left)
  local i=math.floor(y/16)
@@ -350,7 +350,7 @@ function A.pack(a)
   pages[page]=pages[page] or {}
   pages[page][k]=v
  end
- return {version=1,seed=a.seed,volume=a.volume,pages=pages}
+ return {version=1,seed=a.seed,volume=a.volume,rigDepth=a.rigDepth,pages=pages}
 end
 -- Keep typical saves atomic in the profile. Each overflow page is under 2.1 MB
 -- even for incompressible data. Publish references only after successful writes.
@@ -377,6 +377,8 @@ function A.open(saved,store,userId)
  assert(type(saved.volume)=="number" and saved.volume>=0)
  local a=A.new(saved.seed)
  a.volume=saved.volume
+ local depth=saved.rigDepth
+ if type(depth)=="number" and depth>=0 and depth<=20000 and depth%4==0 then a.rigDepth=depth end
  for id,page in saved.pages do
   if type(page)=="string" then
    local key=page
