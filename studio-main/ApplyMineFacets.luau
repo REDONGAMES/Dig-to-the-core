@@ -26,8 +26,56 @@ local container=Instance.new("Folder")
 container.Name="MineFacets"
 container.Parent=workspace
 local chunks={}
+-- Match DigServer's per-voxel removal, then keep only unshared rendered edges.
+local boundary=Instance.new("BindableFunction")
+boundary.Name="CutEdges"
+boundary.OnInvoke=function(point,normal,soil,rock,whole)
+ local center=point-normal*1.8
+ local axis=math.abs(normal.Y)>.85 and Vector3.zAxis or Vector3.yAxis
+ local right=axis:Cross(normal).Unit
+ local up=normal:Cross(right)
+ local top=math.max(0,math.floor(-center.Y/4)*4)
+ local edges={}
+ local function toggle(a,b)
+  local row=edges[a]
+  if row and row[b] then row[b]=nil return end
+  local reverse=edges[b]
+  if reverse and reverse[a] then reverse[a]=nil return end
+  if not row then row={} edges[a]=row end
+  row[b]=true
+ end
+ for origin,chunk in chunks do
+  if not chunk.faces or (not whole and (origin+V(16,16,16)-center).Magnitude>49) then continue end
+  for cell,face in chunk.faces do
+   if whole then
+    if -cell.Y<top or -cell.Y>=top+64 then continue end
+   else
+    local delta=cell-center
+    local radius=if face.soil then soil else rock
+    local x,y=delta:Dot(right),delta:Dot(up)
+    local side=math.max(-y,.5*y+math.abs(x)*.866025404)-radius*.83
+    local cap=math.abs(delta:Dot(normal))-radius*.82
+    local removed=1-math.clamp(.5+math.max(side,cap)/3,0,1)
+    if math.round(face.amount*255)<=math.round(math.max(0,face.amount-removed)*255) then continue end
+   end
+   for i=1,#face,3 do
+    local a,b,c=face[i],face[i+1],face[i+2]
+    toggle(a,b) toggle(b,c) toggle(c,a)
+   end
+  end
+ end
+ local result={}
+ for a,row in edges do
+  for b in row do
+   table.insert(result,a)
+   table.insert(result,b)
+  end
+ end
+ return result
+end
+boundary.Parent=container
 local function clear()
- container:ClearAllChildren()
+ for _,chunk in chunks do chunk.folder:Destroy() end
  table.clear(chunks)
 end
 script.Destroying:Connect(function() container:Destroy() end)
@@ -50,6 +98,9 @@ local function triangle(chunk,a,b,c,color)
  ab,ac,bc=b-a,c-a,c-b
  local cross=ac:Cross(ab)
  if cross.Magnitude<.02 then return end
+ local face=chunk.currentFace
+ local index=#face
+ face[index+1],face[index+2],face[index+3]=a,b,c
  local right=cross.Unit
  local up=bc:Cross(right).Unit
  local back=bc.Unit
@@ -91,6 +142,7 @@ local function rebuild(chunk,site,origin,detail)
  if key==chunk.key and chunk.detail==detail then return end
  chunk.detail=detail
  chunk.used=0
+ chunk.faces={}
  local corners, normals, grid={},{},{}
  local function corner(v)
   if corners[v] then return corners[v] end
@@ -177,6 +229,12 @@ local function rebuild(chunk,site,origin,detail)
       slotColors[slot]=colors[terrain:GetMaterialSlot(slot)]
      end
      local color=slotColors[slot] or Color3.fromHex(layer.hex)
+     local face=chunk.faces[center]
+     if not face then
+      face={soil=terrain:GetMaterialSlot(slot)==palette.Soil.material,amount=density[x][y][z]}
+      chunk.faces[center]=face
+     end
+     chunk.currentFace=face
      if detail and (math.min(a.Y,b.Y,c.Y,e.Y)<-.05 or math.max((a-e).Magnitude,(b-c).Magnitude)>6.6) then
       local m=project((a+b+c+e)*.25,normals[a]+normals[b]+normals[c]+normals[e])
       edge(a,b,m,color,rng)

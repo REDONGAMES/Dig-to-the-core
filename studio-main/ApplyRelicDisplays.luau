@@ -5,6 +5,8 @@ local storage = game:GetService("ServerStorage")
 local source = storage:FindFirstChild("DTC_Relics10") or workspace.DTC_Relics10
 local names = {"Tyrannosaurus","UFO","DavyJonesShip","DieselCar","PoseidonTrident",
     "NoahsArk","TrojanHorse","Megalodon","PharaohTomb","TimeMachine"}
+local depthOrder = {"DieselCar","PharaohTomb","DavyJonesShip","PoseidonTrident","TrojanHorse",
+    "NoahsArk","Tyrannosaurus","Megalodon","UFO","TimeMachine"}
 local widths = {14,11,13,12,11,13,11,14,9,10}
 local counts = {2,2,2,2,1,2,1,1,2,3}
 -- Indexed by the same slot order as names. Keep the glow local to each exhibit.
@@ -71,12 +73,13 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
     folder.Name = "RelicDisplays"
     folder:SetAttribute("DisplaySource",source.Name)
     for i,name in names do
-        local plate = plot.RelicGallery[string.format("Pedestal%02d",i)]
+        local slot = assert(table.find(depthOrder,name))
+        local plate = plot.RelicGallery[string.format("Pedestal%02d",slot)]
         local pos = plate.Display.RelicMount.WorldPosition
-        assert(plate:GetAttribute("RelicSlot")==i)
+        assert(plate:GetAttribute("RelicSlot")==slot)
         local model = Instance.new("Model")
-        model.Name = string.format("%02d_%s",i,name)
-        model:SetAttribute("RelicSlot",i)
+        model.Name = string.format("%02d_%s",slot,name)
+        model:SetAttribute("RelicSlot",slot)
         model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
         for j=1,counts[i] do
             local p = parts[string.format("R%02d%s",i,string.char(64+j))]:Clone()
@@ -88,7 +91,7 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
         end
         model.WorldPivot = CFrame.new(model:GetChildren()[1].Position)
         local size = model:GetExtentsSize()
-        -- The fossil's head and tail can extend beyond the rim, leaving 2 studs to the UFO.
+        -- The fossil's head and tail can extend beyond the rim, leaving clearance to both neighbors.
         local span = math.max(size.X,size.Z)
         local scale = if name == "Tyrannosaurus" then 19/size.X
             else math.min(1.265*widths[i]/span, 16.445/size.Y, 16.9/span)

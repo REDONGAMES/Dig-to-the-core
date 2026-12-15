@@ -1681,7 +1681,9 @@ local function depthGauge()
  obj("UIScale",stack,{Scale=scale})
  do
   local up=btn(stack,"Up",0,0,154,49,function()show("올라가기")end)
-  card(up,0,0,154,47,CYAN);emblem(group(up,10,5,.58),"Up");text(up,"올라가기",48,4,96,39,17)
+  card(up,0,0,154,47,CYAN);emblem(group(up,10,5,.58),"Up");text(up,"올라가기",42,4,72,39,16)
+  local keycap=rect(up,117,11,26,25,"163744",5)
+  text(keycap,"B",0,0,26,25,16,CYAN).Name="FocusKey"
  end
  local prog=btn(stack,"Progress",0,54,154,49,function()show("진행도")end)
  rect(prog,0,0,154,47,"101D27",8)
@@ -2067,6 +2069,14 @@ local numericKeys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.Key
  Enum.KeyCode.Five,Enum.KeyCode.Six,Enum.KeyCode.Seven,Enum.KeyCode.Eight,Enum.KeyCode.Nine,Enum.KeyCode.Zero}
 input.InputBegan:Connect(function(key,processed)
  if processed or key.UserInputType~=Enum.UserInputType.Keyboard then return end
+ if key.KeyCode==Enum.KeyCode.B then
+  if not ui.Enabled or modal or input:GetFocusedTextBox() then return end
+  local ch=me.Character
+  if ch and me:GetAttribute("MineReady") and not ch:GetAttribute("FocusUntil") then
+   remote:FireServer("focus")
+  end
+  return
+ end
  local slot=table.find(numericKeys,key.KeyCode)
  if slot then selectSlot(slot) end
 end)

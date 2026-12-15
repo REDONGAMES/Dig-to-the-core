@@ -1291,11 +1291,12 @@ local function line(name,tint,width)
     p.Parent=workspace
     return p
 end
-local function connect(p,a,b)
-    p.Size=Vector3.new(p.Size.X,p.Size.Y,math.max(.01,(b-a).Magnitude))
-    p.CFrame=CFrame.lookAt((a+b)*.5,b)
-    p.Transparency=.18
-end
+local overlay=Instance.new("ScreenGui")
+overlay.Name="MiningOutline"
+overlay.IgnoreGuiInset=true
+overlay.ResetOnSpawn=false
+overlay.DisplayOrder=-1
+overlay.Parent=player.PlayerGui
 local function pose(ch)
     if poses[ch] then return poses[ch] end
     local state={joints={},base={},start=-10,duration=1}
@@ -1443,10 +1444,65 @@ local recovery=meter:Clone()
 recovery.BackgroundColor3=Color3.fromRGB(255,199,87)
 recovery.Parent=display
 local outline={}
-for i=1,4 do outline[i]=line("DigBoundary",Color3.fromRGB(255,203,91),.075) end
+local shown=0
+local nextPreview=0
 local function hide()
-    for _,edge in outline do edge.Transparency=1 end
+    for i=1,shown do outline[i].bar.Visible=false end
+    shown=0
+    nextPreview=0
 end
+local function trace(hit,spec,whole)
+    if os.clock()<nextPreview then return end
+    local facets=workspace:FindFirstChild("MineFacets")
+    local query=facets and facets:FindFirstChild("CutEdges")
+    if not query then hide() return end
+    local edges=query:Invoke(hit.Position,hit.Normal,spec.soil,spec.rock,whole)
+    local used=0
+    for i=1,#edges,2 do
+        local a,b=edges[i],edges[i+1]
+        if (b-a).Magnitude<.01 then continue end
+        used+=1
+        local edge=outline[used]
+        if not edge then
+            local bar=Instance.new("Frame")
+            bar.Name="DigBoundary"
+            bar.AnchorPoint=Vector2.new(.5,.5)
+            bar.BorderSizePixel=0
+            bar.BackgroundColor3=Color3.fromRGB(255,211,88)
+            bar.BackgroundTransparency=.08
+            bar.Visible=false
+            bar.Parent=overlay
+            edge={bar=bar}
+            outline[used]=edge
+        end
+        edge.a,edge.b=a,b
+    end
+    for i=used+1,shown do outline[i].bar.Visible=false end
+    shown=used
+    nextPreview=os.clock()+(whole and .12 or .045)
+end
+-- Project the exact edge endpoints so ridges cannot break a selected contour.
+run.RenderStepped:Connect(function()
+    local camera=workspace.CurrentCamera
+    if shown==0 or not camera then return end
+    local size=camera.ViewportSize
+    for i=1,shown do
+        local edge=outline[i]
+        local a=camera:WorldToViewportPoint(edge.a)
+        local b=camera:WorldToViewportPoint(edge.b)
+        local bar=edge.bar
+        if math.min(a.Z,b.Z)<.1 or math.max(a.X,b.X)<0 or math.min(a.X,b.X)>size.X
+            or math.max(a.Y,b.Y)<0 or math.min(a.Y,b.Y)>size.Y then
+            bar.Visible=false
+        else
+            local dx,dy=b.X-a.X,b.Y-a.Y
+            bar.Size=UDim2.fromOffset(math.sqrt(dx*dx+dy*dy)+1.5,3)
+            bar.Position=UDim2.fromOffset((a.X+b.X)/2,(a.Y+b.Y)/2)
+            bar.Rotation=math.deg(math.atan2(dy,dx))
+            bar.Visible=true
+        end
+    end
+end)
 local ray=RaycastParams.new()
 ray.FilterType=Enum.RaycastFilterType.Exclude
 local function targetAt(ch,root,target,active)
@@ -1463,26 +1519,8 @@ local function targetAt(ch,root,target,active)
     ray.FilterDescendantsInstances={ch,plot:FindFirstChild("Deposits")}
     local hit=workspace:Raycast(root.Position,dir.Unit*16,ray)
     if not hit or hit.Instance~=terrain then return end
-    local normal=hit.Normal
-    local p=hit.Position+normal*.14
-    local whole=id=="Master" and player:GetAttribute("MineAdmin") and plot:GetAttribute("Occupant")==player.Name
-    if whole then
-        local center=Vector3.new(pad.Position.X,p.Y,pad.Position.Z)
-        local x,z=Vector3.xAxis*75,Vector3.zAxis*75
-        connect(outline[1],center-x-z,center+x-z)
-        connect(outline[2],center+x-z,center+x+z)
-        connect(outline[3],center+x+z,center-x+z)
-        connect(outline[4],center-x+z,center-x-z)
-    else
-        local axis=math.abs(normal.Y)>.85 and Vector3.zAxis or Vector3.yAxis
-        local right=axis:Cross(normal).Unit
-        local up=normal:Cross(right)
-        local r=(hit.Material==scale.Palette.Soil.material and spec.soil or spec.rock)*.83
-        local a,b,c=p+up*2*r,p-up*r+right*math.sqrt(3)*r,p-up*r-right*math.sqrt(3)*r
-        connect(outline[1],a,b)
-        connect(outline[2],b,c)
-        connect(outline[3],c,a)
-    end
+    local whole=id=="Master" and player:GetAttribute("MineAdmin")==true and plot:GetAttribute("Occupant")==player.Name
+    trace(hit,spec,whole)
     return whole
 end
 local function strike(ch,tool,target,whole)
@@ -1521,7 +1559,6 @@ game:GetService("RunService").Heartbeat:Connect(function()
     gui.Enabled = root~=nil and player:GetAttribute("Site")~=nil
     local depth=root and -root.Position.Y or 0
     setLiquidView(gui.Enabled and depth>=scale.Layers[2].bottom-100 and depth<=scale.Layers[3].bottom+100)
-    hide()
     display.Visible=false
     local finish=ch and ch:GetAttribute("FocusUntil")
     focus.Visible=finish~=nil
@@ -1530,19 +1567,21 @@ game:GetService("RunService").Heartbeat:Connect(function()
         focus.Text=string.format("정신집중   %.1f초",left)
         meter.Size=UDim2.new(1-math.clamp(left/(ch:GetAttribute("FocusDuration") or 1),0,1),0,0,3)
     end
-    if not gui.Enabled or ch:GetAttribute("FocusUntil") then reset() down.Visible=false return end
+    if not gui.Enabled or ch:GetAttribute("FocusUntil") then hide() reset() down.Visible=false return end
     local active = ch:FindFirstChildOfClass("Tool")
     if active and not active:GetAttribute("MasterDig") then active=nil end
     local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
-    if hud and hud:GetAttribute("Modal") then reset() down.Visible=false return end
+    if hud and hud:GetAttribute("Modal") then hide() reset() down.Visible=false return end
     down.Visible=active~=nil and input.TouchEnabled
     if not active then
+        hide()
         reset()
         display.Text = "굴착 도구를 장착하세요"
         return
     end
     local target=(drill or held) and root.Position-Vector3.yAxis*12 or mouse.Hit.Position
     local whole=targetAt(ch,root,target,active)
+    if whole==nil then hide() end
     if drill or held or aim then strike(ch,active,target,whole) end
     local elapsed=os.clock()-last
     if swingTool==active and elapsed<swingTime+.38 then
