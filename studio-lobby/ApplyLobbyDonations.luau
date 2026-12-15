@@ -14,8 +14,10 @@ end
 local ledger=server:FindFirstChild("SupportLedger") or Instance.new("ModuleScript")
 ledger.Name="SupportLedger"
 ledger.Source=[==[-- Receipt and total share a single atomic data store entry per donor.
-return function(store, ids, receipt)
+return function(store, ids, receipt, studio)
  local id, amount = receipt.PurchaseId, receipt.CurrencySpent
+ -- Studio mock purchases report zero Robux spent. Only accept known product IDs.
+ if studio and amount==0 then amount=ids[receipt.ProductId] end
  if not ids[receipt.ProductId] or type(id)~="string" or id==""
   or typeof(amount)~="number" or amount<=0 or amount%1~=0
   or receipt.CurrencyType~=Enum.CurrencyType.Robux then return nil end
@@ -29,11 +31,14 @@ return function(store, ids, receipt)
   end
   return record
  end)
- return data.total,added
+ return data.total,added,amount
 end]==]
 ledger.Parent=server
 editor:UpdateSourceAsync(server,function(s)
- if s:find("market.ProcessReceipt",1,true) then return s end
+ if s:find("market.ProcessReceipt",1,true) then
+  s=s:gsub("ok,total,added=pcall%(apply,store,ids,receipt%)","ok,total,added,amount=pcall(apply,store,ids,receipt,studio)")
+  return (s:gsub("amount=receipt%.CurrencySpent,total","amount=amount,total"))
+ end
  s=splice(s,"local nextPreview","local function validAmount","")
  s=splice(s,"-- Preview requests","local delaySeconds=2",[==[local market=game:GetService("MarketplaceService")
 local apply=require(script.SupportLedger)
@@ -72,12 +77,12 @@ market.ProcessReceipt=function(receipt)
  local player=players:GetPlayerByUserId(receipt.PlayerId)
  if not player then return retry end
  local name=player.DisplayName
- local ok,total,added=pcall(apply,store,ids,receipt)
+ local ok,total,added,amount=pcall(apply,store,ids,receipt,studio)
  if not ok or not total then warn("Support receipt deferred",receipt.ProductId,total) return retry end
  sync(player,total)
  if added then
   task.defer(send,{id="paid:"..receipt.PurchaseId,userId=receipt.PlayerId,name=name,
-   amount=receipt.CurrencySpent,total=total,preview=studio})
+   amount=amount,total=total,preview=studio})
  end
  return Enum.ProductPurchaseDecision.PurchaseGranted
 end
