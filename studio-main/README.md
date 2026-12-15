@@ -19,15 +19,21 @@ GitHub 자동 다운로드로 이 폴더도 각 PC에 내려옵니다. 본 맵�
 
 ## 공동 편집본의 굴착 기능 복원
 
-본 맵의 최신 Core52와 부지 선택 시스템이 있는 상태에서 사용합니다. 위의 기존 맵 파일은 이전 버전입니다. 두 스크립트는 로비에서 실행되지 않습니다.
+본 맵의 최신 Core52와 부지 선택 시스템이 있는 상태에서 사용합니다. 위의 기존 맵 파일은 이전 버전입니다. 아래 스크립트는 본 맵 전용입니다.
 
 1. Studio에서 플레이를 중지하고 팀원의 미반영 변경을 먼저 확인합니다. 아래 명령은 같은 이름의 스크립트 소스를 갱신합니다.
 2. [ApplyMineHUD.luau](ApplyMineHUD.luau) 전체를 명령창에서 실행합니다. MineScale, HUD16Action, HUD 설정과 데이터, 부지 규칙, 체력 및 진행도 UI를 구성합니다.
-3. [ApplyMineDigging.luau](ApplyMineDigging.luau) 전체를 실행합니다. DigServer와 그 자식 DepositLayout, DigClient를 적용하고 마스터 곡괭이가 없으면 광장의 메시를 복제합니다. 낙하 제거 높이를 -20,500으로 설정합니다.
+3. [ApplyFoundryTools.luau](ApplyFoundryTools.luau)를 실행해 등록된 메시 ID로 `ServerStorage.Foundry24`의 장비 24종을 구성합니다. 이어서 [ApplyMineDigging.luau](ApplyMineDigging.luau)를 실행합니다. DigServer와 그 자식 DepositLayout, DigClient를 적용하고 낙하 제거 높이를 -20,500으로 설정합니다.
 4. [ApplyDiscoveryEffects.luau](ApplyDiscoveryEffects.luau)를 실행합니다. 서버가 발굴 보상을 지급한 플레이어에게만 `MineDiscovery` 이벤트를 보내며, 클라이언트에서 광물과 유물의 발견 효과를 구분합니다.
 5. Play에서 부지를 선택하고 도구를 장착해 굴착합니다. 최대 굴착 기록은 20,000스터드가 6,400km에 해당하며, 지상에 돌아와도 감소하지 않습니다. 경계에서 암반 벽이 보이고 더 파지지 않는지 확인합니다.
 
 지형과 벽은 플레이 시 생성됩니다. 광물과 유물은 부지별 시드로 배치되며 중앙에도 유물이 생성될 수 있습니다. Studio에서는 API 접근이 허용되면 별도 `_Studio` 저장소를 사용합니다.
+
+### 장비와 굴착
+
+삽은 흙, 곡괭이와 드릴은 암석, 레일건은 액체 철에 효율적입니다. 삽과 곡괭이는 하나씩 클릭하고 드릴과 레일건은 누르고 있는 동안 작동합니다. F는 같은 방식으로 발밑을 팝니다. 상위 장비를 구매하면 같은 계열의 슬롯과 강화 수치를 이어받습니다. 기존 곡괭이와 드릴의 저장 키는 각 계열의 처음 세 단계로 유지됩니다.
+
+일반 채굴은 ToolCatalog의 재질별 타격 횟수와 접촉 면적을 기준으로 복셀의 남은 양을 차감합니다. 실제 제거량만 가방과 저장 기록에 반영합니다. 관리자 전체 굴착과 고정식 시추기는 별도 규칙을 유지합니다. 임시 저장 모드에서 [CheckWorkshop](tests/CheckWorkshop.luau)으로 구매 순서, 단계별 속도와 범위, 슬롯 교체를 검사할 수 있습니다.
 
 ### 지층 및 깊이
 

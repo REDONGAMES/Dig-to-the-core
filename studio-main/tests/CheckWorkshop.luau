@@ -11,8 +11,8 @@ api.load(p)
 assert(api.ActiveTool(p)=="Master")
 api.ToolAction(p,"toolBuy","Spade")
 assert(not state().Tools.levels.Spade and state().Coins==0)
-api.ChangeCurrency(p,"Coins",2000)
-local balance=2000
+api.ChangeCurrency(p,"Coins",50000)
+local balance=50000
 assert(state().Tools.slots[1]=="Master" and not api.SelectSlot(p,2))
 for row,track in catalog.tracks do
  for i=2,#track do
@@ -56,7 +56,23 @@ end
 api.ToolAction(p,"toolEquip","Master")
 assert(state().Tools.active=="Master" and state().Coins==balance)
 local slots=state().Tools.slots
-assert(#slots==4 and slots[2]=="CoreDrill" and slots[3]=="PowerSpade" and slots[4]=="DiamondPick")
+assert(table.concat(slots,",")=="Master,Gravity,PowerSpade,Eclipse,Rift")
+for row,track in catalog.tracks do
+ for stage,id in track do
+  local spec=catalog.tools[id]
+  if spec.model then assert(game.ServerStorage.Foundry24:FindFirstChild(tostring(spec.model))) end
+  if stage>1 then
+   local prev=catalog.tools[track[stage-1]]
+   assert(spec.soil>prev.soil and spec.rock>prev.rock)
+   if row==4 then assert(spec.liquid>prev.liquid) end
+   for level=1,5 do assert(catalog.interval(id,level)<catalog.interval(track[stage-1],level)) end
+  end
+  for _,key in {"Soil","Stone","Upper","Lower","Liquid","Iron"} do
+   local fraction=catalog.damage(spec,"Terrain_"..key)
+   assert(fraction>0 and fraction<.5)
+  end
+ end
+end
 for _,old in {"Drill","TurboDrill","Spade","LargeSpade","Pick","Steel"} do
  assert(not state().Tools.levels[old])
  assert(not api.ToolAction(p,"toolEquip",old))
@@ -71,6 +87,6 @@ assert(catalog.offer(legacy.levels,2)=="DiamondPick")
 for i,key in ipairs(slots) do
  assert(api.SelectSlot(p,i) and api.ActiveTool(p)==key)
 end
-assert(not api.SelectSlot(p,5) and state().Coins==balance)
+assert(not api.SelectSlot(p,6) and state().Coins==balance)
 api.save(p,true)
 return "Workshop checks passed"

@@ -481,7 +481,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion)
         extend(m,math.max(0,-center.Y))
     end
     local cut=triangleCut(hit.Normal)
-    local reach=math.max(spec.soil,spec.rock)*1.86+4
+    local reach=math.max(spec.soil,spec.rock,spec.liquid or 0)*1.86+4
     local delta = V(reach,reach,reach)
     local region = if rigRegion then rigRegion elseif whole then Region3.new(V(m.cx-76,-bottom,m.cz-76),V(m.cx+76,-top,m.cz+76))
         else Region3.new(center-delta,center+delta):ExpandToGrid(4)
@@ -501,15 +501,15 @@ local function excavate(m, hit, player, spec, whole, rigRegion)
                     and math.abs(point.X-m.x)<=HALF and math.abs(point.Z-m.z)<=HALF then
                     local key=liquid and "Terrain_Liquid" or resourceBySlot[cells.SolidMaterialIndex[x][y][z]]
                     if not key then cleared=false continue end
-                    local radius=key=="Terrain_Soil" and spec.soil or spec.rock
+                    local radius=if liquid then spec.liquid or spec.rock elseif key=="Terrain_Soil" then spec.soil else spec.rock
                     local offset=point-center
                     local target
                     if whole or rigRegion then
                         target=0
-                    elseif liquid then
-                        target=math.clamp((offset.Magnitude-radius)/4,0,old)
                     else
-                        target=math.max(0,old-(1-cut(offset,radius)))
+                        local weight=if liquid then math.clamp((radius+2-offset.Magnitude)/4,0,1)
+                            else 1-cut(offset,radius)
+                        target=math.max(0,old-tools.damage(spec,key)*weight)
                     end
                     local before=math.round(old*255)
                     local removed=take(key,before-math.round(target*255))
@@ -652,7 +652,7 @@ remote.OnServerEvent:Connect(function(player,target)
     local id,level=hud.ActiveTool(player)
     if not id then return end
     -- Only continuous drills use the network timing allowance.
-    local allowance=if tools.tools[id].row==3 then .012 else 0
+    local allowance=if (tools.tools[id].row or 0)>=3 then .012 else 0
     timers[player] = now+tools.interval(id,level)-allowance
     local m = mines[player:GetAttribute("Site")]
     local owner=hud.Host(player)
@@ -733,6 +733,37 @@ local function dress(tool,id,level,admin)
         tool.ToolTip="관리자 · 내 부지 전체 64스터드 채굴 · 좌클릭 또는 F"
     end
     tool:SetAttribute("SwingInterval",tools.interval(id,level))
+    local previous=tool.Handle:FindFirstChild("Intake")
+    if previous then previous:Destroy() end
+    local spec=tools.tools[id]
+    if spec.model then
+        local template=game.ServerStorage.Foundry24[tostring(spec.model)]
+        local handle=tool.Handle
+        local old=tool:FindFirstChild("Fittings")
+        local model=template:Clone()
+        model.Name="Fittings"
+        local pose=if spec.row==2 then CFrame.Angles(math.rad(-12),-math.pi/2,0)
+            elseif spec.row==3 then CFrame.Angles(math.rad(18),0,0)
+            else CFrame.Angles(math.rad(-16),math.pi/2,0)
+        for _,mesh in model:GetChildren() do
+            mesh.CFrame=handle.CFrame*pose*mesh.CFrame
+            mesh.Anchored=false
+            local joint=Instance.new("WeldConstraint")
+            joint.Part0=handle
+            joint.Part1=mesh
+            joint.Parent=mesh
+        end
+        if spec.row==4 then
+            local intake=Instance.new("Attachment")
+            intake.Name="Intake"
+            intake.CFrame=pose*CFrame.new(2.72,.76,0)
+            intake.Parent=handle
+        end
+        if old then old:Destroy() end
+        tool.ToolTip=spec.name.." Lv."..level..(spec.row==2 and " · 클릭 채굴" or " · 누르는 동안 채굴")
+        model.Parent=tool
+        return
+    end
     local style=styles[id]
     local family,factor,palette=style[1],style[2],style[3]
     local handle=tool.Handle
@@ -1536,7 +1567,13 @@ run.PreSimulation:Connect(function()
             local wind=math.sin(math.pi*math.clamp(t/.44,0,1))
             local hit=if t<.44 then math.clamp((t-.22)/.22,0,1)^2 else .5+.5*math.cos(math.pi*(t-.44)/.56)
             local arc=wind-hit
-            if s.kind==3 then
+            if s.kind==4 then
+                bend(s,"RightShoulder",-14+5*hit,5,5)
+                bend(s,"RightElbow",9+5*hit,0,0)
+                bend(s,"LeftShoulder",43,18,-18)
+                bend(s,"LeftElbow",30,0,-15)
+                bend(s,"Waist",-8-3*hit,10,0)
+            elseif s.kind==3 then
                 bend(s,"RightShoulder",-7*hit,0,4*arc)
                 bend(s,"RightWrist",0,15*arc,0)
                 bend(s,"Waist",-9*hit,0,0)
@@ -1566,6 +1603,38 @@ meter.Parent=focus
 remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint)
     if ch and ch~=player.Character then swing(ch,id,interval) end
     if (workspace.CurrentCamera.CFrame.Position-point).Magnitude>110 then return end
+    if catalog.tools[id].row==4 then
+        local intake=ch and ch:FindFirstChild("Intake",true)
+        if not intake then return end
+        local motes={}
+        local seed=os.clock()*8
+        for i=1,5 do
+            local drop=line("RailIntake",if i%2==0 then tint else Color3.fromRGB(104,237,255),.1)
+            drop.Shape=Enum.PartType.Ball
+            drop.Size=Vector3.one*(.16+i*.035)
+            motes[i]=drop
+            game.Debris:AddItem(drop,.6)
+        end
+        task.spawn(function()
+            local elapsed=0
+            while elapsed<.38 and intake:IsDescendantOf(ch) and ch.Parent do
+                local goal=intake.WorldPosition
+                local axis=goal-point
+                if axis.Magnitude<.1 or axis.Magnitude>32 then break end
+                local frame=CFrame.lookAt(point,goal,math.abs(axis.Unit.Y)>.95 and Vector3.xAxis or Vector3.yAxis)
+                for i,drop in motes do
+                    local t=math.clamp((elapsed-.012*i)/.315,0,1)
+                    local a=seed+i*2.4+7*t
+                    local spread=(1-t)*(.7+.12*i)
+                    drop.Position=point:Lerp(goal,t*t)+(frame.RightVector*math.cos(a)+frame.UpVector*math.sin(a))*spread
+                    drop.Transparency=.12+.88*t^5
+                end
+                elapsed+=run.Heartbeat:Wait()
+            end
+            for _,drop in motes do drop:Destroy() end
+        end)
+        return
+    end
     local tween=game:GetService("TweenService")
     for i=1,6 do
         local a=i*2.4
@@ -1695,11 +1764,11 @@ local function activate(mode,point,touch)
     local id=tool:GetAttribute("GearId")
     local spec=catalog.tools[id]
     if not spec then return end
-    local drill=spec.row==3
-    -- Drills use touch down/up. Manual tools use completed taps, not camera drags.
-    if mode=="touch" and drill~=(touch~=nil) then return end
+    local continuous=spec.row==3 or spec.row==4
+    -- Continuous tools use touch down/up. Manual tools use completed taps.
+    if mode=="touch" and continuous~=(touch~=nil) then return end
     if autoTool then return end
-    if drill then
+    if continuous then
         autoTool,autoId,autoMode,autoPoint=tool,id,mode,touch
     end
     local target=aimAt(root,mode,point)

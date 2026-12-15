@@ -32,20 +32,39 @@ stage(shared, "ModuleScript", "ToolCatalog", [===[-- All purchase rows and serve
 local shop={
  tracks={
   {"Spade","LargeSpade","PowerSpade"},
-  {"Pick","Steel","DiamondPick"},
-  {"Drill","TurboDrill","CoreDrill"},
+  {"Pick","Steel","DiamondPick","Piston","Truss","Griffin","Caldera","Eclipse"},
+  {"Drill","TurboDrill","CoreDrill","TriCone","Scarab","Glacier","Inferno","Gravity"},
+  {"Pulse","Coil","Prism","Flywheel","Manta","Furnace","Sol","Rift"},
  },
  tools={
   Master={name="마스터 곡괭이",cost=0,soil=4.5,rock=4.5,interval=.40},
   Spade={name="일반 삽",cost=8,soil=6,rock=3,interval=.64},
   LargeSpade={name="큰 삽",cost=20,soil=7,rock=3.4,interval=.58},
   PowerSpade={name="강화 삽",cost=45,soil=8,rock=4,interval=.533},
-  Pick={name="일반 곡괭이",cost=10,soil=3.6,rock=4.2,interval=.52},
-  Steel={name="강철 곡괭이",cost=18,soil=3.7,rock=4.4,interval=.46},
-  DiamondPick={name="다이아 곡괭이",cost=55,soil=4.1,rock=5.2,interval=.40},
-  Drill={name="일반 드릴",cost=25,soil=3.5,rock=3.8,interval=.135},
-  TurboDrill={name="터보 드릴",cost=60,soil=4,rock=4.2,interval=.115},
-  CoreDrill={name="코어 드릴",cost=120,soil=4.5,rock=4.6,interval=.10},
+  Pick={name="플린트 곡괭이",model=1,cost=10,soil=3.6,rock=4.2,liquid=3,interval=0.61},
+  Steel={name="매톡 곡괭이",model=2,cost=18,soil=3.8,rock=4.7,liquid=3.2,interval=0.58},
+  DiamondPick={name="크레센트 곡괭이",model=3,cost=55,soil=4,rock=5.2,liquid=3.4,interval=0.55},
+  Piston={name="피스톤 곡괭이",model=4,cost=105,soil=4.2,rock=5.7,liquid=3.6,interval=0.52},
+  Truss={name="트러스 곡괭이",model=5,cost=200,soil=4.4,rock=6.2,liquid=3.8,interval=0.49},
+  Griffin={name="그리핀 곡괭이",model=6,cost=380,soil=4.6,rock=6.7,liquid=4,interval=0.46},
+  Caldera={name="칼데라 곡괭이",model=7,cost=700,soil=4.8,rock=7.2,liquid=4.2,interval=0.43},
+  Eclipse={name="이클립스 곡괭이",model=8,cost=1250,soil=5,rock=7.7,liquid=4.4,interval=0.4},
+  Drill={name="크랭크 드릴",model=9,cost=25,soil=3.5,rock=3.8,liquid=3.2,interval=0.135},
+  TurboDrill={name="보일러 드릴",model=10,cost=60,soil=3.7,rock=4.3,liquid=3.4,interval=0.125},
+  CoreDrill={name="해머 드릴",model=11,cost=120,soil=3.9,rock=4.8,liquid=3.6,interval=0.115},
+  TriCone={name="트라이콘 드릴",model=12,cost=240,soil=4.1,rock=5.3,liquid=3.8,interval=0.105},
+  Scarab={name="스카라브 드릴",model=13,cost=450,soil=4.3,rock=5.8,liquid=4,interval=0.095},
+  Glacier={name="글레이셔 드릴",model=14,cost=800,soil=4.5,rock=6.3,liquid=4.2,interval=0.085},
+  Inferno={name="인페르노 드릴",model=15,cost=1400,soil=4.7,rock=6.8,liquid=4.4,interval=0.075},
+  Gravity={name="그래비티 드릴",model=16,cost=2400,soil=4.9,rock=7.3,liquid=4.6,interval=0.065},
+  Pulse={name="펄스 레일건",model=17,cost=60,soil=3,rock=3,liquid=5,interval=0.2},
+  Coil={name="코일 레일건",model=18,cost=120,soil=3.2,rock=3.2,liquid=5.75,interval=0.185},
+  Prism={name="프리즘 레일건",model=19,cost=240,soil=3.4,rock=3.4,liquid=6.5,interval=0.17},
+  Flywheel={name="플라이휠 레일건",model=20,cost=460,soil=3.6,rock=3.6,liquid=7.25,interval=0.155},
+  Manta={name="만타 레일건",model=21,cost=840,soil=3.8,rock=3.8,liquid=8,interval=0.14},
+  Furnace={name="퍼니스 레일건",model=22,cost=1500,soil=4,rock=4,liquid=8.75,interval=0.125},
+  Sol={name="솔 레일건",model=23,cost=2600,soil=4.2,rock=4.2,liquid=9.5,interval=0.11},
+  Rift={name="리프트 레일건",model=24,cost=4500,soil=4.4,rock=4.4,liquid=10.25,interval=0.095},
  },
  upgrades={5,12,25,50},
  bags={10,20,40},
@@ -98,8 +117,21 @@ end
 function shop.interval(id,level)
  local item=shop.tools[id]
  local seconds=math.round(item.interval*1000/(1+.15*(level-1)))/1000
- if item.row==3 then return seconds end
+ if item.row==3 or item.row==4 then return seconds end
  return math.max(seconds,if item.row==1 then 1/3 else 1/4)
+end
+-- Full voxel contacts at the centre of the cut. Edge contacts remove less.
+local resistance={
+ Terrain_Soil={6,3,9,34,40},
+ Terrain_Stone={8,13,4,7,28},
+ Terrain_Upper={11,18,6,10,36},
+ Terrain_Lower={15,23,8,13,46},
+ Terrain_Liquid={18,24,22,42,5},
+ Terrain_Iron={19,30,10,16,56},
+}
+function shop.damage(item,key)
+ local hits=resistance[key][(item.row or 0)+1]
+ return math.ceil(255/hits)/255
 end
 return shop]===])
 stage(shared, "ModuleScript", "OreCatalog", [===[-- Stable save keys, source GLB mesh names, depth in studs, sampled atlas colors.
@@ -2061,7 +2093,15 @@ local function toolIcon(a,kind,x,y)
   local g=rect(frame,0,0,44,44,nil,36)
   rect(g,19,9,7,31,ink,3)
   rect(g,21,10,3,28,"D59247",1)
-  if row==3 then
+  if row==4 then
+   rect(g,9,10,26,22,ink,5)
+   rect(g,12,12,20,14,"674AD0",4)
+   for _,u in {10,26} do
+    rect(g,u,1,8,22,ink,3)
+    rect(g,u+2,3,4,17,"63F7FF",2)
+   end
+   dot(g,18,16,8,"90FFFF")
+  elseif row==3 then
    rect(g,18,1,9,21,ink,3)
    for j=1,3 do rect(g,17,j*4,11,3,"ABC6E2",1,-18) end
    rect(g,10,16,25,18,ink,5)
@@ -2126,7 +2166,7 @@ local function workshopPanel()
  local lv=gear.levels[id]
  local spec=shop.tools[id]
  local ink,white,teal,gold="172E4F","FFFFFF","107D76","FFCC46"
- local W,H=578,374
+ local W,H=578,449
  local z=math.min(1.39,(w-18)/W,(h-18)/H)
  local a=btn(canvas,"Dialog",math.floor((w-W*z)/2),math.floor((h-H*z)/2),W,H,function()end)
  a.ZIndex=6
@@ -2197,12 +2237,16 @@ local function workshopPanel()
   toolIcon(a,key,282,y+12)
   label(item.name,334,y+7,116,24,15).Name="Offer"..row
   local stat=if row==1 then "흙 반경 "..item.soil.."스터드"
-   elseif row==2 then "암석 반경 "..item.rock.."스터드"
-   else "초당 굴착 "..(math.round(10/item.interval)/10).."회"
+   elseif row==4 then "액체 반경 "..item.liquid.."스터드"
+   else "암석 반경 "..item.rock.."스터드"
   label(item.stage.."단계  ·  "..stat,334,y+37,215,23,12,"486480")
   action("Select"..key,offer and item.cost.." 코인" or "구매 완료",452,y+4,95,offer and "toolBuy",key,0,item.cost)
  end
- local note=text(a,feedback or "구매하면 바로 장착되고 다음 단계가 열려요.",18,323,542,29,14,feedback and "12588A" or "536E85")
+ rect(a,23,326,236,69,white,12)
+ label("지형별 추천 장비",34,330,210,19,13,teal)
+ label("흙 · 삽     암석 · 곡괭이 / 드릴",34,349,212,19,13)
+ label("액체 · 레일건     드릴과 레일건은 꾹 누르기",34,368,214,20,12)
+ local note=text(a,feedback or "상위 장비를 구매하면 기존 슬롯과 강화 단계가 유지돼요.",18,398,542,29,14,feedback and "12588A" or "536E85")
  note.Name="WorkshopNotice"
 end
 
