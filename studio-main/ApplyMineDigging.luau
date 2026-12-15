@@ -651,7 +651,9 @@ remote.OnServerEvent:Connect(function(player,target)
     if now < (timers[player] or 0) then return end
     local id,level=hud.ActiveTool(player)
     if not id then return end
-    timers[player] = now+tools.interval(id,level)-.012
+    -- Only continuous drills use the network timing allowance.
+    local allowance=if tools.tools[id].row==3 then .012 else 0
+    timers[player] = now+tools.interval(id,level)-allowance
     local m = mines[player:GetAttribute("Site")]
     local owner=hud.Host(player)
     if not m or not m.ready or m.owner~=owner or m.plot:GetAttribute("Occupant")~=owner.Name then return end

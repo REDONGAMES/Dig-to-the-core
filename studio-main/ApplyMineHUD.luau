@@ -36,13 +36,13 @@ local shop={
   {"Drill","TurboDrill","CoreDrill"},
  },
  tools={
-  Master={name="마스터 곡괭이",cost=0,soil=4.5,rock=4.5,interval=.22},
-  Spade={name="일반 삽",cost=8,soil=6,rock=3,interval=.22},
-  LargeSpade={name="큰 삽",cost=20,soil=7,rock=3.4,interval=.20},
-  PowerSpade={name="강화 삽",cost=45,soil=8,rock=4,interval=.18},
-  Pick={name="일반 곡괭이",cost=10,soil=3.6,rock=4.2,interval=.19},
-  Steel={name="강철 곡괭이",cost=18,soil=3.7,rock=4.4,interval=.16},
-  DiamondPick={name="다이아 곡괭이",cost=55,soil=4.1,rock=5.2,interval=.14},
+  Master={name="마스터 곡괭이",cost=0,soil=4.5,rock=4.5,interval=.40},
+  Spade={name="일반 삽",cost=8,soil=6,rock=3,interval=.64},
+  LargeSpade={name="큰 삽",cost=20,soil=7,rock=3.4,interval=.58},
+  PowerSpade={name="강화 삽",cost=45,soil=8,rock=4,interval=.533},
+  Pick={name="일반 곡괭이",cost=10,soil=3.6,rock=4.2,interval=.52},
+  Steel={name="강철 곡괭이",cost=18,soil=3.7,rock=4.4,interval=.46},
+  DiamondPick={name="다이아 곡괭이",cost=55,soil=4.1,rock=5.2,interval=.40},
   Drill={name="일반 드릴",cost=25,soil=3.5,rock=3.8,interval=.135},
   TurboDrill={name="터보 드릴",cost=60,soil=4,rock=4.2,interval=.115},
   CoreDrill={name="코어 드릴",cost=120,soil=4.5,rock=4.6,interval=.10},
@@ -96,7 +96,10 @@ function shop.normalize(gear)
  gear.slots,gear.levels=slots,levels
 end
 function shop.interval(id,level)
- return math.round(shop.tools[id].interval*1000/(1+.15*(level-1)))/1000
+ local item=shop.tools[id]
+ local seconds=math.round(item.interval*1000/(1+.15*(level-1)))/1000
+ if item.row==3 then return seconds end
+ return math.max(seconds,if item.row==1 then 1/3 else 1/4)
 end
 return shop]===])
 stage(shared, "ModuleScript", "OreCatalog", [===[-- Stable save keys, source GLB mesh names, depth in studs, sampled atlas colors.
