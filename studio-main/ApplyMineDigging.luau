@@ -37,6 +37,47 @@ for _,layer in require(shared.MineScale).Palette do
     variant.ColorMap=""
     variant.Parent=materials
 end
+-- Already uploaded from assets/tools/DTC_ToolKit.glb. Restore on fresh places
+-- without uploading again. The original per-piece colours are encoded in names.
+local function ensureToolKit()
+    local ids={
+        Pick_25496a="89238862622331",
+        Shovel_293d4d="129538802430549",
+        Pick_8ce7ed="80347558264259",
+        Pick_38bed0="102451203493034",
+        Pick_b1f3f4="124507676175797",
+        Auger_2c343d="123998461404625",
+        Pick_c5d8e3="78447001075107",
+        Shovel_60798b="103900195453044",
+        Shovel_bccdd5="77397991636841",
+        Shovel_ffdc81="124339050057010",
+        Auger_e6ad42="111326085224114",
+        Auger_ffdc81="107843783620121",
+        Auger_293d4d="94262410957502",
+        Auger_17242f="71013667099598",
+        Auger_8ce7ed="117891783548645",
+        Auger_60798b="90123394315034",
+    }
+    local storage=game:GetService("ServerStorage")
+    local kit=storage:FindFirstChild("DTC_ToolKit") or Instance.new("Model")
+    kit.Name="DTC_ToolKit"
+    for key,id in ids do
+        local part=kit:FindFirstChild(key,true)
+        if not part then
+            part=game:GetService("AssetService"):CreateMeshPartAsync(Content.fromUri("rbxassetid://"..id))
+            part.Name=key
+            part.Anchored=true
+            part.CanCollide=false
+            part.CanTouch=false
+            part.CanQuery=false
+            part.Color=Color3.fromHex(key:match("_(%x+)$"))
+            part.Parent=kit
+        end
+        assert(part:IsA("MeshPart") and part.MeshId~="",key)
+    end
+    kit.Parent=storage
+end
+ensureToolKit()
 local function createPickaxe()
     local tool=Instance.new("Tool")
     tool.Name="마스터 곡괭이"
@@ -45,30 +86,25 @@ local function createPickaxe()
     tool.ManualActivationOnly=true
     tool.ToolTip="좌클릭 굴착  ·  F 발밑 파기  ·  R 지상 복귀"
     tool:SetAttribute("MasterDig",true)
-    local head=workspace.Core52.Plaza:FindFirstChild("Twin steel head",true)
-    local shaft=head.Parent["Ash handle"]
     local grip=Instance.new("Part")
     grip.Name="Handle"
     grip.Transparency=1
     grip.Size=Vector3.new(.2,.2,.55)
     grip.CanCollide=false grip.CanQuery=false grip.CanTouch=false grip.Massless=true
     grip.Parent=tool
-    local base=shaft.Position:Lerp(head.Position,-.85)
-    local turn=CFrame.Angles(-math.pi/2,0,0)*CFrame.Angles(0,0,math.atan2(head.Position.X-shaft.Position.X,head.Position.Y-shaft.Position.Y))
-    for _,source in {head,shaft} do
-     local part=source:Clone()
-     part.Size=source.Size*.072
-     part.CFrame=turn*CFrame.new((source.Position-base)*.072)*source.CFrame.Rotation
-     part.Anchored=false part.CanCollide=false part.CanTouch=false part.CanQuery=false part.Massless=true
-     part.Parent=tool
-     local weld=Instance.new("WeldConstraint")
-     weld.Part0=grip weld.Part1=part weld.Parent=grip
-    end
     return tool
 end
 local pickaxe = game.StarterPack:FindFirstChild("마스터 곡괭이")
 assert(not pickaxe or (pickaxe:IsA("Tool") and pickaxe:GetAttribute("MasterDig")), "Existing tool has a different role")
 local newTool = not pickaxe and createPickaxe()
+if pickaxe then
+    for _,name in {"Twin steel head","Ash handle"} do
+        local part=pickaxe:FindFirstChild(name)
+        if part then part:Destroy() end
+    end
+    pickaxe:SetAttribute("GearId",nil)
+    pickaxe:SetAttribute("GearLevel",nil)
+end
 
 stage(shared,"RemoteEvent","MineDiscovery")
 local digServer = stage(game.ServerScriptService, "Script", "DigServer", [===[local hud=require(game.ServerScriptService:WaitForChild("HUDData"))
@@ -552,6 +588,37 @@ Players.PlayerRemoving:Connect(function(player) timers[player]=nil bagNotice[pla
 remote.Parent = game.ReplicatedStorage
 
 -- The starter tool is the handle for the selected loadout, also after respawns.
+local kit=game:GetService("ServerStorage"):WaitForChild("DTC_ToolKit")
+local shape={
+    Pick_25496a={V(0.131872,-0.066950,0.032229),V(0.394665,2.996211,0.385229)},
+    Pick_8ce7ed={V(0.126977,-0.046008,0.075182),V(0.404858,2.761681,0.484159)},
+    Pick_38bed0={V(0.137579,1.011448,-0.034168),V(3.163893,0.806867,0.566187)},
+    Pick_b1f3f4={V(0.138573,1.011448,-0.034168),V(3.161904,0.806867,0.566187)},
+    Pick_c5d8e3={V(0.159554,1.237086,0.002497),V(0.571934,0.552902,0.579642)},
+    Shovel_60798b={V(0.190218,0.976996,0.000000),V(2.636655,0.920219,0.590236)},
+    Shovel_bccdd5={V(0.198387,0.974495,0.051657),V(2.746515,0.958560,0.486922)},
+    Shovel_293d4d={V(0.138903,-0.143848,-0.011697),V(0.355824,1.783543,0.317910)},
+    Shovel_ffdc81={V(0.038639,-1.285546,-0.017875),V(0.824234,0.667889,0.295732)},
+    Auger_e6ad42={V(-0.120250,0.054573,-0.008573),V(1.690779,2.987478,1.130190)},
+    Auger_ffdc81={V(-0.172465,0.000744,-0.018884),V(1.461244,2.955081,1.000032)},
+    Auger_2c343d={V(-0.127948,-0.798558,-0.019844),V(2.630598,1.463146,0.747803)},
+    Auger_293d4d={V(-0.121196,-0.391022,0.090172),V(2.646402,1.115737,0.939799)},
+    Auger_17242f={V(-0.394654,-1.026598,0.498256),V(0.337298,0.258872,0.114513)},
+    Auger_8ce7ed={V(0.007114,-0.392329,0.512435),V(0.478046,0.121153,0.122465)},
+    Auger_60798b={V(-0.006050,-0.390069,0.443721),V(0.932990,0.158341,0.247403)},
+}
+local styles={
+    Master={"Pick",1.20,{["38bed0"]="EF9D22",b1f3f4="FFE68D",["8ce7ed"]="FFE59A",["25496a"]="482D59"}},
+    Pick={"Pick",.93,{["38bed0"]="687888",b1f3f4="C1D1DD",["25496a"]="633E2C",["8ce7ed"]="C99A62"}},
+    Steel={"Pick",1.04,{["38bed0"]="869EB8",b1f3f4="EDF6FF",["8ce7ed"]="BCD0E8"}},
+    DiamondPick={"Pick",1.13,{}},
+    Spade={"Shovel",.89,{}},
+    LargeSpade={"Shovel",1.09,{["60798b"]="496E97",bccdd5="A8D4E8",ffdc81="E38B4F"}},
+    PowerSpade={"Shovel",1.18,{["60798b"]="156E7B",bccdd5="69F5DF",ffdc81="FFD24B"}},
+    Drill={"Auger",.94,{}},
+    TurboDrill={"Auger",1.05,{e6ad42="0097B8",ffdc81="66F9FF",["293d4d"]="184C75"}},
+    CoreDrill={"Auger",1.15,{e6ad42="D53143",ffdc81="FF9155",["293d4d"]="54344A"}},
+}
 local function dress(tool,id,level,admin)
     if tool:GetAttribute("GearId")==id and tool:GetAttribute("GearLevel")==level then return end
     tool:SetAttribute("GearId",id)
@@ -562,70 +629,48 @@ local function dress(tool,id,level,admin)
         tool.ToolTip="관리자 · 내 부지 전체 64스터드 채굴 · 좌클릭 또는 F"
     end
     tool:SetAttribute("SwingInterval",tools.interval(id,level))
+    local style=styles[id]
+    local family,factor,palette=style[1],style[2],style[3]
     local handle=tool.Handle
-    local head=tool:FindFirstChild("Twin steel head")
-    local spec=tools.tools[id]
-    if head then head.Transparency=(spec.row==1 or spec.row==3) and 1 or 0 end
-    local shaft=tool:FindFirstChild("Ash handle")
-    if shaft then shaft.Transparency=spec.row==3 and 1 or 0 end
     local old=tool:FindFirstChild("Fittings")
-    if old then old:Destroy() end
     local model=Instance.new("Model")
     model.Name="Fittings"
-    local function part(size,offset,color)
-        local p=Instance.new("Part")
-        p.Size=size
-        p.CFrame=handle.CFrame*offset
-        p.Material=Enum.Material.Metal
-        p.Color=Color3.fromHex(color)
-        p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Massless=true
+    local grip=if family=="Auger" then V(-1.03,.88,0) elseif family=="Shovel" then V(-.08,1.22,0) else V(-.13,.92,0)
+    local base=handle.CFrame*CFrame.Angles(-math.pi/2,0,0)
+    for key,part in shape do
+        local kind,color=key:match("^(%a+)_(%x+)$")
+        if kind~=family then continue end
+        local mesh=kit:FindFirstChild(key,true):Clone()
+        mesh.Name=key
+        mesh.Anchored=false
+        mesh.CanCollide=false
+        mesh.CanTouch=false
+        mesh.CanQuery=false
+        mesh.Massless=true
+        mesh.Size=part[2]*factor
+        mesh.CFrame=base*CFrame.new((part[1]+grip)*factor)*CFrame.Angles(0,math.pi,0)
+        mesh.Color=Color3.fromHex(palette[color] or color)
+        mesh.Material=Enum.Material.SmoothPlastic
         local joint=Instance.new("WeldConstraint")
-        joint.Part0=handle joint.Part1=p joint.Parent=p
-        p.Parent=model
-        return p
+        joint.Part0=handle
+        joint.Part1=mesh
+        joint.Parent=mesh
+        mesh.Parent=model
     end
-    if spec.row==1 then
-        local w=1.24+.32*(spec.stage-1)
-        part(V(w,.16,1.28),CFrame.new(0,0,-2.12),spec.stage==3 and "478692" or "90ADBD")
-        part(V(w+.02,.19,.19),CFrame.new(0,0,-2.76),"E4F0FB")
-        for _,s in {-1,1} do
-            part(V(.2,.19,1.21),CFrame.new(s*(w/2+.06),.05,-2.12)*CFrame.Angles(0,0,s*.48),"5E7D93")
-        end
-        part(V(.34,.34,.86),CFrame.new(0,0,-1.65),"344758")
-    elseif spec.row==2 then
-        local accent=({"B57A46","66E4F8","64FFCD"})[spec.stage]
-        part(V(.78,.64,.69),CFrame.new(0,0,-1.77),"245578")
-        for _,s in {-1,1} do
-            part(V(.11,.66,.71),CFrame.new(s*.31,0,-1.77),accent)
-            if spec.stage==3 then part(V(.4,.48,.45),CFrame.new(s*.79,0,-1.74)*CFrame.Angles(0,s*.15,0),accent) end
-        end
-    elseif spec.row==3 then
-        local function drum(z,d,len,c)
-            part(V(len,d,d),CFrame.new(0,0,z)*CFrame.Angles(0,math.pi/2,0),c).Shape=Enum.PartType.Cylinder
-        end
-        local accent=({"F7902E","24D8DC","FF5359"})[spec.stage]
-        drum(-.34,.32,1.45,"27374B")
-        drum(-1.37,1.06,1.04,accent)
-        for _,z in {-.92,-1.76} do drum(z,1.12,.15,"23334B") end
-        drum(-1.99,.68,.34,"617791")
-        drum(-2.64,.24,1.08,"394960")
-        for i=0,23 do
-            local t=i*math.pi/4
-            local radius=.33-i*.009
-            part(V(.18,.25,.11),CFrame.Angles(0,0,t)*CFrame.new(radius,0,-2.14-i*.043)*CFrame.Angles(-.25,0,0),"D1E4ED")
-        end
-    end
-    for i=1,level-1 do part(V(.39,.39,.09),CFrame.new(0,0,-.58-i*.15),"FFBC48") end
+    if old then old:Destroy() end
     model.Parent=tool
+end
+local function miningTool(container)
+    if not container then return end
+    for _,item in container:GetChildren() do
+        if item:IsA("Tool") and item:GetAttribute("MasterDig") then return item end
+    end
 end
 local function setupMaster(player)
     local function refresh()
         local ch=player.Character
         local bag=player:FindFirstChildOfClass("Backpack")
-        local tool=ch and ch:FindFirstChildOfClass("Tool")
-        if not tool or not tool:GetAttribute("MasterDig") then
-            tool=bag and bag:FindFirstChildWhichIsA("Tool")
-        end
+        local tool=miningTool(ch) or miningTool(bag)
         local id,level=hud.ActiveTool(player)
         if tool and tool:GetAttribute("MasterDig") and id then dress(tool,id,level,hud.IsMineAdmin(player)) end
     end
@@ -635,8 +680,9 @@ local function setupMaster(player)
         if not ch or not player:GetAttribute("Site") then return end
         local hum = ch:WaitForChild("Humanoid", 8)
         local bag = player:WaitForChild("Backpack", 8)
-        if not hum or not bag or ch:FindFirstChild("마스터 곡괭이") then return end
-        local tool = bag:WaitForChild("마스터 곡괭이", 8)
+        if not hum or not bag or miningTool(ch) then return end
+        -- Profile sync may already have renamed the tool to the player's active tier.
+        local tool=miningTool(bag) or bag:WaitForChild("마스터 곡괭이",8)
         if tool and tool:GetAttribute("MasterDig") and player.Character == ch and hum.Health > 0 then
             hum:EquipTool(tool)
             refresh()
