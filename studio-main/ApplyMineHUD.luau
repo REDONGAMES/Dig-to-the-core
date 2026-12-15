@@ -2172,43 +2172,73 @@ end
 
 local equipment
 local workshop=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
-local function toolIcon(a,kind,x,y)
-  local shop,ink,gold=workshop,"172E4F","FFCC46"
-  local row=shop.tools[kind].row
-  local blue=row==2
-  local spade=row==1
-  local frame=rect(a,x,y,44,44,blue and "C8F0FF" or spade and "D2F4DB" or "FFEAB7",11)
-  local g=rect(frame,0,0,44,44,nil,36)
-  rect(g,19,9,7,31,ink,3)
-  rect(g,21,10,3,28,"D59247",1)
-  if row==4 then
-   rect(g,9,10,26,22,ink,5)
-   rect(g,12,12,20,14,"674AD0",4)
-   for _,u in {10,26} do
-    rect(g,u,1,8,22,ink,3)
-    rect(g,u+2,3,4,17,"63F7FF",2)
-   end
-   dot(g,18,16,8,"90FFFF")
-  elseif row==3 then
-   rect(g,18,1,9,21,ink,3)
-   for j=1,3 do rect(g,17,j*4,11,3,"ABC6E2",1,-18) end
-   rect(g,10,16,25,18,ink,5)
-   rect(g,12,18,21,13,"FA8634",4)
-   for j=1,3 do rect(g,13+j*4,21,2,7,ink,1) end
-   rect(g,17,34,11,7,ink,2)
-  elseif spade then
-   rect(g,12,4,21,17,ink,5)
-   rect(g,14,6,17,12,"85B7C6",4)
-   rect(g,16,32,13,7,ink,3)
-  else
-   for _,s in {-1,1} do
-    rect(g,13+s*8,8,19,9,ink,4,15*s)
-    rect(g,15+s*8,10,15,4,blue and "52DFFD" or "C0D1E0",2,15*s)
-   end
-   rect(g,18,5,9,13,ink,3)
-   rect(g,20,7,5,9,gold,2)
+-- A tool can appear twice when the selected family is fully purchased.
+-- Reuse its two viewports across inventory refreshes instead of reloading meshes.
+local previewCache={}
+local prefetched={}
+local function previewSource(id)
+ local folder=game.ReplicatedStorage:WaitForChild("MiningToolPreviews",20)
+ local source=folder and folder:WaitForChild(id,10)
+ if not source then return end
+ local untilTime=os.clock()+8
+ while #source:GetChildren()<(source:GetAttribute("PieceCount") or 1) and os.clock()<untilTime do
+  task.wait(.08)
+ end
+ return source
+end
+local function prepareOffers(gear)
+ for row in workshop.tracks do
+  local id=workshop.offer(gear.levels,row)
+  if id and not prefetched[id] then
+   prefetched[id]=true
+   task.defer(function()
+    local source=previewSource(id)
+    if not source or not pcall(function()
+     game:GetService("ContentProvider"):PreloadAsync(source:GetChildren())
+    end) then prefetched[id]=nil end
+   end)
   end
  end
+end
+local function toolIcon(a,kind,x,y,side)
+ local item=workshop.tools[kind]
+ local row=item.row or 0
+ local bg=({[0]="FFF0C4","D9F4E4","D7ECFF","FFE7C5","EAE1FF"})[row]
+ side=side or 44
+ local frame=rect(a,x,y,side,side,bg,11)
+ local key=if side==44 then "slot"..row elseif x<100 then "active" else "offer"..row
+ local view=previewCache[key]
+ if view and view.Name~="Preview_"..kind then
+  view:Destroy()
+  view=nil
+ end
+ if not view then
+  view=obj("ViewportFrame",frame,{Name="Preview_"..kind,Size=UDim2.fromScale(1,1),
+   BackgroundTransparency=1,BorderSizePixel=0,Ambient=color("C9CBD8"),
+   LightColor=color("FFF4DD"),LightDirection=Vector3.new(-.45,-.8,-1)})
+  previewCache[key]=view
+  task.spawn(function()
+   local source=previewSource(kind)
+   if previewCache[key]~=view then return end
+   if not source then previewCache[key]=nil view:Destroy() return end
+   local model=source:Clone()
+   local roll=if row==4 then 32 elseif row==3 then -32 elseif row==1 then -32 else -23
+   local angle=CFrame.Angles(0,0,math.rad(roll))*CFrame.Angles(math.rad(10),math.rad(-14),0)
+   for _,mesh in model:GetChildren() do
+    mesh.CFrame=angle*mesh.CFrame
+   end
+   model.WorldPivot=CFrame.identity
+   local box,size=model:GetBoundingBox()
+   local cam=obj("Camera",view,{FieldOfView=18})
+   local distance=.5*size.Z+.505*math.max(size.X,size.Y)/math.tan(math.rad(cam.FieldOfView/2))
+   cam.CFrame=CFrame.new(box.Position+Vector3.zAxis*distance)
+   model.Parent=view
+   view.CurrentCamera=cam
+  end)
+ else
+  view.Parent=frame
+ end
+end
 local function selectSlot(slot)
  if not equipment or not ui.Enabled or modal or input:GetFocusedTextBox() then return end
  local id=equipment.slots[slot]
@@ -2304,7 +2334,7 @@ local function workshopPanel()
  end
  label("도구 구매",282,68,255,31,18,"205187")
  rect(a,23,101,236,125,white,12)
- toolIcon(a,id,34,112)
+ toolIcon(a,id,29,106,54)
  label(spec.name,87,110,160,24,16)
  label("장착 중   Lv."..lv,87,134,160,20,13,teal)
  local cost=shop.upgrades[lv]
@@ -2322,7 +2352,7 @@ local function workshopPanel()
   local item=shop.tools[key]
   local y=101+75*(row-1)
   rect(a,273,y,281,69,white,12)
-  toolIcon(a,key,282,y+12)
+  toolIcon(a,key,278,y+7,54)
   label(item.name,334,y+7,116,24,15).Name="Offer"..row
   local stat=if row==1 then "흙 반경 "..item.soil.."스터드"
    elseif row==4 then "액체 반경 "..item.liquid.."스터드"
@@ -2675,6 +2705,7 @@ local function update()
 end
 draw=function()
  refreshCore=nil
+ for _,preview in previewCache do preview.Parent=nil end
  if canvas then canvas:Destroy() end
  local s=ui.AbsoluteSize
  if s.X<1 or s.Y<1 then return end
@@ -2716,6 +2747,7 @@ local function hydrate()
  if not raw then return end
  local d=game.HttpService:JSONDecode(raw)
  equipment=d.Tools
+ if equipment then prepareOffers(equipment) end
  local before=ores
  coins=d.Coins gems=d.Gems tier=d.Bag ores=d.Ores seen=d.Relics owned=d.Pets
  usedSlots=0

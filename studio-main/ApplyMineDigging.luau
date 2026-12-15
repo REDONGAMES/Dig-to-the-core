@@ -802,6 +802,38 @@ local function dress(tool,id,level,admin)
     if old then old:Destroy() end
     model.Parent=tool
 end
+-- Publish static, grip-independent copies for the workshop and quick slots.
+-- Only the server owns the original equipment and decides which tool is equipped.
+local function publishPreviews()
+    local folder=Instance.new("Folder")
+    folder.Name="MiningToolPreviews"
+    for _,id in tools.order do
+        local spec=tools.tools[id]
+        local model
+        if spec.model then
+            model=game.ServerStorage.Foundry24[tostring(spec.model)]:Clone()
+        else
+            local style=styles[id]
+            local family,factor,palette=style[1],style[2],style[3]
+            model=Instance.new("Model")
+            for key,part in shape do
+                local kind,color=key:match("^(%a+)_(%x+)$")
+                if kind~=family then continue end
+                local mesh=kit:FindFirstChild(key,true):Clone()
+                mesh.Size=part[2]*factor
+                mesh.CFrame=CFrame.new(part[1]*factor)*CFrame.Angles(0,math.pi,0)
+                mesh.Color=Color3.fromHex(palette[color] or color)
+                mesh.Material=Enum.Material.SmoothPlastic
+                mesh.Parent=model
+            end
+        end
+        model.Name=id
+        model:SetAttribute("PieceCount",#model:GetChildren())
+        model.Parent=folder
+    end
+    folder.Parent=game.ReplicatedStorage
+end
+publishPreviews()
 local function miningTool(container)
     if not container then return end
     for _,item in container:GetChildren() do
