@@ -21,9 +21,9 @@ local function strip(label, x, z, sx, sz)
     local slab = Instance.new("Part")
     slab.Name = label
     slab.Anchored = true
-    slab.CanCollide = false
+    slab.CanCollide = true
     slab.CanTouch = false
-    slab.CanQuery = false
+    slab.CanQuery = true
     slab.CastShadow = false
     slab.Material = sand.Material
     slab.MaterialVariant = sand.MaterialVariant
