@@ -286,7 +286,7 @@ stage(shared, "ModuleScript", "RelicRecipes", [===[return {
 ]===])
 stage(shared, "RemoteEvent", "HUD16Action")
 
-stage(game.ServerScriptService, "ModuleScript", "HUDConfig", [===[return {LobbyPlaceId=85006610134536,Store="DTC_Mine_HUD16_v1",StudioPersistence=true,MasterUserId=4652385659,MineAdmins={[4652385659]=true,[12177246024]=true}}
+stage(game.ServerScriptService, "ModuleScript", "HUDConfig", [===[return {LobbyPlaceId=85006610134536,Store="DTC_Mine_HUD16_v1",StudioPersistence=true,MasterUserId=4652385659,MineAdmins={[4652385659]=true,[12177246024]=true,[12103154648]=true}}
 ]===])
 
 stage(game.ServerScriptService, "ModuleScript", "MineArchive", [===[-- Each 64-stud section stores remaining occupancy and two bits per deposit.
