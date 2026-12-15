@@ -638,8 +638,13 @@ local function dress(tool,id,level,admin)
     local old=tool:FindFirstChild("Fittings")
     local model=Instance.new("Model")
     model.Name="Fittings"
-    local grip=if family=="Auger" then V(-1.03,.88,0) elseif family=="Shovel" then V(-.08,1.22,0) else V(-.13,.92,0)
-    local base=handle.CFrame*CFrame.Angles(-math.pi/2,0,0)
+    local grip=if family=="Auger" then V(-1.03,.88,0) elseif family=="Shovel" then V(-.08,1.48,0) else V(-.13,.92,0)
+    -- The equipped Handle already follows the wrist. Keep the pick's cutting plane
+    -- parallel to the swing and put the drill point below the two side grips.
+    local pose=if family=="Auger" then CFrame.Angles(math.rad(-168),0,0)
+        elseif family=="Shovel" then CFrame.Angles(math.rad(-14),0,0)
+        else CFrame.Angles(math.rad(-12),math.pi/2,0)
+    local base=handle.CFrame*pose
     for key,part in shape do
         local kind,color=key:match("^(%a+)_(%x+)$")
         if kind~=family then continue end
@@ -1391,13 +1396,13 @@ run.PreSimulation:Connect(function()
             local hit=if t<.44 then math.clamp((t-.22)/.22,0,1)^2 else .5+.5*math.cos(math.pi*(t-.44)/.56)
             local arc=wind-hit
             if s.kind==3 then
-                bend(s,"RightShoulder",-24*hit,0,4*arc)
+                bend(s,"RightShoulder",-7*hit,0,4*arc)
                 bend(s,"RightWrist",0,15*arc,0)
                 bend(s,"Waist",-9*hit,0,0)
             else
                 local shovel=s.kind==1
-                bend(s,"RightShoulder",(shovel and 32 or 67)*wind-69*hit,12*arc,17*wind)
-                bend(s,"RightElbow",30*wind,0,0)
+                bend(s,"RightShoulder",(shovel and 23 or 27)*wind-83*hit,12*arc,17*wind)
+                bend(s,"RightElbow",9*wind,0,0)
                 bend(s,"RightWrist",-24*hit,0,shovel and 32*hit or 0)
                 bend(s,"LeftShoulder",38*hit-18*wind,0,-12*hit)
                 bend(s,"Waist",9*wind-28*hit,19*arc,-7*hit)

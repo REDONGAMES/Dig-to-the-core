@@ -27,6 +27,23 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
     local origin = shaft.Position*flat + Vector3.yAxis*(foot.Position.Y-foot.Size.Y/2)
     local target = center*flat + corner*offset + Vector3.yAxis*ground
     model:PivotTo(CFrame.lookAlong(target,forward)*CFrame.lookAlong(origin,axis.Unit):Inverse()*model:GetPivot())
+    -- Move the chassis out over solid sand. Keep both the auger axis and
+    -- rear crank attachment fixed to their respective ends of the longer beam.
+    local shift=corner*9.6
+    local beam=model:FindFirstChild("WalkingBeam",true)
+    local rear=shaft.Position-forward*(8.11*foot.Size.X/7.04)
+    local reach=(shaft.Position-rear).Magnitude
+    local ratio=1+shift.Magnitude/reach
+    local rearToCenter=(beam.Position-rear):Dot(forward)
+    beam.Size=Vector3.new(beam.Size.X*ratio,beam.Size.Y,beam.Size.Z)
+    beam.CFrame+=shift+forward*(rearToCenter*(ratio-1))
+    for _,part in model:GetDescendants() do
+        if part:IsA("MeshPart") and part~=bit and part~=shaft and part~=beam then
+            part.CFrame+=shift
+        end
+    end
+    local clearance=(foot.Position-center):Dot(corner.Unit)-foot.Size.X/2-75*math.sqrt(2)
+    assert(clearance>1,"Rig platform overlaps the dig site")
     assert(((bit.Position-target)*flat).Magnitude < .01)
     assert(math.abs(bit.Position.Y-bit.Size.Y/2-ground)<.4)
     local count = 0
@@ -94,4 +111,4 @@ for _, item in planned do
     end
     clearFootprint(item.plot, item.model)
 end
-game:GetService("ChangeHistoryService"):SetWaypoint("Replace center rigs with Basic Iron corner drills")
+game:GetService("ChangeHistoryService"):SetWaypoint("Move rig platforms clear of all digging areas")
