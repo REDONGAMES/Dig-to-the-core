@@ -880,21 +880,11 @@ local function measure(pl)
    if stat[1]==1 then slow=slow+stat[2]
    elseif stat[1]==2 then cool=cool+stat[2] end
   end
-  -- Equilibrium by current physical depth. Cool on ascent.
-  local layers=mineScale.Layers
-  local crust,mantle,outer=layers[1].bottom,layers[2].bottom,layers[3].bottom
-  local critical=(outer+mineScale.Studs)/2
-  local target
-  if d<=crust then target=20*d/crust
-  elseif d<=mantle then target=20+40*(d-crust)/(mantle-crust)
-  elseif d<=outer then target=60+25*(d-mantle)/(outer-mantle)
-  else target=math.min(100,85+15*(d-outer)/(critical-outer)) end
-  local rate=(.35+2.15*math.min(d/mineScale.Studs,1))*(1-slow/100)
-  if s.heat<target then
-   s.heat=math.min(target,s.heat+math.max(0,rate)*dt)
-  else
-   s.heat=math.max(target,s.heat-(d==0 and 18 or 4)*(1+cool/100)*dt)
-  end
+  -- Accumulate elapsed time at the current depth, even while stationary.
+  local fraction=math.clamp(d/mineScale.Studs,0,1)
+  local rate=if d<=0 then -18*(1+cool/100)
+   else (.35+2.15*fraction)*math.max(0,1-slow/100)
+  s.heat=math.clamp(s.heat+rate*dt,0,100)
  end
 
 local function fail(pl)
