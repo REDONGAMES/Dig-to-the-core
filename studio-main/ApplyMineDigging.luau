@@ -182,13 +182,10 @@ for _,layer in ipairs({scale.Palette.Soil,scale.Palette.Stone,scale.Palette.Uppe
     end
 end
 
--- Use continuous coordinates across chunk boundaries. The seed stays server-side.
-local function surfaceAt(depth)
-    if depth<scale.Layers[1].bottom then return scale.Palette.Soil end
-    if depth<scale.MantleSplit then return scale.Palette.Upper end
-    if depth<liquidTop then return scale.Palette.Lower end
-    if depth<liquidBottom then return scale.Palette.Liquid end
-    return scale.Palette.Iron
+local geology=require(script:WaitForChild("Geology"))
+local function inMoltenBand(d)
+    return (d>=scale.LavaStart and d<scale.LavaEnd)
+        or (d>=liquidTop-scale.BlendWidth and d<liquidBottom+scale.BlendWidth)
 end
 
 local function fillSection(m,top,height)
@@ -203,26 +200,29 @@ local function fillSection(m,top,height)
     local width=radius*2/4
     local region=Region3.new(V(m.cx-radius,-top-height,m.cz-radius),V(m.cx+radius,-top,m.cz+radius))
     local indices,solid,water={},{},{}
+    local layers,samples={},{}
+    for y=1,height/4 do
+        layers[y],samples[y]=geology.slice(m.seed,top+height-4*y+2)
+    end
     for x=1,width do
         indices[x],solid[x],water[x]={},{},{}
         for y=1,height/4 do
             -- Roblox voxel rows run from the bottom towards the surface.
             local depth=top+height-4*y
-            local layer=surfaceAt(depth+2)
+            local layer,sample=layers[y],samples[y]
             local row=table.create(width,slots[layer] or 0)
-            if layer==scale.Palette.Soil and depth>=16 then
-                local seed=m.seed
-                local u=(-radius+4*x)/34+(seed%997)
-                local v=depth/23+(math.floor(seed/997)%997)
-                local w=(-radius)/34+(math.floor(seed/994009)%997)
-                local threshold=.49-.98*(depth-16)/(scale.Layers[1].bottom-16)
+            local density=table.create(width,layer.liquid and 0 or (depth==0 and .5 or 1))
+            local liquid=table.create(width,layer.liquid and 1 or 0)
+            if sample then
+                local dx=4*x-radius-2
                 for z=1,width do
-                    if math.noise(u,v,w+4*z/34)>threshold then row[z]=slots[scale.Palette.Stone] end
+                    local material=sample(dx,4*z-radius-2)
+                    row[z]=slots[material] or 0
+                    density[z]=material.liquid and 0 or 1
+                    liquid[z]=material.liquid and 1 or 0
                 end
             end
-            indices[x][y]=row
-            solid[x][y]=table.create(width,layer.liquid and 0 or (depth==0 and .5 or 1))
-            water[x][y]=table.create(width,layer.liquid and 1 or 0)
+            indices[x][y],solid[x][y],water[x][y]=row,density,liquid
             local localX=x-1-(width-38)/2
             if m.archive and localX>=0 and localX<38 then
                 archive.apply(m.archive,depth,localX,row,solid[x][y],water[x][y])
@@ -423,7 +423,7 @@ task.spawn(function()
                     and math.abs(p.X-m.x)<=HALF and math.abs(p.Z-m.z)<=HALF then
                     deposits.pickupNearby(m,player,p)
                 end
-                if d>=liquidTop-16 and d<=liquidBottom and d<=m.loaded
+                if inMoltenBand(d+16) and d<=m.loaded and d+STEP>m.loaded
                     and math.abs(p.X-m.x)<=HALF and math.abs(p.Z-m.z)<=HALF then
                     extend(m,d)
                 end
@@ -499,7 +499,8 @@ local function excavate(m, hit, player, spec, whole, rigRegion)
                 local point = origin+V(x-.5,y-.5,z-.5)*4
                 if old>0 and point.Y<0 and point.Y > -DEPTH
                     and math.abs(point.X-m.x)<=HALF and math.abs(point.Z-m.z)<=HALF then
-                    local key=liquid and "Terrain_Liquid" or resourceBySlot[cells.SolidMaterialIndex[x][y][z]]
+                    local key=if liquid then (if -point.Y<scale.LavaEnd then "Terrain_Lava" else "Terrain_Liquid")
+                        else resourceBySlot[cells.SolidMaterialIndex[x][y][z]]
                     if not key then cleared=false continue end
                     local radius=if liquid then spec.liquid or spec.rock elseif key=="Terrain_Soil" then spec.soil else spec.rock
                     local offset=point-center
@@ -675,7 +676,7 @@ remote.OnServerEvent:Connect(function(player,target)
     params.FilterDescendantsInstances = {ch,m.deposits}
     local hit = workspace:Raycast(pos,dir.Unit*16,params)
     -- A ray starting underwater may have no intersection within reach.
-    if -pos.Y>=liquidTop and -pos.Y<liquidBottom and -pos.Y<=m.loaded
+    if inMoltenBand(-pos.Y) and -pos.Y<=m.loaded and hum:GetState()==Enum.HumanoidStateType.Swimming
         and (not hit or hit.Distance>6) then
         hit={Instance=terrain,Position=pos+dir.Unit*5,Normal=-dir.Unit}
     end
@@ -684,7 +685,8 @@ remote.OnServerEvent:Connect(function(player,target)
     local whole=id=="Master" and owner==player and hud.IsMineAdmin(player)
     if whole then timers[player]=now+.75 end
     if excavate(m,hit,player,tools.tools[id],whole)>0 then
-        local tint=if hit.Material and hit.Material~=Enum.Material.Water then terrain:GetMaterialColor(hit.Material) else Color3.fromRGB(255,123,66)
+        local tint=if hit.Material and hit.Material~=Enum.Material.Water then terrain:GetMaterialColor(hit.Material)
+            elseif -hit.Position.Y<scale.LavaEnd then Color3.fromHex(scale.Palette.Lava.hex) else Color3.fromHex(scale.Palette.Liquid.hex)
         remote:FireAllClients(ch,id,whole and .75 or tools.interval(id,level),hit.Position,hit.Normal,tint)
     end
 end)
@@ -834,6 +836,61 @@ local function setupMaster(player)
 end
 Players.PlayerAdded:Connect(setupMaster)
 for _,player in ipairs(Players:GetPlayers()) do setupMaster(player) end]===])
+
+stage(digServer, "ModuleScript", "Geology", [===[-- Coordinates are plot-relative. Never consume the deposit generator's RNG.
+local scale=require(game.ReplicatedStorage:WaitForChild("MineScale"))
+local p=scale.Palette
+local crust,split,outer,inner=scale.Layers[1].bottom,scale.MantleSplit,scale.Layers[2].bottom,scale.Layers[3].bottom
+local band=scale.BlendWidth
+local geology={}
+local function poolAt(seed,index)
+    local rng=Random.new(seed*1024+index+517)
+    local top=scale.LavaStart+index*160+rng:NextInteger(4,30)*4
+    return {top=top,x=rng:NextInteger(-43,43),z=rng:NextInteger(-43,43),
+        rx=rng:NextInteger(15,26),rz=rng:NextInteger(12,23),height=rng:NextInteger(3,5)*4}
+end
+
+-- Each horizontal slice is shared by all rows in a section. The absolute
+-- depth and local seed keep a lens intact across section boundaries.
+function geology.slice(seed,d)
+    local a,b,c=seed%997,math.floor(seed/997)%997,math.floor(seed/994009)%997
+    local pool
+    if d>=scale.LavaStart and d<scale.LavaEnd then
+        local candidate=poolAt(seed,math.floor((d-scale.LavaStart)/160))
+        if d>=candidate.top and d<candidate.top+candidate.height then pool=candidate end
+    end
+    local edge
+    if math.abs(d-crust)<band then edge=crust
+    elseif math.abs(d-split)<band then edge=split
+    elseif math.abs(d-outer)<band then edge=outer
+    elseif math.abs(d-inner)<band then edge=inner end
+    local base=if d<crust then p.Soil elseif d<split then p.Upper elseif d<outer then p.Lower
+        elseif d<inner then p.Liquid else p.Iron
+    if not edge and not pool and (d<16 or d>=crust) then return base end
+    return base,function(x,z)
+        if pool then
+            local u,v=(x-pool.x)/pool.rx,(z-pool.z)/pool.rz
+            local r=u*u+v*v
+            if r<1.4 and r+((d-pool.top)/pool.height)^2<1+.34*math.noise(a+x/13,b+pool.top/31,c+z/13) then
+                return p.Lava
+            end
+        end
+        if edge then
+            local broad=math.noise(a+x/71,b+edge/97,c+z/71)
+            local small=math.noise(a+x/22,b+d/28,c+z/22)
+            local boundary=edge+band*math.clamp(1.38*broad+.48*small,-1,1)
+            if edge==inner then return if d<boundary then p.Liquid else p.Iron end
+            if edge==outer then return if d<boundary then p.Lower else p.Liquid end
+            if edge==split then return if d<boundary then p.Upper else p.Lower end
+            if d>=boundary then return p.Upper end
+        end
+        if d<16 then return p.Soil end
+        if d>=crust then return p.Stone end
+        local rock=math.noise(a+x/34,b+d/23,c+z/34)+.38*math.noise(a+x/15,b+d/12,c+z/15)
+        return if rock>.36-.94*(d-16)/(crust-16) then p.Stone else p.Soil
+    end
+end
+return geology]===])
 
 stage(digServer, "ModuleScript", "DepositLayout", [===[local hud=require(game.ServerScriptService:WaitForChild("HUDData"))
 -- Server-only deposit layouts. Depth is measured down from Y=0.
@@ -1350,18 +1407,20 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
     if -v.Y>limit then root.AssemblyLinearVelocity=Vector3.new(v.X,-limit,v.Z) end
 end)
 
--- Some renderers use the base tint even for custom terrain slots.
--- Mirror it only while visiting a mine and restore the prior map palette on exit.
-local waterDefaults
-local function setLiquidView(enabled)
-    if enabled and not waterDefaults then
-        waterDefaults={terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize}
-        terrain.WaterColor=Color3.fromHex(scale.Layers[3].hex)
-        terrain.WaterTransparency=.18
-        terrain.WaterReflectance=.19
-        terrain.WaterWaveSize=.22
-    elseif not enabled and waterDefaults then
-        terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize=table.unpack(waterDefaults)
+-- Roblox has one water shader. Keep its map settings outside underground liquid zones.
+local waterDefaults,waterKind
+local function setLiquidView(kind)
+    if kind==waterKind then return end
+    waterKind=kind
+    if kind then
+        waterDefaults=waterDefaults or {terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed}
+        terrain.WaterColor=Color3.fromHex(scale.Palette[kind].hex)
+        terrain.WaterTransparency=if kind=="Lava" then .32 else .39
+        terrain.WaterReflectance=if kind=="Lava" then .10 else .15
+        terrain.WaterWaveSize=if kind=="Lava" then .17 else .20
+        terrain.WaterWaveSpeed=if kind=="Lava" then 15 else 18
+    elseif waterDefaults then
+        terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed=table.unpack(waterDefaults)
         waterDefaults=nil
     end
 end
@@ -1793,7 +1852,12 @@ game:GetService("RunService").Heartbeat:Connect(function()
     local root = ch and ch:FindFirstChild("HumanoidRootPart")
     gui.Enabled = root~=nil and player:GetAttribute("Site")~=nil
     local depth=root and -root.Position.Y or 0
-    setLiquidView(gui.Enabled and depth>=scale.Layers[2].bottom-100 and depth<=scale.Layers[3].bottom+100)
+    local water
+    if gui.Enabled then
+        if depth>=scale.LavaStart-100 and depth<scale.LavaEnd+100 then water="Lava"
+        elseif depth>=scale.Layers[2].bottom-scale.BlendWidth-100 and depth<=scale.Layers[3].bottom+scale.BlendWidth+100 then water="Liquid" end
+    end
+    setLiquidView(water)
     local finish=ch and ch:GetAttribute("FocusUntil")
     focus.Visible=finish~=nil
     if finish then

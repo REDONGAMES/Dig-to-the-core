@@ -67,7 +67,7 @@ for row,track in catalog.tracks do
    if row==4 then assert(spec.liquid>prev.liquid) end
    for level=1,5 do assert(catalog.interval(id,level)<catalog.interval(track[stage-1],level)) end
   end
-  for _,key in {"Soil","Stone","Upper","Lower","Liquid","Iron"} do
+  for _,key in {"Soil","Stone","Upper","Lower","Liquid","Lava","Iron"} do
    local fraction=catalog.damage(spec,"Terrain_"..key)
    assert(fraction>0 and fraction<.5)
   end

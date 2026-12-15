@@ -127,6 +127,7 @@ local resistance={
  Terrain_Upper={11,18,6,10,36},
  Terrain_Lower={15,23,8,13,46},
  Terrain_Liquid={18,24,22,42,5},
+ Terrain_Lava={14,20,18,32,4},
  Terrain_Iron={19,30,10,16,56},
 }
 function shop.damage(item,key)
@@ -292,9 +293,9 @@ local function register(item,price)
 end
 local palette=require(game.ReplicatedStorage:WaitForChild("MineScale")).Palette
 for i,pair in ipairs({{"Soil","흙"},{"Stone","화강암"},{"Upper","상부 맨틀암"},
-    {"Lower","하부 맨틀암"},{"Liquid","액체 철"},{"Iron","내핵 철"}}) do
+    {"Lower","하부 맨틀암"},{"Liquid","액체 철"},{"Iron","내핵 철"},{"Lava","용암"}}) do
     local kind,label=table.unpack(pair)
-    register({key="Terrain_"..kind,label=label,hex=palette[kind].hex,terrain=true},i)
+    register({key="Terrain_"..kind,label=label,hex=palette[kind].hex,terrain=true},if kind=="Lava" then 4 else i)
 end
 for _,ore in ipairs(catalog.list) do register(ore,10+math.floor(ore.depth/200)) end
 function catalog.quote(bag)
@@ -2698,10 +2699,13 @@ local palette={
     Upper={material=Enum.Material.Slate,hex="78635D",variant="DTC_Strata_Upper"},
     Lower={material=Enum.Material.Basalt,hex="44383E",variant="DTC_Strata_Lower"},
     Liquid={material=Enum.Material.Water,hex="E5562A",liquid=true},
+    Lava={material=Enum.Material.Water,hex="FF650B",liquid=true},
     Iron={material=Enum.Material.Glacier,hex="626771",variant="DTC_Strata_Iron"},
 }
 scale.Palette=palette
 scale.MantleSplit=7250
+scale.BlendWidth=150
+scale.LavaStart,scale.LavaEnd=320,11520
 scale.Layers={
     {name="지각",bottom=2500,hex=palette.Soil.hex},
     {name="맨틀",bottom=12000,hex=palette.Upper.hex},
