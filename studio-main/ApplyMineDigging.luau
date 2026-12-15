@@ -313,10 +313,12 @@ task.spawn(function()
 end)
 
 -- Sweep the server's last observed fall segment, including skipped replication frames.
--- Only solid terrain stops the sweep. Water stays swimmable and the open shaft stays open.
+-- Stop on terrain and buried relics, never on water or non-colliding ore.
 local solidRay=RaycastParams.new()
 solidRay.FilterType=Enum.RaycastFilterType.Include
-solidRay.FilterDescendantsInstances={terrain}
+local landingSurfaces={terrain}
+for _,mine in all do table.insert(landingSurfaces,mine.deposits) end
+solidRay.FilterDescendantsInstances=landingSurfaces
 solidRay.IgnoreWater=true
 local falling={}
 local function protectLanding(player)
@@ -533,7 +535,7 @@ remote.OnServerEvent:Connect(function(player,target)
     if not (dir.Magnitude>.01 and dir.Magnitude<20) then return end
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {ch}
+    params.FilterDescendantsInstances = {ch,m.deposits}
     local hit = workspace:Raycast(pos,dir.Unit*16,params)
     -- A ray starting underwater may have no intersection within reach.
     if -pos.Y>=liquidTop and -pos.Y<liquidBottom and -pos.Y<=m.loaded
@@ -679,9 +681,9 @@ local function relicTemplate(spec)
         if part:IsA("MeshPart") and part.Name:sub(1,3)==prefix then
             local p=part:Clone()
             p.Anchored=true
-            p.CanCollide=false
+            p.CanCollide=true
             p.CanTouch=false
-            p.CanQuery=false
+            p.CanQuery=true
             p.CastShadow=false
             p.Parent=model
         end
@@ -1136,6 +1138,7 @@ local terrain=workspace.Terrain
 local landingRay=RaycastParams.new()
 landingRay.FilterType=Enum.RaycastFilterType.Include
 landingRay.FilterDescendantsInstances={terrain}
+local landingDeposits
 game:GetService("RunService").PreSimulation:Connect(function(dt)
     local ch=player.Character
     local root=ch and ch:FindFirstChild("HumanoidRootPart")
@@ -1144,6 +1147,13 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
     if v.Y>=-80 or root.Position.Y>8 then return end
     local hum=ch:FindFirstChildOfClass("Humanoid")
     if not hum or hum.Health<=0 or hum.SeatPart then return end
+    local core=workspace:FindFirstChild("Core52")
+    local plot=core and core:FindFirstChild(player:GetAttribute("Site"))
+    local folder=plot and plot:FindFirstChild("Deposits")
+    if folder~=landingDeposits then
+        landingDeposits=folder
+        landingRay.FilterDescendantsInstances=if folder then {terrain,folder} else {terrain}
+    end
     local p=root.Position
     local step=math.max(dt,1/30)
     local reach=math.min(15000,math.max(128,-v.Y*math.max(.28,step*3)))
