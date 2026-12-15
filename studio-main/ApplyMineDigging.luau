@@ -1735,7 +1735,9 @@ game:GetService("RunService").Heartbeat:Connect(function()
     if not target then hide() return end
     local whole=targetAt(ch,root,target,active)
     if whole==nil then hide() end
-    if autoTool and whole~=nil then strike(ch,active,target,whole) end
+    -- A hole, a missed ray or standing outside the plot must not stall the motor.
+    -- The server checks reach, plot ownership and terrain for every impact.
+    if autoTool then strike(ch,active,target,whole) end
 end)]===])
 
 for _,apply in ipairs(pending) do apply() end
