@@ -39,7 +39,7 @@ local function wedge(parent)
  p.CanQuery=false
  p.CanTouch=false
  p.CastShadow=false
- p.Material=Enum.Material.SmoothPlastic
+ p.Material=Enum.Material.Plastic
  p.Parent=parent
  return p
 end
@@ -59,15 +59,15 @@ local function triangle(chunk,a,b,c,color)
  local r=chunk.parts[first+1] or wedge(chunk.folder)
  chunk.parts[first],chunk.parts[first+1]=l,r
  chunk.used+=2
- l.Size=V(.024,height,math.abs(ab:Dot(back)))
- r.Size=V(.024,height,math.abs(ac:Dot(back)))
+ l.Size=V(.001,height,math.abs(ab:Dot(back)))
+ r.Size=V(.001,height,math.abs(ac:Dot(back)))
  l.CFrame=CFrame.fromMatrix((a+b)/2,right,up,back)
  r.CFrame=CFrame.fromMatrix((a+c)/2,-right,up,-back)
  l.Color=color r.Color=color
 end
 local dirs={V(1,0,0),V(-1,0,0),V(0,1,0),V(0,-1,0),V(0,0,1),V(0,0,-1)}
 local function tint(color,rng)
- local f=rng:NextNumber(-.13,.13)
+ local f=rng:NextNumber(-.105,.105)
  return color:Lerp(if f>0 then Color3.fromRGB(255,213,149) else Color3.fromRGB(56,28,30),math.abs(f))
 end
 -- Each 32-stud chunk reads one extra voxel on every side. Shared corners
@@ -105,10 +105,10 @@ local function rebuild(chunk,site,origin)
   local n=if normal.Magnitude>.001 then normal.Unit else Vector3.yAxis
   local hit=workspace:Raycast(pos+n*3.5,-n*7,params)
   local point
-  if hit and math.abs(hit.Position.Y-pos.Y)<3.3 then
-   point=hit.Position+n*.115
+  if hit and hit.Normal:Dot(n)>.25 and (hit.Position-pos).Magnitude<2.9 then
+   point=hit.Position+n*(if n.Y>.999 then .115 else .3)
   else
-   point=pos+n*.1
+   point=pos+n*.22
   end
   if pos.Y==0 and n.Y>.999 then
    -- Tiny variations break up the flat surface without raising its edges.

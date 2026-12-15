@@ -26,6 +26,17 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
     local plot = core:FindFirstChild(id)
     assert(plot and plot:FindFirstChild("DigSite") and (plot:FindFirstChild("Dune sand") or plot:FindFirstChild("Gravel")), id)
 end
+-- BaseMaterial can only be assigned in Studio edit mode.
+local materials=game:GetService("MaterialService")
+for _,layer in require(shared.MineScale).Palette do
+    if layer.liquid then continue end
+    local name="MineFlat_"..layer.material.Name
+    local variant=materials:FindFirstChild(name) or Instance.new("MaterialVariant")
+    variant.Name=name
+    variant.BaseMaterial=layer.material
+    variant.ColorMap="rbxasset://textures/ui/InGameMenu/WhiteSquare.png"
+    variant.Parent=materials
+end
 local function createPickaxe()
     local tool=Instance.new("Tool")
     tool.Name="마스터 곡괭이"
@@ -127,12 +138,9 @@ for _,layer in ipairs({scale.Palette.Soil,scale.Palette.Stone,scale.Palette.Uppe
     if not layer.liquid then
         while slot<=62 and terrain:GetMaterialSlot(slot) do slot+=1 end
         assert(slot<=62,"No free terrain material slot")
-        local variant = layer.variant and game:GetService("MaterialService"):FindFirstChild(layer.variant)
-        if variant and variant:IsA("MaterialVariant") and variant.BaseMaterial == layer.material then
-            terrain:SetMaterialSlot(slot,layer.material,variant.Name,Color3.new(1,1,1))
-        else
-            terrain:SetMaterialSlot(slot,layer.material,"",Color3.fromHex(layer.hex))
-        end
+        -- Keep material identities for mining. The triangular skin supplies the detail.
+        local variant=game:GetService("MaterialService"):FindFirstChild("MineFlat_"..layer.material.Name)
+        terrain:SetMaterialSlot(slot,layer.material,variant and variant.Name or "",Color3.fromHex(layer.hex))
         slots[layer]=slot
         slot+=1
     end
@@ -333,9 +341,18 @@ for kind,layer in scale.Palette do
 end
 
 local tools=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
+local bagNotice={}
 local function excavate(m, hit, player, spec)
     local take,commit=hud.BeginDig(player)
-    if not take then return 0 end
+    if not take then
+        local now=os.clock()
+        local notice=game.ReplicatedStorage:FindFirstChild("HUD16Action")
+        if notice and player:GetAttribute("HUD16State") and now>=(bagNotice[player] or 0) then
+            bagNotice[player]=now+3.2
+            notice:FireClient(player,"가방이 가득 찼어요. 광물 감정사에게 자원을 판매해 주세요.")
+        end
+        return 0
+    end
     local pos = hit.Position
     if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y < -DEPTH then return 0 end
     local center = pos-hit.Normal*1.8
@@ -430,7 +447,7 @@ remote.OnServerEvent:Connect(function(player,target)
     if not player:GetAttribute("HUD16State") then return end
     excavate(m,hit,player,tools.tools[id])
 end)
-Players.PlayerRemoving:Connect(function(player) timers[player]=nil end)
+Players.PlayerRemoving:Connect(function(player) timers[player]=nil bagNotice[player]=nil end)
 remote.Parent = game.ReplicatedStorage
 
 -- The starter tool is the handle for the selected loadout, also after respawns.
