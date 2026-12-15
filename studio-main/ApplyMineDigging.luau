@@ -706,7 +706,28 @@ local function seed()
     return n
 end
 
+local function exhibit(m,id,owned)
+    local model=m.exhibits and m.exhibits[id]
+    if model then model.Parent=if owned then m.plot.RelicDisplays else nil end
+end
+local function updateGallery(m)
+    if not m.exhibits then return end
+    local raw=m.owner and m.owner:GetAttribute("HUD16State")
+    m.owned=raw and game:GetService("HttpService"):JSONDecode(raw).Relics or {}
+    for id in m.exhibits do exhibit(m,id,m.owned[id]==true) end
+end
+
 function M.init(m)
+    m.exhibits={}
+    local gallery=m.plot:FindFirstChild("RelicDisplays")
+    if gallery then
+        for _,model in gallery:GetChildren() do
+            local id=model.Name:match("^%d%d_(.+)$")
+            if id then m.exhibits[id]=model end
+        end
+    end
+    updateGallery(m)
+    m.relics={}
     m.seed=seed()
     m.layouts={}
     m.deposits=Instance.new("Folder")
@@ -715,6 +736,8 @@ function M.init(m)
 end
 
 function M.reset(m)
+    m.relics={}
+    updateGallery(m)
     m.deposits:ClearAllChildren()
     m.layouts={}
 end
@@ -844,8 +867,40 @@ local archive=require(game.ServerScriptService.MineArchive)
 function M.restore(m,list,index)
     for _,e in list do
         local state=archive.status(m.archive,index,e.cell)
-        if state==2 then e.collected=true
-        elseif e.template or state==1 then render(m,e,index) end
+        if e.template then
+            m.relics=m.relics or {}
+            m.relics[index]=e
+            if state==3 then
+                e.collected=true
+                exhibit(m,e.artifact,true)
+            elseif state==2 and (not m.owned or m.owned[e.artifact]) then
+                -- Legacy automatic pickups stay visible without a second reward.
+                e.collected=true
+                if m.owned then
+                    render(m,e,index)
+                    e.model:SetAttribute("AlreadyCollected",true)
+                    local tag=Instance.new("BillboardGui")
+                    tag.Name="Collected"
+                    tag.Adornee=e.model:FindFirstChildWhichIsA("BasePart")
+                    tag.Size=UDim2.fromOffset(260,32)
+                    tag.StudsOffsetWorldSpace=Vector3.new(0,e.half.Y+3,0)
+                    tag.MaxDistance=235
+                    tag.AlwaysOnTop=true
+                    local label=Instance.new("TextLabel")
+                    label.Size=UDim2.fromScale(1,1)
+                    label.BackgroundTransparency=1
+                    label.TextColor3=Color3.fromRGB(255,219,115)
+                    label.TextStrokeTransparency=.25
+                    label.TextSize=18
+                    label.Text=e.label.." · 획득 완료"
+                    label.Parent=tag
+                    tag.Parent=e.model
+                end
+            else
+                render(m,e,index)
+            end
+        elseif state==2 then e.collected=true
+        elseif state==1 then render(m,e,index) end
     end
 end
 
@@ -883,26 +938,12 @@ end
 
 local function award(m,e,index,player)
     if not hud.Collect(player,e) then return end
-    if m.archive then archive.mark(m.archive,index,e.cell,true) end
+    if m.archive then archive.mark(m.archive,index,e.cell,true,e.template~=nil) end
     if e.model then e.model:Destroy() e.model=nil end
     discovery:FireClient(player,e.name,e.pos)
 end
 
 -- Retry exposed deposits after reconnects or freeing bag space.
-function M.pickupNearby(m,player,origin)
-    local depth=-origin.Y
-    for i=math.floor((depth-6)/64),math.floor((depth+6)/64) do
-        local list=m.layouts[i]
-        if not list then continue end
-        for _,e in list do
-            if e.model and not e.collected and (origin-e.pos).Magnitude<=6
-                and uncovered(e,origin) then
-                award(m,e,i,player)
-            end
-        end
-    end
-end
-
 -- Only award a large artifact once its entire volume has been excavated.
 local function cleared(e)
     local h=e.half
@@ -918,6 +959,74 @@ local function cleared(e)
     end
     return true
 end
+local function offer(m,e,index)
+    if not e.model or e.collected or e.offered then return end
+    if -e.pos.Y+e.half.Y>m.loaded or not cleared(e) then return end
+    e.offered=true
+    local model=e.model
+    local prompt=Instance.new("ProximityPrompt")
+    prompt.Name="RecoverRelic"
+    prompt.ActionText="유물 회수"
+    prompt.ObjectText=e.label
+    prompt.HoldDuration=.35
+    prompt.RequiresLineOfSight=false
+    -- A full-width cut can leave the fossil suspended over a 64-stud drop.
+    prompt.MaxActivationDistance=235
+    prompt.Triggered:Connect(function(player)
+        if e.collected or not m.ready or e.model~=model or model.Parent~=m.deposits then return end
+        if not m.owner or hud.Host(player)~=m.owner or player:GetAttribute("Site")~=m.plot.Name then return end
+        if m.plot:GetAttribute("Occupant")~=m.owner.Name then return end
+        local ch=player.Character
+        local root=ch and ch:FindFirstChild("HumanoidRootPart")
+        local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+        if not root or not hum or hum.Health<=0 then return end
+        local p=root.Position
+        if math.abs(p.X-m.x)>76 or math.abs(p.Z-m.z)>76 or (p-e.pos).Magnitude>235 then return end
+        if not cleared(e) then return end
+        award(m,e,index,player)
+        if e.collected then
+            exhibit(m,e.artifact,true)
+            game.ReplicatedStorage.HUD16Action:FireClient(player,e.label.." 유물을 회수했어요!")
+        end
+    end)
+    local socket=Instance.new("Attachment")
+    socket.Name="RecoveryPoint"
+    socket.Parent=model:FindFirstChildWhichIsA("BasePart")
+    socket.WorldPosition=e.pos
+    prompt.Parent=socket
+    local rim=Instance.new("Highlight")
+    rim.Name="Excavated"
+    rim.DepthMode=Enum.HighlightDepthMode.Occluded
+    rim.FillTransparency=.92
+    rim.OutlineColor=Color3.fromRGB(255,213,100)
+    rim.Parent=model
+end
+
+local function scanRelics(m,depth)
+    for i=math.max(0,math.floor((depth-235)/64)),math.floor((depth+235)/64) do
+        local e=m.relics and m.relics[i]
+        if e and not e.offered and not e.collected and not e.checked and -e.pos.Y+e.half.Y<=m.loaded then
+            e.checked=true
+            offer(m,e,i)
+        end
+    end
+end
+
+function M.pickupNearby(m,player,origin)
+    scanRelics(m,-origin.Y)
+    local depth=-origin.Y
+    for i=math.floor((depth-6)/64),math.floor((depth+6)/64) do
+        local list=m.layouts[i]
+        if not list then continue end
+        for _,e in list do
+            if not e.template and e.model and not e.collected and (origin-e.pos).Magnitude<=6
+                and uncovered(e,origin) then
+                award(m,e,i,player)
+            end
+        end
+    end
+end
+
 function M.sweep(m,top,bottom,player)
     if m.owner~=player or not hud.IsMineAdmin(player) then return end
     local batch={}
@@ -928,7 +1037,8 @@ function M.sweep(m,top,bottom,player)
             if e.template then
                 if depth-e.half.Y>=bottom or depth+e.half.Y<=top then continue end
                 e.clear=nil
-                if depth+e.half.Y>m.loaded or not cleared(e) then continue end
+                offer(m,e,i)
+                continue
             elseif depth<top or depth>=bottom then continue end
             table.insert(batch,e)
         end
@@ -944,11 +1054,15 @@ end
 
 function M.reveal(m,center,player)
     local depth=-center.Y
+    for i=math.max(0,math.floor((depth-80)/64)),math.floor((depth+80)/64) do
+        local e=m.relics and m.relics[i]
+        if e then e.checked=nil end
+    end
     for i=math.max(0,math.floor((depth-16)/64)),math.floor((depth+16)/64) do
         local list=m.layouts[i]
         if list then
             for _,e in ipairs(list) do
-                if not e.collected then
+                if not e.template and not e.collected then
                     local distance=(e.pos-center).Magnitude
                     if distance>16 then continue end
                     e.clear=nil

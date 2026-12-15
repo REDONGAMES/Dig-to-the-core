@@ -286,9 +286,10 @@ function A.write(a,x,y,z,left)
  buffer.writeu8(section(a,i),((y%16)*38+x)*38+z,left)
  a.last=math.max(a.last,i)
 end
-function A.mark(a,i,cell,collected)
+-- Two-bit status 3 distinguishes manual relic recovery from old auto-pickups.
+function A.mark(a,i,cell,collected,manual)
  local b=section(a,i)
- buffer.writebits(b,cells*8+cell*2,2,if collected then 2 else 1)
+ buffer.writebits(b,cells*8+cell*2,2,if manual and collected then 3 elseif collected then 2 else 1)
 end
 function A.status(a,i,cell)
  local b=a.blocks[i]
