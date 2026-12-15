@@ -3,9 +3,11 @@ assert(game.PlaceId == 101836088541822, "Open the mine place")
 local hud = assert(game:GetService("ServerScriptService"):FindFirstChild("HUDService"), "Missing HUDService")
 local source = hud.Source
 
-assert(not source:find("%.Health%s*[-+*/%%^]?=[^=]"), "HUDService must not write humanoid health")
-assert(not source:find(":TakeDamage%s*%("), "HUDService must not deal damage")
+assert(source:find("if damage>0 then%s+hum:TakeDamage%(damage%)"),"Guard damage by time at max heat")
+assert(source:find("elseif d==0 and s.heat<100",1,true),"Only heal at the surface")
+assert(source:find("moltenContact(s.char,d)",1,true),"Check actual liquid contact")
+assert(source:find("setBurning(s,s.heat>=100 and hum.Health>0)",1,true),"Show flames only while alive and overheated")
 assert(source:find('SetAttribute%s*%(%s*"Heat"%s*,'), "HUDService must publish heat for FirstHUD")
 assert(source:find('SetAttribute%s*%(%s*"DTCDepth"%s*,'), "HUDService must publish mine depth")
 
-return { heat = true, depth = true, healthWrites = false }
+return { heat = true, depth = true, overheat = true }

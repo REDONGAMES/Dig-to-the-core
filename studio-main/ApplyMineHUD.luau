@@ -947,19 +947,95 @@ local function measure(pl)
   return math.max(0,math.floor(pad.Size.Y/2-feet+.5))
  end
  local mineScale=require(game.ReplicatedStorage:WaitForChild('MineScale'))
- local function tickHeat(s,d,dt)
-  local slow,cool=0,0
-  for _,id in ipairs(s.equipped) do
-   local stat=pets[id]
-   if stat[1]==1 then slow=slow+stat[2]
-   elseif stat[1]==2 then cool=cool+stat[2] end
+local contactHeat={Lava=22,Liquid=30}
+local burnPerSecond=5
+local REGEN=4
+
+-- Read once around the avatar, then intersect individual body bounds with
+-- the filled portion of each cell. Tools and accessories never count.
+local function moltenContact(ch,d)
+ if d<=0 then return nil end
+ local root=ch:FindFirstChild("HumanoidRootPart")
+ if not root then return nil end
+ local depth=-root.Position.Y
+ local band=mineScale.BlendWidth+10
+ if not (depth>=mineScale.LavaStart-10 and depth<=mineScale.LavaEnd+10)
+  and not (depth>=mineScale.Layers[2].bottom-band and depth<=mineScale.Layers[3].bottom+band) then return nil end
+ local parts={}
+ local lo,hi=root.Position,root.Position
+ for _,part in ch:GetChildren() do
+  if part:IsA("BasePart") and part~=root and (part.Position-root.Position).Magnitude<12 then
+   local cf,h=part.CFrame,part.Size*.5
+   local ext=cf.RightVector:Abs()*h.X+cf.UpVector:Abs()*h.Y+cf.LookVector:Abs()*h.Z
+   local a,b=cf.Position-ext,cf.Position+ext
+   lo,hi=lo:Min(a),hi:Max(b)
+   table.insert(parts,{a,b})
   end
-  -- Accumulate elapsed time at the current depth, even while stationary.
-  local fraction=math.clamp(d/mineScale.Studs,0,1)
-  local rate=if d<=0 then -18*(1+cool/100)
-   else (.35+2.15*fraction)*math.max(0,1-slow/100)
-  s.heat=math.clamp(s.heat+rate*dt,0,100)
  end
+ if #parts==0 then return nil end
+ local region=Region3.new(lo-Vector3.one*.04,hi+Vector3.one*.04):ExpandToGrid(4)
+ local origin=region.CFrame.Position-region.Size*.5
+ local cells=workspace.Terrain:ReadVoxelChannels(region,4,{"LiquidOccupancy"}).LiquidOccupancy
+ for x,plane in cells do
+  for y,row in plane do
+   for z,fill in row do
+    if fill<=0 then continue end
+    local v=origin+Vector3.new(x-1,y-1,z-1)*4
+    for _,bounds in parts do
+     local a,b=bounds[1],bounds[2]
+     if b.X>v.X and a.X<v.X+4 and b.Z>v.Z and a.Z<v.Z+4
+      and b.Y>v.Y and a.Y<=v.Y+4*fill+.04 then
+      return if -v.Y<=mineScale.LavaEnd then "Lava" else "Liquid"
+     end
+    end
+   end
+  end
+ end
+end
+
+local function setBurning(s,on)
+ if not on then
+  if s.flames then
+   for _,fire in s.flames do fire:Destroy() end
+   s.flames=nil
+  end
+  return
+ end
+ if s.flames then return end
+ s.flames={}
+ for _,names in {{"UpperTorso","Torso"},{"LeftUpperArm","Left Arm"},{"RightUpperArm","Right Arm"}} do
+  local part=s.char:FindFirstChild(names[1]) or s.char:FindFirstChild(names[2])
+  if part then
+   local fire=Instance.new("Fire")
+   fire.Name="MineOverheat"
+   fire.Color=Color3.fromRGB(255,171,40)
+   fire.SecondaryColor=Color3.fromRGB(255,61,12)
+   fire.Size=if names[1]=="UpperTorso" then 5.4 else 2.4
+   fire.Heat=6
+   fire.Parent=part
+   table.insert(s.flames,fire)
+  end
+ end
+end
+
+local function tickHeat(s,d,dt,contact)
+ local slow,cool,resist=0,0,0
+ for _,id in ipairs(s.equipped) do
+  local stat=pets[id]
+  if stat[1]==1 then slow+=stat[2]
+  elseif stat[1]==2 then cool+=stat[2]
+  elseif stat[1]==3 then resist+=stat[2] end
+ end
+ local fraction=math.clamp(d/mineScale.Studs,0,1)
+ local rate=if d<=0 then -18*(1+cool/100)
+  else (.35+2.15*fraction+(contactHeat[contact] or 0))*math.max(0,1-slow/100)
+ local before=s.heat
+ s.heat=math.clamp(before+rate*dt,0,100)
+ if s.heat<100 then return 0 end
+ -- Only charge the fraction of this step spent at the cap.
+ local burningTime=if before==100 then dt else math.max(0,dt-(100-before)/rate)
+ return burnPerSecond*burningTime*math.max(0,1-resist/100)
+end
 
 local function fail(pl)
  travelling[pl]=nil
@@ -1121,11 +1197,22 @@ local elapsed=0
     local hum=s.char and s.char:FindFirstChildOfClass("Humanoid")
     if hum and hum.Health>0 then
      local d=measure(pl)
-     -- Heat is a display value only.
-     tickHeat(s,d,step)
+     local damage=tickHeat(s,d,step,moltenContact(s.char,d))
      pl:SetAttribute("Heat",math.floor(s.heat))
      pl:SetAttribute("DTCDepth",d)
+     if damage>0 then
+      hum:TakeDamage(damage)
+     elseif d==0 and s.heat<100 and hum.Health<hum.MaxHealth then
+      hum.Health=math.min(hum.MaxHealth,hum.Health+REGEN*math.min(step,1))
+     end
+     setBurning(s,s.heat>=100 and hum.Health>0)
+    else
+     setBurning(s,false)
     end
+   elseif states[pl] then
+    setBurning(states[pl],false)
+    states[pl]=nil
+    pl:SetAttribute("Heat",0)
    end
   end
  end)
@@ -1597,7 +1684,7 @@ local currency={{"Coin","Coin","fefbc7f9f0abfdf190fbeb8bf8e68ffae57ff4dc84feef52
 local equipped,owned,petPage={}, {},1
 feedback=nil
 local function effects(item)
- if item[5]==3 then return "과열 피해 없음 · 효과 비활성" end
+ if item[5]==3 then return "과열 피해 −"..item[6].."%" end
  return ({"온도 상승 속도 −","지상 냉각 속도 +"})[item[5]]..item[6].."%"
 end
 local function equip(item)
