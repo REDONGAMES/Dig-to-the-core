@@ -1683,7 +1683,7 @@ local function aimAt(root,mode,point)
     local hit=workspace:Raycast(view.Origin,view.Direction*100,params)
     return hit and hit.Position
 end
-local function activate(mode,point)
+local function activate(mode,point,touch)
     if not gui.Enabled then return end
     local ch=player.Character
     local tool=ch and ch:FindFirstChildOfClass("Tool")
@@ -1692,20 +1692,27 @@ local function activate(mode,point)
     if not root or not tool or not tool:GetAttribute("MasterDig") or ch:GetAttribute("FocusUntil") or (hud and hud:GetAttribute("Modal")) then return end
     local id=tool:GetAttribute("GearId")
     local spec=catalog.tools[id]
-    if autoTool==tool and autoId==id and autoMode==mode then reset() return end
-    reset()
     if not spec then return end
-    local target=aimAt(root,mode,point)
-    if not target then return end
-    if spec.row==3 then
-        autoTool,autoId,autoMode,autoPoint=tool,id,mode,point
+    local drill=spec.row==3
+    -- Drills use touch down/up. Manual tools use completed taps, not camera drags.
+    if mode=="touch" and drill~=(touch~=nil) then return end
+    if autoTool then return end
+    if drill then
+        autoTool,autoId,autoMode,autoPoint=tool,id,mode,touch
     end
-    strike(ch,tool,target,targetAt(ch,root,target,tool))
+    local target=aimAt(root,mode,point)
+    if target then strike(ch,tool,target,targetAt(ch,root,target,tool)) end
 end
 input.InputBegan:Connect(function(key,used)
     if used then return end
     if key.KeyCode==Enum.KeyCode.F then activate("down")
-    elseif key.UserInputType==Enum.UserInputType.MouseButton1 then activate("mouse") end
+    elseif key.UserInputType==Enum.UserInputType.MouseButton1 then activate("mouse")
+    elseif key.UserInputType==Enum.UserInputType.Touch then activate("touch",key.Position,key) end
+end)
+input.InputEnded:Connect(function(key)
+    if (autoMode=="mouse" and key.UserInputType==Enum.UserInputType.MouseButton1)
+        or (autoMode=="down" and key.KeyCode==Enum.KeyCode.F)
+        or (autoMode=="touch" and key==autoPoint) then reset() end
 end)
 input.TouchTapInWorld:Connect(function(point,used)
     if not used then activate("touch",point) end
@@ -1731,7 +1738,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
         return
     end
     if autoTool~=active or autoId~=active:GetAttribute("GearId") then reset() end
-    local target=aimAt(root,autoMode or "mouse",autoPoint)
+    local target=aimAt(root,autoMode or "mouse",autoPoint and autoPoint.Position)
     if not target then hide() return end
     local whole=targetAt(ch,root,target,active)
     if whole==nil then hide() end
