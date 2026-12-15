@@ -10,7 +10,7 @@ local replacement=[==[local supportTiers = {
  {min=500, title="SILVER", count=6, height=4, kinds=2, tint="A6E9FF"},
  {min=1000, title="GOLD", count=8, height=4.5, kinds=3, tint="FFD24A"},
  {min=5000, title="DIAMOND", count=10, height=5, kinds=3, tint="66FFF6"},
- {min=10000, title="LEGEND", count=12, height=5.5, kinds=3, tint="D9A5FF"},
+ {min=10000, title="LEGEND", count=12, height=5.5, kinds=3, tint="BD76FF"},
 }
 local function supportTier(total)
  for i=#supportTiers,1,-1 do
@@ -24,12 +24,10 @@ local function supportGlyph(parent,kind)
   glyph.Size=scale(1,1)
   return glyph
  end
- local token=mk("Frame",gui,{Name="Token",BackgroundTransparency=1,Size=scale(1,1)})
- for _,item in {{.74,"10432F"},{.65,"50F99B"},{.5,"00BA6C"},{.22,"10432F"}} do
-  local size=item[1]
-  mk("Frame",token,{AnchorPoint=half,Position=scale(.5,.5),Size=scale(size,size),BorderSizePixel=0,BackgroundColor3=hex(item[2])})
- end
- return token
+ -- Built-in Robux glyph, kept white against the colored fountain.
+ return mk("TextLabel",gui,{Name="Robux",BackgroundTransparency=1,Size=scale(1,1),
+  Font=Enum.Font.GothamBold,Text=utf8.char(0xE002),TextScaled=true,
+  TextColor3=Color3.new(1,1,1),TextStrokeColor3=hex("263453"),TextStrokeTransparency=.68})
 end
 -- One local loop per player. Reuse the icons for the entire tier.
 local activeSupport
@@ -58,18 +56,140 @@ local function showSupport(tier)
  local hue=hex(tier.tint)
  local source=anchor("CrownAura",center)
  source.Size=V(6,2.6,6)
- local glow=mk("BillboardGui",source,{Name="Halo",Size=scale(10,9),LightInfluence=0,MaxDistance=160})
+ local glow=mk("BillboardGui",source,{Name="Halo",Size=scale(13,12),LightInfluence=0,MaxDistance=160})
  local halo=mk("ImageLabel",glow,{BackgroundTransparency=1,Size=scale(1,1),
   Image="rbxasset://textures/glow.png",ImageColor3=hue,ImageTransparency=.64})
  local key=NumberSequenceKeypoint.new
  local stars=mk("ParticleEmitter",source,{Name="CrownSparkles",Texture="rbxasset://textures/particles/sparkles_main.dds",
-  Color=ColorSequence.new(hue,hex("FFFCE7")),Rate=4+tier.count*.65,
+  Color=ColorSequence.new(hue,hex("FFFCE7")),Rate=7+tier.count*1.6,
   Lifetime=NumberRange.new(1.15,1.85),Speed=NumberRange.new(1.1,2.3),
   SpreadAngle=Vector2.new(24,24),LightInfluence=0,LightEmission=.76,Brightness=2,
   RotSpeed=NumberRange.new(-35,35),Rotation=NumberRange.new(-30,30),
-  Size=NumberSequence.new({key(0,0),key(.25,.85),key(.52,.2),key(.71,.55),key(1,0)}),
+  Size=NumberSequence.new({key(0,0),key(.25,1.16),key(.52,.2),key(.71,.55),key(1,0)}),
   Transparency=NumberSequence.new({key(0,1),key(.25,.06),key(.7,.18),key(1,1)})})
  stars:Emit(5)
+ local power=math.clamp((tier.count-3)/9,0,1)
+ local goldLight=hex("FFCE55")
+ local ice=hex("5EF6FF")
+ local colors={goldLight,hue,if tier.count>=8 then ice else hue}
+ local function point(pos)
+  return mk("Attachment",source,{Position=pos})
+ end
+ local function beam(a,b,color,width,tip,fade)
+  return mk("Beam",source,{Attachment0=a,Attachment1=b,Width0=width,Width1=tip,
+   Color=ColorSequence.new(color,hex("FFFCDF")),Transparency=fade,FaceCamera=true,
+   LightEmission=.42,LightInfluence=0,Brightness=1.35,Segments=12})
+ end
+ local function radial(angle,r,y) return V(math.cos(angle)*r,y,math.sin(angle)*r) end
+ local pool=fountain.Pool.Position.Y+1.21-center.Y
+ local lights={}
+ local shafts={}
+ local doubleRing=tier.count>=8
+ local function ring(radius,y,color)
+  local points={}
+  for i=1,8 do
+   local a=i*math.pi/4
+   points[i]=point(radial(a,radius,y))
+   points[i].Axis=radial(a+math.pi/2,1,0)
+  end
+  for i,a in points do
+   local arc=beam(a,points[i%8+1],color,.062,.062,NumberSequence.new(.23))
+   arc.CurveSize0=radius*.2652
+   arc.CurveSize1=arc.CurveSize0
+  end
+ end
+ ring(10.45,pool+.14,hue)
+ if doubleRing then ring(9.85,pool+.17,goldLight) end
+ local shaftCount=6+math.floor(power*6)
+ for i=1,shaftCount do
+  local a=(i-.5)*2*math.pi/shaftCount
+  local base=radial(a,10.15,pool+.15)
+  local top=point(base+V(0,4,0))
+  local fade=NumberSequence.new({key(0,.25),key(.18,.52),key(.62,.86),key(1,1)})
+  local ray=beam(point(base),top,colors[i%3+1],.42+power*.5,.12,fade)
+  shafts[i]={top=top,base=base,angle=a,ray=ray}
+ end
+ mk("Highlight",folder,{Name="CrownRim",Adornee=crown,DepthMode=Enum.HighlightDepthMode.Occluded,
+  FillColor=goldLight,OutlineColor=hex("FFF4B2"),FillTransparency=.8,OutlineTransparency=.1})
+ mk("PointLight",source,{Color=hue,Range=10+power*5,Brightness=.65+power,Shadows=false})
+ local sparks=stars:Clone()
+ sparks.Name="PoolGlints"
+ local bed=anchor("SparklingWater",center+V(0,pool+.15,0))
+ bed.Size=V(15,.1,15)
+ sparks.Color=ColorSequence.new(goldLight,hue)
+ sparks.Speed=NumberRange.new(1.8,4+power*3)
+ sparks.Rate=7+power*18
+ sparks.Parent=bed
+ local count=if power>.7 then 6 elseif power>.25 then 4 else 2
+ for i=1,count do
+  local color=colors[(i-1)%3+1]
+  local p=anchor("Comet",center)
+  p.Size=V(.21,.21,.21)
+  p.Shape=Enum.PartType.Ball
+  p.Material=Enum.Material.Neon
+  p.Color=color
+  p.Transparency=.06
+  local width=.16+.22*power
+  local a=mk("Attachment",p,{Position=V(0,width/2,0)})
+  local b=mk("Attachment",p,{Position=V(0,-width/2,0)})
+  local tail=mk("Trail",p,{Attachment0=a,Attachment1=b,FaceCamera=true,
+   Color=ColorSequence.new(hex("FFFEE9"),color),LightEmission=.57,Brightness=1.45,
+   Lifetime=.72+.42*power,MinLength=.015,WidthScale=NumberSequence.new(1,0),
+   Transparency=NumberSequence.new(.06,1)})
+  local flash=mk("BillboardGui",p,{Size=scale(1.65,1.65),LightInfluence=0,MaxDistance=160})
+  mk("ImageLabel",flash,{BackgroundTransparency=1,Size=scale(1,1),ImageColor3=color,
+   Image="rbxasset://textures/particles/sparkles_main.dds"})
+  lights[i]={p=p,tail=tail}
+ end
+ -- A rotating sunburst behind the crown, with an open center for its silhouette.
+ local wheel
+ if tier.count>=6 then
+  local span=10+power*5
+  local sun=mk("BillboardGui",source,{Name="Sunburst",Size=scale(span,span),StudsOffset=V(0,0,-1.8),
+   LightInfluence=0,MaxDistance=160,AlwaysOnTop=false})
+  wheel=mk("Frame",sun,{Size=scale(1,1),BackgroundTransparency=1})
+  local function disk(r,color,thick)
+   local circle=mk("Frame",wheel,{Size=scale(r,r),Position=scale(.5,.5),AnchorPoint=half,BackgroundTransparency=1})
+   mk("UICorner",circle,{CornerRadius=UDim.new(.5,0)})
+   mk("UIStroke",circle,{Color=color,Thickness=thick,Transparency=.22})
+  end
+  disk(.61,goldLight,1.7)
+  if tier.count>=10 then disk(.66,hex("FFF2AD"),1) end
+  local spokes=if tier.count>=10 then 24 else 12
+  for i=1,spokes do
+   local a=2*math.pi*i/spokes
+   local big=i%3==0
+   local length=if big then .148 else .082
+   local color=if big then hex("FFF4B0") else hue
+   local function loc(r) return scale(.5+math.sin(a)*r,.5-math.cos(a)*r) end
+   local ray=mk("Frame",wheel,{Position=loc(.325+length/2),AnchorPoint=half,BorderSizePixel=0,
+    Rotation=math.deg(a),Size=scale(big and .016 or .009,length),BackgroundColor3=color})
+   mk("UIGradient",ray,{Rotation=90,Transparency=NumberSequence.new({key(0,1),key(.78,.08),key(1,.32)})})
+   if big then
+    local star=mk("Frame",wheel,{Position=loc(.39),Size=scale(.043,.043),Rotation=45+math.deg(a),
+     BackgroundColor3=color,BorderSizePixel=0,AnchorPoint=half})
+    mk("UIStroke",star,{Thickness=1.3,Color=goldLight})
+    mk("ImageLabel",wheel,{Position=loc(.39),AnchorPoint=half,BackgroundTransparency=1,Size=scale(.18,.18),
+     Image="rbxasset://textures/glow.png",ImageColor3=goldLight,ImageTransparency=.18})
+   end
+  end
+ end
+ local function shimmer(t)
+  if wheel then wheel.Rotation=(t*11)%360 end
+  for i,v in shafts do
+   local wave=.5+.5*math.cos(2*t+v.angle*3)
+   v.top.Position=v.base+radial(v.angle,1.15,3+(3+7*power)*wave)
+   v.ray.Width0=(.42+power*.65)*(.68+.45*wave)
+  end
+  for i,v in lights do
+   local upper=i%2==0
+   local a=(if upper then t*1.6 else -t*1.22)+2*math.pi*i/count
+   local y=if upper then .2+1.6*math.sin(2*a+t*.5) else -5+1.85*math.cos(2*a)
+   local radius=if upper then 4.1+.5*math.sin(t+a) else 7.35+.5*math.cos(t+a)
+   v.p.Position=center+radial(a,radius,y)
+  end
+ end
+ shimmer(0)
  local items={}
  local radiusHeight=start.Y-(fountain.Pool.Position.Y+1.21)
  local rng=Random.new()
@@ -100,10 +220,15 @@ local function showSupport(tier)
   if not folder.Parent then state.connection:Disconnect() activeSupport=nil return end
   local camera=workspace.CurrentCamera
   local visible=camera~=nil and (camera.CFrame.Position-center).Magnitude<160
-  if stars.Enabled~=visible then stars.Enabled=visible end
+  if stars.Enabled~=visible then
+   stars.Enabled=visible
+   sparks.Enabled=visible
+   for _,v in lights do v.tail.Enabled=visible end
+  end
   if not visible then return end
   clock+=dt
-  halo.ImageTransparency=.62+.085*math.cos(clock*2.6)
+  shimmer(clock)
+  halo.ImageTransparency=.44+.12*math.cos(clock*2.6)
   for _,item in items do
    item.t+=dt
    if item.t>=item.life then
@@ -138,4 +263,4 @@ editor:UpdateSourceAsync(client,function(s)
  assert(s:find("local function demoGive(q)",a,true)<b)
  return s:sub(1,a-1)..replacement..s:sub(b)
 end)
-game:GetService("ChangeHistoryService"):SetWaypoint("Loop subtle fountain rewards by personal support tier")
+game:GetService("ChangeHistoryService"):SetWaypoint("Add white Robux glyph and tiered fountain light show")
