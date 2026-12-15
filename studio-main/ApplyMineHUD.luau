@@ -257,18 +257,131 @@ stage(shared, "ModuleScript", "RelicRecipes", [===[return {
 ]===])
 stage(shared, "RemoteEvent", "HUD16Action")
 
-stage(game.ServerScriptService, "ModuleScript", "HUDConfig", [===[return {LobbyPlaceId=85006610134536,Store="DTC_Mine_HUD16_v1",StudioPersistence=false,MasterUserId=4652385659}
+stage(game.ServerScriptService, "ModuleScript", "HUDConfig", [===[return {LobbyPlaceId=85006610134536,Store="DTC_Mine_HUD16_v1",StudioPersistence=true,MasterUserId=4652385659}
+]===])
+
+stage(game.ServerScriptService, "ModuleScript", "MineArchive", [===[-- Each 64-stud section stores remaining occupancy and two bits per deposit.
+-- 255 means unchanged, including the half-full surface. Coordinates are plot-local.
+local codec=game:GetService("EncodingService")
+local algo=Enum.CompressionAlgorithm.Zstd
+local http=game:GetService("HttpService")
+local A={}
+local cells=38*38*16
+local bytes=cells+100
+local function section(a,i)
+ local b=a.blocks[i]
+ if not b then
+  b=buffer.create(bytes)
+  buffer.fill(b,0,255,cells)
+  a.blocks[i]=b
+ end
+ a.dirty[i]=true
+ return b
+end
+function A.new(seed)
+ return {seed=seed,volume=0,blocks={},dirty={},packed={},pages={},last=0}
+end
+function A.write(a,x,y,z,left)
+ local i=math.floor(y/16)
+ buffer.writeu8(section(a,i),((y%16)*38+x)*38+z,left)
+ a.last=math.max(a.last,i)
+end
+function A.mark(a,i,cell,collected)
+ local b=section(a,i)
+ buffer.writebits(b,cells*8+cell*2,2,if collected then 2 else 1)
+end
+function A.status(a,i,cell)
+ local b=a.blocks[i]
+ return b and buffer.readbits(b,cells*8+cell*2,2) or 0
+end
+function A.apply(a,depth,x,row,solid,water)
+ local b=a.blocks[math.floor(depth/64)]
+ if not b then return end
+ local offset=((depth/4%16)*38+x)*38
+ local pad=(#row-38)/2
+ for z=1+pad,38+pad do
+  local left=buffer.readu8(b,offset+z-1-pad)
+  if left~=255 then
+   if water[z]>0 then water[z]=left/255 else solid[z]=left/255 end
+   if left==0 then row[z]=0 end
+  end
+ end
+end
+-- Pack synchronously with the inventory snapshot. Never yield between the two.
+function A.pack(a)
+ for i in a.dirty do
+  a.packed[tostring(i)]=buffer.tostring(codec:Base64Encode(codec:CompressBuffer(a.blocks[i],algo,3)))
+  a.pages[tostring(math.floor(i/64))]=nil
+ end
+ table.clear(a.dirty)
+ local pages={}
+ for k,v in a.packed do
+  local page=tostring(math.floor(tonumber(k)/64))
+  pages[page]=pages[page] or {}
+  pages[page][k]=v
+ end
+ return {version=1,seed=a.seed,volume=a.volume,pages=pages}
+end
+-- Keep typical saves atomic in the profile. Each overflow page is under 2.1 MB
+-- even for incompressible data. Publish references only after successful writes.
+function A.stage(a,snapshot,store,userId)
+ for id,page in snapshot.pages do
+  local size=0
+  for _,v in page do size+=#v end
+  if size>600000 then
+   local cached=a.pages[id]
+   if cached and cached.data==http:JSONEncode(page) then
+    snapshot.pages[id]=cached.key
+   else
+    local key="m"..userId.."_"..http:GenerateGUID(false):gsub("-","")
+    store:SetAsync(key,page,{userId})
+    a.pages[id]={key=key,data=http:JSONEncode(page)}
+    snapshot.pages[id]=key
+   end
+  end
+ end
+end
+function A.open(saved,store,userId)
+ if saved==nil then return A.new(Random.new():NextInteger(1,2000000000)) end
+ assert(saved.version==1 and type(saved.seed)=="number" and saved.seed%1==0 and saved.seed>=1 and saved.seed<=2000000000)
+ assert(type(saved.volume)=="number" and saved.volume>=0)
+ local a=A.new(saved.seed)
+ a.volume=saved.volume
+ for id,page in saved.pages do
+  if type(page)=="string" then
+   local key=page
+   assert(key:sub(1,#tostring(userId)+2)=="m"..userId.."_")
+   page=assert(store:GetAsync(key))
+   a.pages[id]={key=key,data=http:JSONEncode(page)}
+  end
+  for k,v in page do
+   local i=tonumber(k)
+   assert(i and i%1==0 and i>=0 and i<=312 and tostring(math.floor(i/64))==id)
+   local compressed=codec:Base64Decode(buffer.fromstring(v))
+   assert(codec:GetDecompressedBufferSize(compressed,algo)==bytes)
+   local b=codec:DecompressBuffer(compressed,algo)
+   assert(buffer.len(b)==bytes)
+   a.blocks[i]=b
+   a.packed[k]=v
+   a.last=math.max(a.last,i)
+  end
+ end
+ return a
+end
+return A
 ]===])
 
 stage(game.ServerScriptService, "ModuleScript", "HUDData", [===[local P=game:GetService("Players")
 local DSS=game:GetService("DataStoreService")
 local H=game:GetService("HttpService")
 local Config=require(script.Parent.HUDConfig)
-local session=H:GenerateGUID(false)
+local Archive=require(script.Parent.MineArchive)
+local studio=game:GetService("RunService"):IsStudio()
 local store
 local persistent=game.GameId>0 and (not game:GetService("RunService"):IsStudio() or Config.StudioPersistence)
-if persistent then store=DSS:GetDataStore(Config.Store) end
+if persistent then store=DSS:GetDataStore(Config.Store..(studio and "_Studio" or "")) end
 local profiles,loading={},{}
+local closing=false
 local api={}
 local pets={["pet0"]={1,5},
 ["pet1"]={2,5},
@@ -343,6 +456,7 @@ local function validTools(tools)
  return true
 end
 local function valid(d)
+ if type(d)=="table" and d.BestDepth~=nil and not integer(d.BestDepth) then return false end
  if type(d)=="table" and d.Tools~=nil and not validTools(d.Tools) then return false end
  if type(d)~="table" or not integer(d.Coins) or not integer(d.Gems) or not table.find({1,2,3},d.Bag) or type(d.Surface)~="boolean" then return false end
  for _,k in {"Pets","Equipped","Relics","Ores"} do if type(d[k])~="table" then return false end end
@@ -365,20 +479,31 @@ local function sync(pl)
  pl:SetAttribute("HUD16State",H:JSONEncode(d))
 end
 function api.load(pl)
- if profiles[pl] or loading[pl] then return end
+ if closing or profiles[pl] or loading[pl] then return end
  loading[pl]=true
- local data
- if not store then data=empty() else
+ local session=H:GenerateGUID(false)
+ local data,mine
+ if not store then data=empty() mine=Archive.open(nil) else
   for i=1,5 do
    local ok,res=pcall(function()
     return store:UpdateAsync("u"..pl.UserId,function(old)
      old=old or {data=empty()}
      if old.lock and old.lock~=session and os.time()<(old.expiry or 0) then return nil end
      if not valid(old.data) then return nil end
-     return {data=old.data,lock=session,expiry=os.time()+150}
+     return {data=old.data,mine=old.mine,lock=session,expiry=os.time()+150},{pl.UserId}
     end)
    end)
-   if ok and res then data=res.data break end
+   if ok and res then
+    local decoded,result=pcall(Archive.open,res.mine,store,pl.UserId)
+    if decoded then data=res.data mine=result break end
+    warn("Mine archive load failed",pl.UserId,result)
+   elseif not ok then
+    warn("Profile load failed",pl.UserId,res)
+    if studio and (tostring(res):find("Studio access to APIs is not allowed",1,true) or tostring(res):find("API access is not enabled",1,true)) then
+     data=empty() mine=Archive.open(nil) session=nil
+     break
+    end
+   end
    if pl.Parent~=P then break end
    task.wait(i*1.5)
   end
@@ -394,15 +519,17 @@ function api.load(pl)
  restoreSlots(data.Tools)
  data.TerrainRemainder=data.TerrainRemainder or {}
  data.BestDepth=data.BestDepth or 0
- if game:GetService("RunService"):IsStudio() and not persistent and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
+ if game:GetService("RunService"):IsStudio() and (not persistent or not session) and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
   for id in pets do data.Pets[id]=true end
   for _,id in relics do data.Relics[id]=true end
   data.Equipped={"pet0","pet1","pet2"}
   data.Surface=true data.Bag=3
  end
- profiles[pl]={d=data,last=os.time()}
+ profiles[pl]={d=data,mine=mine,last=os.time(),session=session}
+ pl:SetAttribute("SaveMode",if not store or not session then "Temporary" elseif studio then "Studio" else "Live")
+ pl:SetAttribute("DugVolume",mine.volume)
  pl:SetAttribute("BestDigDepth",data.BestDepth)
- if pl.Parent~=P then api.save(pl,true) return end
+ if closing or pl.Parent~=P then api.save(pl,true) return end
  sync(pl)
 end
 function api.save(pl,release)
@@ -412,19 +539,23 @@ function api.save(pl,release)
  while s.busy do task.wait(.1) end
  if profiles[pl]~=s then return false end
  s.busy=true
- local success=not store
- if store then
+ local success=not store or not s.session
+ local session=s.session
+ if not success then
   for i=1,3 do
-   local snapshot=H:JSONDecode(H:JSONEncode(s.d))
    local ok,res=pcall(function()
+    local snapshot=H:JSONDecode(H:JSONEncode(s.d))
+    local mine=Archive.pack(s.mine)
+    Archive.stage(s.mine,mine,store,pl.UserId)
     return store:UpdateAsync("u"..pl.UserId,function(old)
-     if not old or old.lock~=session then return nil end
+     if not old or old.lock~=session or os.time()>=old.expiry then return nil end
      snapshot.BestDepth=math.max(snapshot.BestDepth,old.data.BestDepth or 0)
-     if release then return {data=snapshot} end
-     return {data=snapshot,lock=session,expiry=os.time()+150}
+     if release then return {data=snapshot,mine=mine},{pl.UserId} end
+     return {data=snapshot,mine=mine,lock=session,expiry=os.time()+150},{pl.UserId}
     end)
    end)
-   if ok and res then success=true s.last=os.time() break end
+   if ok and res then success=true s.last=os.time() pl:SetAttribute("LastSaveTime",s.last) break end
+   warn("Profile write failed",pl.UserId,res)
    task.wait(i)
   end
  end
@@ -441,20 +572,35 @@ local function get(pl)
  return s and not s.closing and s.d or nil
 end
 local depthLimit=require(game:GetService("ReplicatedStorage"):WaitForChild("MineScale")).Studs
+function api.Mine(pl)
+ local s=profiles[pl]
+ return s and not s.closing and s.mine or nil
+end
+function api.Close()
+ closing=true
+ local n=0
+ for p in profiles do
+  n+=1
+  task.spawn(function() api.save(p,true) n-=1 end)
+ end
+ while n>0 or next(loading) or next(profiles) do task.wait(.1) end
+end
 function api.RecordDig(pl,depth)
  local d=get(pl)
  if not d or not integer(depth) or depth<=d.BestDepth or depth>depthLimit then return false end
  d.BestDepth=depth
  pl:SetAttribute("BestDigDepth",depth)
+ sync(pl)
  local s=profiles[pl]
- if store and not s.flushing then
+ if store and s.session and not s.flushing then
   s.flushing=true
   task.spawn(function()
+   task.wait(8)
    while profiles[pl]==s and not s.closing do
     local goal=d.BestDepth
     local ok=api.save(pl,false)
     if ok and goal==d.BestDepth then break end
-    task.wait(5)
+    task.wait(8)
    end
    s.flushing=false
   end)
@@ -808,13 +954,7 @@ end)
 task.spawn(function()
  while task.wait(40) do for _,p in Players:GetPlayers() do task.spawn(api.save,p,false) end end
 end)
-game:BindToClose(function()
- local n=0
- for _,p in Players:GetPlayers() do
-  n+=1 task.spawn(function() api.save(p,true) n-=1 end)
- end
- while n>0 do task.wait(.1) end
-end)
+game:BindToClose(api.Close)
 local elapsed=0
  Run.Heartbeat:Connect(function(dt)
   elapsed=elapsed+dt

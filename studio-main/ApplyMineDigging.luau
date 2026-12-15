@@ -60,7 +60,7 @@ assert(not pickaxe or (pickaxe:IsA("Tool") and pickaxe:GetAttribute("MasterDig")
 local newTool = not pickaxe and createPickaxe()
 
 local digServer = stage(game.ServerScriptService, "Script", "DigServer", [===[local hud=require(game.ServerScriptService:WaitForChild("HUDData"))
--- Core52 digging prototype. Runtime terrain only.
+local archive=require(script.Parent.MineArchive)
 local Players = game:GetService("Players")
 local core = workspace:WaitForChild("Core52")
 local terrain = workspace.Terrain
@@ -167,9 +167,9 @@ local function fillSection(m,top,height)
             local row=table.create(width,slots[layer] or 0)
             if layer==scale.Palette.Soil and depth>=16 then
                 local seed=m.seed
-                local u=(m.cx-radius+4*x)/34+(seed%997)
+                local u=(-radius+4*x)/34+(seed%997)
                 local v=depth/23+(math.floor(seed/997)%997)
-                local w=(m.cz-radius)/34+(math.floor(seed/994009)%997)
+                local w=(-radius)/34+(math.floor(seed/994009)%997)
                 local threshold=.49-.98*(depth-16)/(scale.Layers[1].bottom-16)
                 for z=1,width do
                     if math.noise(u,v,w+4*z/34)>threshold then row[z]=slots[scale.Palette.Stone] end
@@ -178,6 +178,10 @@ local function fillSection(m,top,height)
             indices[x][y]=row
             solid[x][y]=table.create(width,layer.liquid and 0 or (depth==0 and .5 or 1))
             water[x][y]=table.create(width,layer.liquid and 1 or 0)
+            local localX=x-1-(width-38)/2
+            if m.archive and localX>=0 and localX<38 then
+                archive.apply(m.archive,depth,localX,row,solid[x][y],water[x][y])
+            end
         end
     end
     terrain:WriteVoxelChannels(region,4,{
@@ -189,7 +193,9 @@ local function extend(m, depth)
     while m.loaded < math.min(DEPTH,depth+STEP) do
         local height = math.min(STEP,DEPTH-m.loaded)
         fillSection(m,m.loaded,height)
-        deposits.generate(m,m.loaded/STEP,height)
+        local index=m.loaded/STEP
+        local list=deposits.generate(m,index,height)
+        if m.archive then deposits.restore(m,list,index) end
         m.loaded += height
     end
 end
@@ -205,7 +211,16 @@ for _,id in ipairs({"PlotA","PlotB","PlotC","PlotD"}) do
     table.insert(all,m)
 end
 -- Recess the foundation inside the walls so their faces never coincide.
-split(core.Foundation,all,HALF+1)
+local streams=core:FindFirstChild("Waterways")
+if streams and streams:FindFirstChild("Subgrade") then
+    for _,piece in streams.Subgrade:GetChildren() do
+        if piece:IsA("BasePart") and piece.Name=="Subsoil" then
+            split(piece,all,HALF+1)
+        end
+    end
+else
+    split(core.Foundation,all,HALF+1)
+end
 for _,m in ipairs(all) do
     local p = m.plot
     deposits.init(m)
@@ -248,6 +263,7 @@ for _,m in ipairs(all) do
     extend(m,0)
     p:GetAttributeChangedSignal("Occupant"):Connect(function()
         if p:GetAttribute("Occupant") ~= "" then return end
+        m.owner,m.archive,m.ready=nil,nil,false
         -- The next owner gets fresh ground. Rebuild deeper slices only on demand.
         for start = 0,m.loaded-1,1024 do
             local height = math.min(1024,m.loaded-start)
@@ -260,13 +276,40 @@ for _,m in ipairs(all) do
     end)
 end
 
+-- The profile owns all mutations even after SiteController frees the slot.
+local function restoreMine(m,player,data)
+    m.owner,m.archive,m.seed=player,data,data.seed
+    deposits.reset(m)
+    m.loaded=0
+    local limit=math.min(DEPTH,(data.last+2)*STEP)
+    if not next(data.blocks) then limit=STEP end
+    while m.loaded<limit do
+        if m.archive~=data or m.plot:GetAttribute("Occupant")~=player.Name then return end
+        extend(m,m.loaded)
+        if m.loaded<limit and m.loaded%(STEP*4)==0 then task.wait() end
+    end
+    m.ready=true
+    player:SetAttribute("MineReady",true)
+end
+task.spawn(function()
+    while task.wait(.1) do
+        for _,pl in Players:GetPlayers() do
+            local m=mines[pl:GetAttribute("Site")]
+            local data=hud.Mine(pl)
+            if data and m and not m.owner and m.plot:GetAttribute("Occupant")==pl.Name then
+                task.spawn(restoreMine,m,pl,data)
+            end
+        end
+    end
+end)
+
 -- Swimmers can cross the liquid without swinging. Prefetch only from loaded cells.
 task.spawn(function()
     while task.wait(.25) do
         for _,player in ipairs(Players:GetPlayers()) do
             local m=mines[player:GetAttribute("Site")]
             local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-            if m and root and m.plot:GetAttribute("Occupant")==player.Name then
+            if m and m.ready and m.owner==player and root and m.plot:GetAttribute("Occupant")==player.Name then
                 local p=root.Position
                 local d=-p.Y
                 if d>=liquidTop-16 and d<=liquidBottom and d<=m.loaded
@@ -298,6 +341,7 @@ local function excavate(m, hit, player, spec)
     local cells=terrain:ReadVoxelChannels(region,4,{"SolidMaterialIndex","SolidOccupancy","LiquidOccupancy"})
     local occupancy=cells.SolidOccupancy
     local volume,deepest = 0,0
+    local changes={}
     for x,plane in ipairs(occupancy) do
         for y,row in ipairs(plane) do
             for z,amount in ipairs(row) do
@@ -314,6 +358,7 @@ local function excavate(m, hit, player, spec)
                     local removed=take(key,before-math.round(target*255))
                     if removed==0 then continue end
                     local left=(before-removed)/255
+                    table.insert(changes,{point,before-removed})
                     if left<old then
                         -- Only a fully cleared bottom voxel can finish the mine.
                         deepest=math.max(deepest,math.floor(-point.Y+2-4*left))
@@ -332,9 +377,14 @@ local function excavate(m, hit, player, spec)
     if volume>0 then
         terrain:WriteVoxelChannels(region,4,{SolidMaterialIndex=cells.SolidMaterialIndex,
             SolidOccupancy=occupancy,LiquidOccupancy=cells.LiquidOccupancy})
+        for _,change in changes do
+            local point=change[1]
+            archive.write(m.archive,(point.X-m.cx+74)/4,(-point.Y-2)/4,(point.Z-m.cz+74)/4,change[2])
+        end
         commit()
-        hud.RecordDig(player,deepest)
+        m.archive.volume+=volume
         deposits.reveal(m,center,player)
+        hud.RecordDig(player,deepest)
     end
     return volume
 end
@@ -346,7 +396,7 @@ remote.OnServerEvent:Connect(function(player,target)
     if not id then return end
     timers[player] = now+tools.interval(id,level)-.012
     local m = mines[player:GetAttribute("Site")]
-    if not m or m.plot:GetAttribute("Occupant")~=player.Name then return end
+    if not m or not m.ready or m.owner~=player or m.plot:GetAttribute("Occupant")~=player.Name then return end
     if rules and rules.getOwnedSlot(player.UserId)~=m.plot then return end
     local ch = player.Character
     local root = ch and ch:FindFirstChild("HumanoidRootPart")
@@ -622,6 +672,15 @@ local function render(m,e,index)
 end
 
 -- Check the voxels intersecting the visible ore before granting it.
+local archive=require(game.ServerScriptService.MineArchive)
+function M.restore(m,list,index)
+    for _,e in list do
+        local state=archive.status(m.archive,index,e.cell)
+        if state==2 then e.collected=true
+        elseif state==1 then render(m,e,index) end
+    end
+end
+
 local function uncovered(model)
     local cf,size=model:GetBoundingBox()
     local half=size*.5
@@ -647,9 +706,13 @@ function M.reveal(m,center,player)
                 if not e.collected then
                     local distance=(e.pos-center).Magnitude
                     if distance>16 then continue end
-                    if not e.spawned then render(m,e,i) end
+                    if not e.spawned then
+                        render(m,e,i)
+                        if m.archive then archive.mark(m.archive,i,e.cell,false) end
+                    end
                     local ready=if e.name=="Relic" then distance<=5.5 else distance<=14 and uncovered(e.model)
                     if player and ready and hud.Collect(player,e) then
+                        if m.archive then archive.mark(m.archive,i,e.cell,true) end
                         if e.model then e.model:Destroy() e.model=nil end
                     end
                 end
