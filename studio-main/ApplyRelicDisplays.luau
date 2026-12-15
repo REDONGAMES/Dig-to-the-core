@@ -88,8 +88,11 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
         end
         model.WorldPivot = CFrame.new(model:GetChildren()[1].Position)
         local size = model:GetExtentsSize()
-        local scale = math.min(1.265*widths[i]/math.max(size.X,size.Z), 16.445/size.Y, 16.9/math.max(size.X,size.Z))
-        assert(math.max(size.X,size.Z)*scale < 17, name)
+        -- The fossil's head and tail can extend beyond the rim, leaving 2 studs to the UFO.
+        local span = math.max(size.X,size.Z)
+        local scale = if name == "Tyrannosaurus" then 19/size.X
+            else math.min(1.265*widths[i]/span, 16.445/size.Y, 16.9/span)
+        assert(span*scale <= (if name == "Tyrannosaurus" then 19.01 else 17), name)
         model:ScaleTo(scale)
         local cf,extent = model:GetBoundingBox()
         local bottom = cf.Position - Vector3.yAxis*extent.Y/2
