@@ -81,9 +81,9 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
         for j=1,counts[i] do
             local p = parts[string.format("R%02d%s",i,string.char(64+j))]:Clone()
             p.Anchored = true
-            p.CanCollide = false
+            p.CanCollide = true
             p.CanTouch = false
-            p.CanQuery = false
+            p.CanQuery = true
             p.Parent = model
         end
         model.WorldPivot = CFrame.new(model:GetChildren()[1].Position)

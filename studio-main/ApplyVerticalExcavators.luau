@@ -35,8 +35,8 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
             assert(part:IsA("MeshPart") and part.MeshId ~= "")
             part.Anchored = true
             part.CanTouch = false
-            part.CanCollide = part == foot or part == model:FindFirstChild("Titan_Tower",true) or part == model:FindFirstChild("Titan_Motor",true)
-            part.CanQuery = part.CanCollide
+            part.CanCollide = true
+            part.CanQuery = true
             count += 1
         end
     end
