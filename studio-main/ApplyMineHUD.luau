@@ -475,14 +475,19 @@ local function valid(d)
  return #d.Equipped<=3
 end
 local function sync(pl)
- local d=profiles[pl].d
+ local s=profiles[pl]
+ local d=s.d
+ if s.host and profiles[s.host] then
+  d=table.clone(d)
+  d.Gems=profiles[s.host].home.Gems
+ end
  pl:SetAttribute("HUD16State",H:JSONEncode(d))
 end
 function api.load(pl)
  if closing or profiles[pl] or loading[pl] then return end
  loading[pl]=true
  local session=H:GenerateGUID(false)
- local data,mine
+ local data,mine,guests
  if not store then data=empty() mine=Archive.open(nil) else
   for i=1,5 do
    local ok,res=pcall(function()
@@ -490,12 +495,13 @@ function api.load(pl)
      old=old or {data=empty()}
      if old.lock and old.lock~=session and os.time()<(old.expiry or 0) then return nil end
      if not valid(old.data) then return nil end
-     return {data=old.data,mine=old.mine,lock=session,expiry=os.time()+150},{pl.UserId}
+     if old.guests~=nil and type(old.guests)~="table" then return nil end
+     return {data=old.data,mine=old.mine,guests=old.guests,lock=session,expiry=os.time()+150},{pl.UserId}
     end)
    end)
    if ok and res then
     local decoded,result=pcall(Archive.open,res.mine,store,pl.UserId)
-    if decoded then data=res.data mine=result break end
+    if decoded then data=res.data guests=res.guests mine=result break end
     warn("Mine archive load failed",pl.UserId,result)
    elseif not ok then
     warn("Profile load failed",pl.UserId,res)
@@ -525,7 +531,7 @@ function api.load(pl)
   data.Equipped={"pet0","pet1","pet2"}
   data.Surface=true data.Bag=3
  end
- profiles[pl]={d=data,mine=mine,last=os.time(),session=session}
+ profiles[pl]={d=data,home=data,guests=guests or {},mine=mine,last=os.time(),session=session}
  pl:SetAttribute("SaveMode",if not store or not session then "Temporary" elseif studio then "Studio" else "Live")
  pl:SetAttribute("DugVolume",mine.volume)
  pl:SetAttribute("BestDigDepth",data.BestDepth)
@@ -535,7 +541,10 @@ end
 function api.save(pl,release)
  local s=profiles[pl]
  if not s then return false end
- if release then s.closing=true end
+ if release then
+  if s.host and not closing and not s.closing then task.spawn(api.save,s.host,false) end
+  s.closing=true
+ end
  while s.busy do task.wait(.1) end
  if profiles[pl]~=s then return false end
  s.busy=true
@@ -544,14 +553,15 @@ function api.save(pl,release)
  if not success then
   for i=1,3 do
    local ok,res=pcall(function()
-    local snapshot=H:JSONDecode(H:JSONEncode(s.d))
+    local snapshot=H:JSONDecode(H:JSONEncode(s.home))
+    local guests=H:JSONDecode(H:JSONEncode(s.guests))
     local mine=Archive.pack(s.mine)
     Archive.stage(s.mine,mine,store,pl.UserId)
     return store:UpdateAsync("u"..pl.UserId,function(old)
      if not old or old.lock~=session or os.time()>=old.expiry then return nil end
      snapshot.BestDepth=math.max(snapshot.BestDepth,old.data.BestDepth or 0)
-     if release then return {data=snapshot,mine=mine},{pl.UserId} end
-     return {data=snapshot,mine=mine,lock=session,expiry=os.time()+150},{pl.UserId}
+     if release then return {data=snapshot,guests=guests,mine=mine},{pl.UserId} end
+     return {data=snapshot,guests=guests,mine=mine,lock=session,expiry=os.time()+150},{pl.UserId}
     end)
    end)
    if ok and res then success=true s.last=os.time() pl:SetAttribute("LastSaveTime",s.last) break end
@@ -569,9 +579,52 @@ function api.save(pl,release)
 end
 local function get(pl)
  local s=profiles[pl]
- return s and not s.closing and s.d or nil
+ if not s or s.closing then return nil end
+ if s.host then
+  local owner=profiles[s.host]
+  if not owner or owner.closing or owner.host then return nil end
+ end
+ return s.d
 end
 local depthLimit=require(game:GetService("ReplicatedStorage"):WaitForChild("MineScale")).Studs
+-- A guest account is part of the owner's snapshot, alongside the changed terrain.
+-- Only the active wallet is replicated. No invitation survives a server change.
+function api.Host(pl)
+ local s=profiles[pl]
+ return s and s.host or pl
+end
+local function show(pl,owner)
+ pl:SetAttribute("BestDigDepth",owner.home.BestDepth)
+ pl:SetAttribute("DugVolume",owner.mine.volume)
+ sync(pl)
+end
+function api.Visit(pl,host)
+ local s,owner=profiles[pl],profiles[host]
+ if pl==host or closing or not get(pl) or not get(host) or s.host or owner.host then return false end
+ for _,other in profiles do if other.host==pl then return false end end
+ local key="u"..pl.UserId
+ local d=owner.guests[key]
+ if not d then
+  d=empty()
+  d.Tools=startingTools()
+  d.TerrainRemainder={}
+  owner.guests[key]=d
+ elseif not valid(d) then return false end
+ d.Tools=d.Tools or startingTools()
+ restoreSlots(d.Tools)
+ d.TerrainRemainder=d.TerrainRemainder or {}
+ s.host,s.d=host,d
+ show(pl,owner)
+ return true
+end
+function api.ReturnHome(pl)
+ local s=profiles[pl]
+ if not s or not s.host then return end
+ local host=s.host
+ s.host,s.d=nil,s.home
+ show(pl,s)
+ return host
+end
 function api.Mine(pl)
  local s=profiles[pl]
  return s and not s.closing and s.mine or nil
@@ -586,10 +639,17 @@ function api.Close()
  while n>0 or next(loading) or next(profiles) do task.wait(.1) end
 end
 function api.RecordDig(pl,depth)
+ pl=api.Host(pl)
  local d=get(pl)
- if not d or not integer(depth) or depth<=d.BestDepth or depth>depthLimit then return false end
+ if not d or not integer(depth) or depth>depthLimit then return false end
+ for member,profile in profiles do
+  if member==pl or profile.host==pl then
+   member:SetAttribute("DugVolume",profiles[pl].mine.volume)
+   if depth>d.BestDepth then member:SetAttribute("BestDigDepth",depth) end
+  end
+ end
+ if depth<=d.BestDepth then return false end
  d.BestDepth=depth
- pl:SetAttribute("BestDigDepth",depth)
  sync(pl)
  local s=profiles[pl]
  if store and s.session and not s.flushing then
@@ -616,9 +676,15 @@ function api.CanReturn(pl)
  return d and d.Surface==true
 end
 function api.ChangeCurrency(pl,key,amount)
+ if key=="Gems" then pl=api.Host(pl) end
  local d=get(pl)
  if not d or (key~="Coins" and key~="Gems") or type(amount)~="number" or not integer(math.abs(amount)) or not integer(d[key]+amount) then return false end
- d[key]+=amount sync(pl) return true
+ d[key]+=amount
+ sync(pl)
+ if key=="Gems" then
+  for member,s in profiles do if s.host==pl then sync(member) end end
+ end
+ return true
 end
 function api.GrantPet(pl,id)
  local d=get(pl)
@@ -867,7 +933,7 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
   prompt.MaxActivationDistance=12
   prompt.RequiresLineOfSight=false
   prompt.Triggered:Connect(function(pl)
-   if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] or not atCounter(pl,bench) then return end
+   if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] or pl:GetAttribute("Site")~=id or not atCounter(pl,bench) then return end
    counters[pl]=nil
    workshops[pl]=bench
    remote:FireClient(pl,"openWorkshop",prompt)
@@ -888,7 +954,7 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
   prompt.MaxActivationDistance=12
   prompt.RequiresLineOfSight=false
   prompt.Triggered:Connect(function(pl)
-   if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] or not atCounter(pl,root) then return end
+   if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] or pl:GetAttribute("Site")~=id or not atCounter(pl,root) then return end
    workshops[pl]=nil
    counters[pl]=root
    remote:FireClient(pl,"openExchange",prompt)
@@ -897,6 +963,10 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
  else
   warn("Missing appraiser at "..id)
  end
+end
+local function currentCounter(pl,part)
+ local plot=workspace.Core52:FindFirstChild(pl:GetAttribute("Site") or "")
+ return plot and part and part:IsDescendantOf(plot) and atCounter(pl,part)
 end
 remote.OnServerEvent:Connect(function(pl,op,id,expected)
  if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] then return end
@@ -920,17 +990,17 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
  if op=="equip" and type(id)=="string" and #id<=8 then
   api.Equip(pl,id)
  elseif op=="toolBuy" or op=="toolEquip" or op=="toolUpgrade" or op=="bagUpgrade" then
-  if not atCounter(pl,workshops[pl]) then return end
+  if not currentCounter(pl,workshops[pl]) then return end
   local message=api.ToolAction(pl,op,id,expected)
   if message then remote:FireClient(pl,"workshopResult",message) end
  elseif op=="sellAll" then
-  if not atCounter(pl,counters[pl]) then return end
+  if not currentCounter(pl,counters[pl]) then return end
   local amount=api.SellAll(pl,id)
   if amount>0 then remote:FireClient(pl,"exchangePaid",amount) end
  elseif op=="restore" and type(id)=="string" and #id<=32 then
   api.Restore(pl,id)
  elseif op=="surface" then
-  local plot=rules.getOwnedSlot(pl.UserId)
+  local plot=rules.getOwnedSlot(api.Host(pl).UserId)
   local ch=pl.Character
   local root=ch and ch:FindFirstChild("HumanoidRootPart")
   local hum=ch and ch:FindFirstChildOfClass("Humanoid")
@@ -943,7 +1013,8 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
   if Run:IsStudio() then remote:FireClient(pl,"로비 이동은 게시된 게임에서만 가능해요.") return end
   if not config.LobbyPlaceId or config.LobbyPlaceId<=0 then fail(pl) return end
   travelling[pl]=true
-  if not api.save(pl,false) or not pcall(function() Teleport:TeleportAsync(config.LobbyPlaceId,{pl}) end) then fail(pl) end
+  local host=api.Host(pl)
+  if (host~=pl and not api.save(host,false)) or not api.save(pl,false) or not pcall(function() Teleport:TeleportAsync(config.LobbyPlaceId,{pl}) end) then fail(pl) end
  end
 end)
 Players.PlayerAdded:Connect(api.load)

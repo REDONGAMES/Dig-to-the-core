@@ -309,7 +309,7 @@ task.spawn(function()
         for _,player in ipairs(Players:GetPlayers()) do
             local m=mines[player:GetAttribute("Site")]
             local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-            if m and m.ready and m.owner==player and root and m.plot:GetAttribute("Occupant")==player.Name then
+            if m and m.ready and m.owner==hud.Host(player) and root and m.plot:GetAttribute("Occupant")==m.owner.Name then
                 local p=root.Position
                 local d=-p.Y
                 if d>=liquidTop-16 and d<=liquidBottom and d<=m.loaded
@@ -396,8 +396,9 @@ remote.OnServerEvent:Connect(function(player,target)
     if not id then return end
     timers[player] = now+tools.interval(id,level)-.012
     local m = mines[player:GetAttribute("Site")]
-    if not m or not m.ready or m.owner~=player or m.plot:GetAttribute("Occupant")~=player.Name then return end
-    if rules and rules.getOwnedSlot(player.UserId)~=m.plot then return end
+    local owner=hud.Host(player)
+    if not m or not m.ready or m.owner~=owner or m.plot:GetAttribute("Occupant")~=owner.Name then return end
+    if hud.Host(owner)~=owner or not rules or rules.getOwnedSlot(owner.UserId)~=m.plot then return end
     local ch = player.Character
     local root = ch and ch:FindFirstChild("HumanoidRootPart")
     local hum = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -421,8 +422,7 @@ remote.OnServerEvent:Connect(function(player,target)
     end
     if not hit or hit.Instance~=terrain then return end
     if not player:GetAttribute("HUD16State") then return end
-    local volume = excavate(m,hit,player,tools.tools[id])
-    if volume>0 then player:SetAttribute("DugVolume",(player:GetAttribute("DugVolume") or 0)+volume) end
+    excavate(m,hit,player,tools.tools[id])
 end)
 Players.PlayerRemoving:Connect(function(player) timers[player]=nil end)
 remote.Parent = game.ReplicatedStorage
