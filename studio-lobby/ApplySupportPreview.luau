@@ -247,17 +247,17 @@ local function showSupport(tier)
   end
  end)
 end
--- Preview announcements are local and display the latest contribution, not the tier total.
+local supportRemote=game.ReplicatedStorage:WaitForChild("LobbySupportNotice")
 local announceSupport = (function()
- local card=round(panel(view,UDim2.new(.5,0,0,-80),dim(490,56),ink,.03),18,gold,1.8)
+ local card=round(panel(view,UDim2.new(.5,0,0,-80),dim(490,46),ink,.03),18,gold,1.8)
  card.Name="SupportAnnouncement"
  card.AnchorPoint=Vector2.new(.5,0)
  card.Visible=false
  card.ZIndex=20
- local portrait=round(mk("ImageLabel",card,{Name="Headshot",Size=dim(42,42),Position=dim(8,7),
+ local portrait=round(mk("ImageLabel",card,{Name="Headshot",Size=dim(36,36),Position=dim(7,5),
   BackgroundColor3=hex("294767"),BorderSizePixel=0,
   Image="rbxthumb://type=AvatarHeadShot&id="..pl.UserId.."&w=150&h=150"}),21,gold,1.4)
- local label=text(card,"",dim(59,6),UDim2.new(1,-73,1,-12),17,white)
+ local label=text(card,"",dim(52,3),UDim2.new(1,-65,1,-6),17,white)
  label.Name="Message"
  label.TextScaled=true
  label.RichText=true
@@ -270,24 +270,35 @@ local announceSupport = (function()
  view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
   if card.Visible then card.Position=target() end
  end)
- local serial=0
- return function(amount)
-  serial+=1
-  local id=serial
-  local name=pl.DisplayName:gsub("&","&amp;"):gsub("<","&lt;"):gsub(">","&gt;")
-  label.Text='<font color="#91EDFF">'..name..'</font>님이 <font color="#FFD36C">'..amount..'로벅스</font>를 후원하였습니다!'
+ local queue={}
+ local showing=false
+ local function display(userId,displayName,amount,preview)
+  portrait.Image="rbxthumb://type=AvatarHeadShot&id="..userId.."&w=150&h=150"
+  local name=displayName:gsub("&","&amp;"):gsub("<","&lt;"):gsub(">","&gt;")
+  local prefix=preview and '<font color="#BDD9E9">[미리보기] </font>' or ''
+  label.Text=prefix..'<font color="#91EDFF">'..name..'</font>님이 <font color="#FFD36C">'..amount..'로벅스</font>를 후원하였습니다!'
   local pos=target()
   card.Position=pos-UDim2.fromOffset(0,74)
   card.Visible=true
   ease(card,.32,{Position=pos})
-  task.delay(4,function()
-   if serial~=id then return end
-   ease(card,.26,{Position=pos-UDim2.fromOffset(0,74)})
-   task.wait(.28)
-   if serial==id then card.Visible=false end
-  end)
+  task.wait(5)
+  ease(card,.26,{Position=pos-UDim2.fromOffset(0,74)})
+  task.wait(.28)
+  card.Visible=false
+ end
+ return function(userId,name,amount,preview)
+  if preview and #queue>=3 then return end
+  table.insert(queue,{userId,name,amount,preview})
+  if showing then return end
+  showing=true
+  repeat display(table.unpack(table.remove(queue,1))) until #queue==0
+  showing=false
  end
 end)()
+supportRemote.OnClientEvent:Connect(function(userId,name,amount,preview)
+ if preview and userId==pl.UserId then return end
+ announceSupport(userId,name,amount,preview)
+end)
 local function demoGive(q)
  if not q or q<1 or q>1000000 or q%1~=0 then toast('1~1,000,000 사이의 정수를 입력해 주세요');return end
  award+=q
@@ -295,7 +306,8 @@ local function demoGive(q)
  if tier.title then grant(tier.title) end
  close()
  showSupport(tier)
- announceSupport(q)
+ supportRemote:FireServer(q)
+ task.spawn(announceSupport,pl.UserId,pl.DisplayName,q,true)
 end
 ]==]
 editor:UpdateSourceAsync(client,function(s)
@@ -304,4 +316,76 @@ editor:UpdateSourceAsync(client,function(s)
  assert(s:find("local function demoGive(q)",a,true)<b)
  return s:sub(1,a-1)..replacement..s:sub(b)
 end)
-game:GetService("ChangeHistoryService"):SetWaypoint("Show personal support announcement with avatar")
+local remote=game.ReplicatedStorage:FindFirstChild("LobbySupportNotice") or Instance.new("RemoteEvent")
+assert(remote:IsA("RemoteEvent"))
+remote.Name="LobbySupportNotice"
+remote.Parent=game.ReplicatedStorage
+local server=game.ServerScriptService:FindFirstChild("LobbySupportBroadcast") or Instance.new("Script")
+assert(server:IsA("Script"))
+server.Name="LobbySupportBroadcast"
+local confirmed=server:FindFirstChild("Confirmed") or Instance.new("BindableEvent")
+confirmed.Name="Confirmed"
+confirmed.Parent=server
+server.Source=[==[local messaging=game:GetService("MessagingService")
+local players=game:GetService("Players")
+local http=game:GetService("HttpService")
+local remote=game.ReplicatedStorage:WaitForChild("LobbySupportNotice")
+local studio=game:GetService("RunService"):IsStudio()
+local topic="AurumSupport_v1_"..game.PlaceId..(studio and "_studio" or "_live")
+local seen={}
+local nextPreview={}
+local nextServerPreview=0
+local function validAmount(q)
+ return type(q)=="number" and q>=1 and q<=1000000 and q%1==0
+end
+local function receive(data)
+ if type(data)~="table" or type(data.id)~="string" or seen[data.id]
+  or type(data.userId)~="number" or type(data.name)~="string"
+  or type(data.preview)~="boolean" or not validAmount(data.amount) then return end
+ seen[data.id]=true
+ task.delay(120,function() seen[data.id]=nil end)
+ remote:FireAllClients(data.userId,data.name,data.amount,data.preview)
+end
+local function send(data)
+ receive(data)
+ task.spawn(function()
+  for attempt=1,3 do
+   local ok,err=pcall(messaging.PublishAsync,messaging,topic,data)
+   if ok then return end
+   if attempt==3 then warn("Lobby support delivery failed",err) return end
+   task.wait(attempt*2)
+  end
+ end)
+end
+-- Preview requests cannot supply the sender, claim payment or affect balances.
+remote.OnServerEvent:Connect(function(player,amount)
+ if not validAmount(amount) then return end
+ local now=os.clock()
+ if now<(nextPreview[player] or 0) or now<nextServerPreview then return end
+ nextPreview[player]=now+5
+ nextServerPreview=now+1
+ send({id=http:GenerateGUID(false),userId=player.UserId,name=player.DisplayName,amount=amount,preview=true})
+end)
+players.PlayerRemoving:Connect(function(player) nextPreview[player]=nil end)
+-- Server-only integration point for a future validated donation receipt.
+script.Confirmed.Event:Connect(function(player,amount,purchaseId)
+ if typeof(player)~="Instance" or not player:IsA("Player") or not validAmount(amount)
+  or type(purchaseId)~="string" or purchaseId=="" then return end
+ send({id="paid:"..purchaseId,userId=player.UserId,name=player.DisplayName,amount=amount,preview=false})
+end)
+local delaySeconds=2
+while true do
+ local ok,sub=pcall(messaging.SubscribeAsync,messaging,topic,function(message)
+  receive(message.Data)
+ end)
+ if ok then
+  if studio then script:SetAttribute("Subscribed",true) end
+  break
+ end
+ if studio then script:SetAttribute("SubscriptionError",tostring(sub):sub(1,180)) end
+ task.wait(delaySeconds)
+ delaySeconds=math.min(60,delaySeconds*2)
+end
+]==]
+server.Parent=game.ServerScriptService
+game:GetService("ChangeHistoryService"):SetWaypoint("Relay five-second support notices across lobby servers")
