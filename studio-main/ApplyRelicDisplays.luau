@@ -41,7 +41,9 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
         end
         model.WorldPivot = CFrame.new(model:GetChildren()[1].Position)
         local size = model:GetExtentsSize()
-        model:ScaleTo(math.min(widths[i]/math.max(size.X,size.Z),13/size.Y))
+        local scale = 1.15 * math.min(widths[i]/math.max(size.X,size.Z),13/size.Y)
+        assert(math.max(size.X,size.Z)*scale < 17, name)
+        model:ScaleTo(scale)
         local cf,extent = model:GetBoundingBox()
         local bottom = cf.Position - Vector3.yAxis*extent.Y/2
         local yaw = if pos.Z>0 then math.pi else 0
