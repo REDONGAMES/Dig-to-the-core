@@ -34,7 +34,7 @@ for _,layer in require(shared.MineScale).Palette do
     local variant=materials:FindFirstChild(name) or Instance.new("MaterialVariant")
     variant.Name=name
     variant.BaseMaterial=layer.material
-    variant.ColorMap="rbxasset://textures/ui/InGameMenu/WhiteSquare.png"
+    variant.ColorMap=""
     variant.Parent=materials
 end
 local function createPickaxe()
@@ -342,6 +342,21 @@ end
 
 local tools=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
 local bagNotice={}
+-- Equilateral triangular prism in the struck surface's tangent plane.
+-- The three edge planes and the back face determine actual voxel removal.
+local function triangleCut(normal)
+    local axis=math.abs(normal.Y)>.85 and Vector3.zAxis or Vector3.yAxis
+    local right=axis:Cross(normal).Unit
+    local up=normal:Cross(right)
+    return function(offset,radius)
+        local x,y=offset:Dot(right),offset:Dot(up)
+        local edge=math.max(-y,.5*y+math.abs(x)*.866025404)
+        local side=edge-radius*.83
+        local cap=math.abs(offset:Dot(normal))-radius*.82
+        -- Blend only the boundary voxels to represent partial cuts in the save format.
+        return math.clamp(.5+math.max(side,cap)/3,0,1)
+    end
+end
 local function excavate(m, hit, player, spec)
     local take,commit=hud.BeginDig(player)
     if not take then
@@ -357,7 +372,8 @@ local function excavate(m, hit, player, spec)
     if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y < -DEPTH then return 0 end
     local center = pos-hit.Normal*1.8
     extend(m,math.max(0,-center.Y))
-    local reach=math.max(spec.soil,spec.rock)+4
+    local cut=triangleCut(hit.Normal)
+    local reach=math.max(spec.soil,spec.rock)*1.86+4
     local delta = V(reach,reach,reach)
     local region = Region3.new(center-delta,center+delta):ExpandToGrid(4)
     local origin = region.CFrame.Position-region.Size/2
@@ -376,7 +392,13 @@ local function excavate(m, hit, player, spec)
                     local key=liquid and "Terrain_Liquid" or resourceBySlot[cells.SolidMaterialIndex[x][y][z]]
                     if not key then continue end
                     local radius=key=="Terrain_Soil" and spec.soil or spec.rock
-                    local target=math.clamp(((point-center).Magnitude-radius)/4,0,old)
+                    local offset=point-center
+                    local target
+                    if liquid then
+                        target=math.clamp((offset.Magnitude-radius)/4,0,old)
+                    else
+                        target=math.max(0,old-(1-cut(offset,radius)))
+                    end
                     local before=math.round(old*255)
                     local removed=take(key,before-math.round(target*255))
                     if removed==0 then continue end

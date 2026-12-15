@@ -72,7 +72,7 @@ local function tint(color,rng)
 end
 -- Each 32-stud chunk reads one extra voxel on every side. Shared corners
 -- have identical samples and projection, even across chunk boundaries.
-local function rebuild(chunk,site,origin)
+local function rebuild(chunk,site,origin,detail)
  local region=Region3.new(origin-V(4,4,4),origin+V(36,36,36))
  local data=terrain:ReadVoxelChannels(region,4,{"SolidOccupancy","SolidMaterialIndex"})
  local density=data.SolidOccupancy
@@ -88,9 +88,10 @@ local function rebuild(chunk,site,origin)
   end
  end
  local key=buffer.tostring(signature)
- if key==chunk.key then return end
+ if key==chunk.key and chunk.detail==detail then return end
+ chunk.detail=detail
  chunk.used=0
- local corners={}
+ local corners, normals, grid={},{},{}
  local function corner(v)
   if corners[v] then return corners[v] end
   local pos=origin+(v-V(2,2,2))*4
@@ -116,8 +117,39 @@ local function rebuild(chunk,site,origin)
    point+=V(rng:NextNumber(-.46,.46),rng:NextNumber(-.035,.035),rng:NextNumber(-.46,.46))
   end
   point=V(math.clamp(point.X,site.X-74.8,site.X+74.8),math.min(.13,point.Y),math.clamp(point.Z,site.Z-74.8,site.Z+74.8))
+  grid[point]=v
+  normals[point]=n
   corners[v]=point
   return point
+ end
+ -- Curved faces need extra samples where a single chord cuts through the ground.
+ local midpoints={}
+ local function project(p,n)
+  if n.Magnitude<.01 then return p end
+  n=n.Unit
+  local hit=workspace:Raycast(p+n*2,-n*4,params)
+  if not hit or hit.Normal:Dot(n)<.3 then return p end
+  local shift=math.clamp((hit.Position-p):Dot(n)+.19,-.75,1.15)
+  local q=p+n*shift
+  return V(math.clamp(q.X,site.X-74.8,site.X+74.8),math.min(.13,q.Y),math.clamp(q.Z,site.Z-74.8,site.Z+74.8))
+ end
+ local function edge(a,b,m,color,rng)
+  -- Both faces sharing this edge use the same subdivision, including at chunk seams.
+  local u,v=grid[a],grid[b]
+  local seam=(u.X==v.X and (u.X==2 or u.X==10)) or (u.Y==v.Y and (u.Y==2 or u.Y==10)) or (u.Z==v.Z and (u.Z==2 or u.Z==10))
+  if not seam and math.min(a.Y,b.Y)<-.05 and (math.abs(a.Y-b.Y)>.55 or (a-b).Magnitude>4.8 or normals[a]:Dot(normals[b])<.86) then
+   local row=midpoints[a]
+   local half=row and row[b] or (midpoints[b] and midpoints[b][a])
+   if not half then
+    half=project((a+b)*.5,normals[a]+normals[b])
+    if not row then row={} midpoints[a]=row end
+    row[b]=half
+   end
+   triangle(chunk,a,half,m,tint(color,rng))
+   triangle(chunk,half,b,m,tint(color,rng))
+  else
+   triangle(chunk,a,b,m,tint(color,rng))
+  end
  end
  for x=2,9 do
   for y=2,9 do
@@ -145,7 +177,13 @@ local function rebuild(chunk,site,origin)
       slotColors[slot]=colors[terrain:GetMaterialSlot(slot)]
      end
      local color=slotColors[slot] or Color3.fromHex(layer.hex)
-     if (a-e).Magnitude+rng:NextNumber(-.9,.9)<(b-c).Magnitude then
+     if detail and (math.min(a.Y,b.Y,c.Y,e.Y)<-.05 or math.max((a-e).Magnitude,(b-c).Magnitude)>6.6) then
+      local m=project((a+b+c+e)*.25,normals[a]+normals[b]+normals[c]+normals[e])
+      edge(a,b,m,color,rng)
+      edge(b,e,m,color,rng)
+      edge(e,c,m,color,rng)
+      edge(c,a,m,color,rng)
+     elseif (a-e).Magnitude+rng:NextNumber(-.9,.9)<(b-c).Magnitude then
       triangle(chunk,a,b,e,tint(color,rng))
       triangle(chunk,a,e,c,tint(color,rng))
      else
@@ -206,7 +244,8 @@ local function update()
  for _,entry in queue do
   if active~=player:GetAttribute("Site") then break end
   local chunk,origin,distance=entry[1],entry[2],entry[3]
-  rebuild(chunk,site,origin)
+  local detail=distance<(if chunk.detail then 42 else 35)
+  rebuild(chunk,site,origin,detail)
   chunk.next=os.clock()+(if distance<=44 then .095 else .75)
   if os.clock()-start>.003 then
    run.Heartbeat:Wait()
