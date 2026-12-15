@@ -32,7 +32,7 @@ end
 local function checkProps()
 local a=workspace.Core52 local V=Vector3.new local t={} local r=RaycastParams.new() r.RespectCanCollide=true r.FilterType=Enum.RaycastFilterType.Include
 local n,m=0,0
-for _,p in a:GetDescendants() do if p:IsA("BasePart") and (p.Name:match("^R%d%d[A-C]$") or p.Name=="Titan_Bit" or p.Name=="Trunk collider" or p.Parent==a.SolidScenery or p.Name=="Fence collider" or p.Name=="Shop footprint" or p.Name=="Cabinet collider") then
+for _,p in a:GetDescendants() do if p:IsA("BasePart") and (p.Name:match("^R%d%d[A-C]$") or p.Name=="Auger" and p:FindFirstAncestor("VerticalExcavator1") or p.Name=="Trunk collider" or p.Parent==a.SolidScenery or p.Name=="Fence collider" or p.Name=="Shop footprint" or p.Name=="Cabinet collider") then
  r.FilterDescendantsInstances={p}
  local key=p.Name:match("^R%d%d") and "Relic" or p.Name
  local hit=false

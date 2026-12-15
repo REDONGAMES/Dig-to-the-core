@@ -42,7 +42,7 @@ for _,p in core:GetDescendants() do
  if p:IsA("MeshPart") then
   if name:match("^R%d%d[ABC]$") and p.Parent.Name:match("^%d%d_") then
    solid(p,"Relic")
-  elseif name:match("^Titan_") and p:FindFirstAncestor("VerticalExcavator1") then
+  elseif p:FindFirstAncestor("VerticalExcavator1") then
    solid(p,"Excavator")
   elseif name=="Sandstone" and p:IsDescendantOf(core["Oasis Transit"]) then
    precise(p,"TunnelRock")
@@ -62,7 +62,7 @@ for _,p in core:GetDescendants() do
  end
 end
 for _,q in templates do q:Destroy() end
-assert(counts.Relic==72 and counts.Excavator==32 and counts.TunnelRock==4 and counts.GateStone==16,
+assert(counts.Relic==72 and counts.Excavator==28 and counts.TunnelRock==4 and counts.GateStone==16,
  "Check current mine assets before installing")
 if previous then previous:Destroy() end
 for _,p in direct do
