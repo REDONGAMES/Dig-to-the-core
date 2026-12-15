@@ -312,6 +312,65 @@ task.spawn(function()
     end
 end)
 
+-- Sweep the server's last observed fall segment, including skipped replication frames.
+-- Only solid terrain stops the sweep. Water stays swimmable and the open shaft stays open.
+local solidRay=RaycastParams.new()
+solidRay.FilterType=Enum.RaycastFilterType.Include
+solidRay.FilterDescendantsInstances={terrain}
+solidRay.IgnoreWater=true
+local falling={}
+local function protectLanding(player)
+    local m=mines[player:GetAttribute("Site")]
+    local ch=player.Character
+    local root=ch and ch:FindFirstChild("HumanoidRootPart")
+    local prev=falling[player]
+    if not root or not m or not m.ready or m.owner~=hud.Host(player) then
+        falling[player]=nil
+        return
+    end
+    local pos=root.Position
+    if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y>16 then
+        falling[player]=nil
+        return
+    end
+    if not prev or prev.root~=root or prev.mine~=m then
+        prev={root=root,mine=m,pos=pos}
+        falling[player]=prev
+    end
+    local delta=pos-prev.pos
+    local hit
+    if delta.Y < -1 and delta.Magnitude<15000 then
+        hit=workspace:Raycast(prev.pos,delta,solidRay)
+    end
+    prev.pos=pos
+    if not hit and -pos.Y>m.loaded+2 and m.loaded<DEPTH then
+        -- Recover a character already below the loaded terrain after spawning or reconnecting.
+        local from=V(pos.X,-math.max(0,m.loaded-256),pos.Z)
+        hit=workspace:Raycast(from,-Vector3.yAxis*260,solidRay)
+        if not hit then
+            local surface=rules and rules.surfaceCFrame(m.plot)
+            if not surface then return end
+            ch:PivotTo(surface)
+            root.AssemblyLinearVelocity=Vector3.zero
+            root.AssemblyAngularVelocity=Vector3.zero
+            falling[player]=nil
+            return
+        end
+    end
+    if not hit or hit.Normal.Y<=0 or pos.Y>hit.Position.Y then return end
+    local hum=ch:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.Health<=0 or hum.SeatPart then return end
+    local safe=hit.Position+Vector3.yAxis*math.max(3.5,hum.HipHeight+root.Size.Y*.5+.5)
+    ch:PivotTo(ch:GetPivot()+(safe-pos))
+    root.AssemblyLinearVelocity=Vector3.zero
+    root.AssemblyAngularVelocity=Vector3.zero
+    prev.pos=safe
+end
+game:GetService("RunService").Heartbeat:Connect(function()
+    for _,player in Players:GetPlayers() do protectLanding(player) end
+end)
+Players.PlayerRemoving:Connect(function(player) falling[player]=nil end)
+
 -- Swimmers can cross the liquid without swinging. Prefetch only from loaded cells.
 task.spawn(function()
     while task.wait(.25) do
@@ -1088,6 +1147,28 @@ local mouse = player:GetMouse()
 local layers=game.ReplicatedStorage:WaitForChild("MineScale")
 local scale=require(layers)
 local terrain=workspace.Terrain
+-- Preserve long free falls, but approach terrain at a speed the character solver can resolve.
+local landingRay=RaycastParams.new()
+landingRay.FilterType=Enum.RaycastFilterType.Include
+landingRay.FilterDescendantsInstances={terrain}
+game:GetService("RunService").PreSimulation:Connect(function(dt)
+    local ch=player.Character
+    local root=ch and ch:FindFirstChild("HumanoidRootPart")
+    if not root or root.Anchored or not player:GetAttribute("Site") then return end
+    local v=root.AssemblyLinearVelocity
+    if v.Y>=-80 or root.Position.Y>8 then return end
+    local hum=ch:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.Health<=0 or hum.SeatPart then return end
+    local p=root.Position
+    local step=math.max(dt,1/30)
+    local reach=math.min(15000,math.max(128,-v.Y*math.max(.28,step*3)))
+    local hit=workspace:Raycast(p,-Vector3.yAxis*reach,landingRay)
+    local distance=hit and hit.Distance or p.Y+scale.Studs
+    if distance>reach then return end
+    local limit=math.max(72,(distance-3)/math.max(.20,step*2))
+    if -v.Y>limit then root.AssemblyLinearVelocity=Vector3.new(v.X,-limit,v.Z) end
+end)
+
 -- Some renderers use the base tint even for custom terrain slots.
 -- Mirror it only while visiting a mine and restore the prior map palette on exit.
 local waterDefaults
