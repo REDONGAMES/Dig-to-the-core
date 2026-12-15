@@ -13,6 +13,7 @@ api.ToolAction(p,"toolBuy","Spade")
 assert(not state().Tools.levels.Spade and state().Coins==0)
 api.ChangeCurrency(p,"Coins",2000)
 local balance=2000
+assert(state().Tools.slots[1]=="Master" and not api.SelectSlot(p,2))
 for row,track in catalog.tracks do
  for i=2,#track do
   api.ToolAction(p,"toolBuy",track[i])
@@ -20,8 +21,14 @@ for row,track in catalog.tracks do
  end
  assert(catalog.offer(state().Tools.levels,row)==track[1])
 end
+api.ToolAction(p,"toolBuy","Drill")
+balance-=catalog.tools.Drill.cost
+assert(state().Tools.slots[2]=="Drill")
+assert(api.SelectSlot(p,1) and api.ActiveTool(p)=="Master")
 for _,id in catalog.order do
- if id~="Master" then
+ if id=="Drill" then
+  assert(api.SelectSlot(p,2))
+ elseif id~="Master" then
   api.ToolAction(p,"toolBuy",id)
   local item=catalog.tools[id]
   assert(catalog.offer(state().Tools.levels,item.row)==catalog.tracks[item.row][item.stage+1])
@@ -47,5 +54,11 @@ for tier,cost in catalog.bagPrices do
 end
 api.ToolAction(p,"toolEquip","Master")
 assert(state().Tools.active=="Master" and state().Coins==balance)
+local slots=state().Tools.slots
+assert(#slots==10 and slots[2]=="Drill" and slots[3]=="Spade")
+for i,key in ipairs(slots) do
+ assert(api.SelectSlot(p,i) and api.ActiveTool(p)==key)
+end
+assert(not api.SelectSlot(p,11) and state().Coins==balance)
 api.save(p,true)
 return "Workshop checks passed"

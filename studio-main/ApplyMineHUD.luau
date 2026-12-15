@@ -14,7 +14,15 @@ local function stage(parent, class, name, source)
     local item = current or Instance.new(class)
     if not current then item.Name = name end
     table.insert(pending, function()
-        if source and normalized(item.Source) ~= normalized(source) then item.Source = source end
+        if source and normalized(item.Source) ~= normalized(source) then
+            -- FirstHUD exceeds the direct Source assignment limit.
+            if #source >= 200000 then
+                if not current then item.Enabled = false item.Parent = parent end
+                game:GetService("ScriptEditorService"):UpdateSourceAsync(item, function() return source end)
+            else
+                item.Source = source
+            end
+        end
         if item:IsA("BaseScript") then item.Enabled = true end
         if not current then item.Parent = parent end
     end)
@@ -310,6 +318,22 @@ local shop=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
 local function startingTools()
  return {active="Master",levels={Master=1}}
 end
+-- Older profiles only have levels. Retain existing assignments and append missing gear.
+local function restoreSlots(gear)
+ local slots={"Master"}
+ local seen={Master=true}
+ local function add(id)
+  if shop.tools[id] and gear.levels[id] and not seen[id] then
+   table.insert(slots,id)
+   seen[id]=true
+  end
+ end
+ if type(gear.slots)=="table" then
+  for _,id in ipairs(gear.slots) do add(id) end
+ end
+ for _,id in shop.order do add(id) end
+ gear.slots=slots
+end
 local function validTools(tools)
  if type(tools)~="table" or type(tools.levels)~="table" or not shop.tools[tools.active]
   or not tools.levels[tools.active] or not tools.levels.Master then return false end
@@ -367,6 +391,7 @@ function api.load(pl)
  data.Tools=data.Tools or startingTools()
  -- Steel predates the entry-level pickaxe.
  if data.Tools.levels.Steel and not data.Tools.levels.Pick then data.Tools.levels.Pick=1 end
+ restoreSlots(data.Tools)
  data.TerrainRemainder=data.TerrainRemainder or {}
  data.BestDepth=data.BestDepth or 0
  if game:GetService("RunService"):IsStudio() and not persistent and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
@@ -495,11 +520,23 @@ function api.ToolAction(pl,op,id,expected)
  d.Coins-=cost
  if op=="bagUpgrade" then d.Bag+=1
  else
+  if op=="toolBuy" then table.insert(gear.slots,id) end
   if op~="toolEquip" then gear.levels[id]=lv+1 end
   gear.active=id
  end
  sync(pl)
  return message
+end
+function api.SelectSlot(pl,slot)
+ local d=get(pl)
+ if not d then return false end
+ local id=d.Tools.slots[slot]
+ if not id or not d.Tools.levels[id] then return false end
+ if id~=d.Tools.active then
+  d.Tools.active=id
+  sync(pl)
+ end
+ return true
 end
 function api.ActiveTool(pl)
  local d=get(pl)
@@ -661,7 +698,7 @@ Teleport.TeleportInitFailed:Connect(function(pl,_,_,id)
  if id==config.LobbyPlaceId and travelling[pl] then fail(pl) end
 end)
 -- Appraiser interaction is separate from the Robux shop.
-local counters,workshops={},{}
+local counters,workshops,nextSwitch={},{},{}
 local function atCounter(pl,root)
  local character=pl.Character
  local body=character and character:FindFirstChild("HumanoidRootPart")
@@ -717,6 +754,21 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
 end
 remote.OnServerEvent:Connect(function(pl,op,id,expected)
  if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] then return end
+ if op=="quickSlot" then
+  if type(id)~="number" or id%1~=0 or id<1 or id>10 then return end
+  local ch=pl.Character
+  local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+  if not hum or hum.Health<=0 or os.clock()<(nextSwitch[pl] or 0) then return end
+  nextSwitch[pl]=os.clock()+.05
+  if not api.SelectSlot(pl,id) then return end
+  local bag=pl:FindFirstChildOfClass("Backpack")
+  if bag then
+   for _,tool in bag:GetChildren() do
+    if tool:IsA("Tool") and tool:GetAttribute("MasterDig") then hum:EquipTool(tool) break end
+   end
+  end
+  return
+ end
  if os.clock()<(limits[pl] or 0) then return end
  limits[pl]=os.clock()+.22
  if op=="equip" and type(id)=="string" and #id<=8 then
@@ -751,7 +803,7 @@ end)
 Players.PlayerAdded:Connect(api.load)
 for _,pl in Players:GetPlayers() do task.spawn(api.load,pl) end
 Players.PlayerRemoving:Connect(function(pl)
- workshops[pl]=nil counters[pl]=nil states[pl]=nil limits[pl]=nil travelling[pl]=nil api.save(pl,true)
+ nextSwitch[pl]=nil workshops[pl]=nil counters[pl]=nil states[pl]=nil limits[pl]=nil travelling[pl]=nil api.save(pl,true)
 end)
 task.spawn(function()
  while task.wait(40) do for _,p in Players:GetPlayers() do task.spawn(api.save,p,false) end end
@@ -1696,31 +1748,8 @@ end
 
 local equipment
 local workshop=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
-local function workshopPanel()
- local shop=workshop
- local gear=equipment
- if not gear then return end
- local id=gear.active
- local lv=gear.levels[id]
- local spec=shop.tools[id]
- local ink,white,teal,gold="172E4F","FFFFFF","107D76","FFCC46"
- local W,H=578,374
- local z=math.min(1.17,(w-18)/W,(h-18)/H)
- local a=btn(canvas,"Dialog",math.floor((w-W*z)/2),math.floor((h-H*z)/2),W,H,function()end)
- a.ZIndex=6
- obj("UIScale",a,{Scale=z})
- rect(a,0,4,W,H-4,"0B1D36",23)
- rect(a,0,0,W,H-5,ink,23)
- rect(a,4,4,W-8,H-13,"3468A2",19)
- rect(a,10,62,W-20,H-78,"E7F2FC",13)
- local function label(s,x,y,bw,bh,size,c)
-  local l=text(a,s,x,y,bw,bh,size,c or ink)
-  l.TextXAlignment=Enum.TextXAlignment.Left
-  l.TextScaled=true
-  obj("UITextSizeConstraint",l,{MaxTextSize=size,MinTextSize=8})
-  return l
- end
- local function toolIcon(kind,x,y)
+local function toolIcon(a,kind,x,y)
+  local shop,ink,gold=workshop,"172E4F","FFCC46"
   local row=shop.tools[kind].row
   local blue=row==2
   local spade=row==1
@@ -1748,6 +1777,67 @@ local function workshopPanel()
    rect(g,20,7,5,9,gold,2)
   end
  end
+local function selectSlot(slot)
+ if not equipment or not ui.Enabled or modal or input:GetFocusedTextBox() then return end
+ local id=equipment.slots[slot]
+ if id then remote:FireServer("quickSlot",slot) end
+end
+local numericKeys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,
+ Enum.KeyCode.Five,Enum.KeyCode.Six,Enum.KeyCode.Seven,Enum.KeyCode.Eight,Enum.KeyCode.Nine,Enum.KeyCode.Zero}
+input.InputBegan:Connect(function(key,processed)
+ if processed or key.UserInputType~=Enum.UserInputType.Keyboard then return end
+ local slot=table.find(numericKeys,key.KeyCode)
+ if slot then selectSlot(slot) end
+end)
+local function hotbar()
+ if not equipment or not equipment.slots or modal then return end
+ local count=#equipment.slots
+ local span=compact and (portrait and w-20 or w-264) or w-900
+ local zoom=math.min(compact and .82 or 1,math.max(250,span)/(count*70))
+ local y=h-(portrait and 140 or compact and 132 or 85)
+ local bar=group(canvas,math.floor((w-count*70*zoom)/2),y,zoom)
+ bar.Name="ToolSlots"
+ for slot,id in ipairs(equipment.slots) do
+  local active=equipment.active==id
+  local b=btn(bar,"Slot"..slot,(slot-1)*70,0,65,68,function() selectSlot(slot) end)
+  local edge=active and "FFCE4B" or "526C89"
+  rect(b,0,2,65,67,"0B1A31",11)
+  rect(b,0,0,65,66,edge,11)
+  rect(b,3,3,59,60,active and "493A29" or "192F4A",9)
+  toolIcon(b,id,11,4)
+  rect(b,1,1,20,20,edge,6)
+  text(b,tostring(slot%10),1,1,20,20,15,active and "182A44" or "FFFFFF")
+  local caption=text(b,workshop.tools[id].name,3,47,59,16,12,active and "FFE28B" or "FFFFFF")
+  caption.TextScaled=true
+  obj("UITextSizeConstraint",caption,{MaxTextSize=12,MinTextSize=7})
+  b:SetAttribute("Equipped",active)
+ end
+end
+local function workshopPanel()
+ local shop=workshop
+ local gear=equipment
+ if not gear then return end
+ local id=gear.active
+ local lv=gear.levels[id]
+ local spec=shop.tools[id]
+ local ink,white,teal,gold="172E4F","FFFFFF","107D76","FFCC46"
+ local W,H=578,374
+ local z=math.min(1.17,(w-18)/W,(h-18)/H)
+ local a=btn(canvas,"Dialog",math.floor((w-W*z)/2),math.floor((h-H*z)/2),W,H,function()end)
+ a.ZIndex=6
+ obj("UIScale",a,{Scale=z})
+ rect(a,0,4,W,H-4,"0B1D36",23)
+ rect(a,0,0,W,H-5,ink,23)
+ rect(a,4,4,W-8,H-13,"3468A2",19)
+ rect(a,10,62,W-20,H-78,"E7F2FC",13)
+ local function label(s,x,y,bw,bh,size,c)
+  local l=text(a,s,x,y,bw,bh,size,c or ink)
+  l.TextXAlignment=Enum.TextXAlignment.Left
+  l.TextScaled=true
+  obj("UITextSizeConstraint",l,{MaxTextSize=size,MinTextSize=8})
+  return l
+ end
+
  local function action(key,title,x,y,bw,op,item,version,cost)
   local b=btn(a,key,x,y,bw,37,function()
    if op then remote:FireServer(op,item,version) end
@@ -1765,10 +1855,7 @@ local function workshopPanel()
  rect(close,0,2,42,40,ink,12);rect(close,2,1,38,36,"FA5366",10)
  for _,r in {-45,45} do rect(close,10,16,22,5,white,2,r) end
  label("업그레이드",26,68,118,31,18,"205187")
- local owned={}
- for _,key in ipairs(shop.order) do
-  if gear.levels[key] then table.insert(owned,key) end
- end
+ local owned=gear.slots
  if #owned>1 then
   local pos=table.find(owned,id)
   local function cycle(dir,x)
@@ -1784,7 +1871,7 @@ local function workshopPanel()
  end
  label("도구 구매",282,68,255,31,18,"205187")
  rect(a,23,101,236,125,white,12)
- toolIcon(id,34,112)
+ toolIcon(a,id,34,112)
  label(spec.name,87,110,160,24,16)
  label("장착 중   Lv."..lv,87,134,160,20,13,teal)
  local cost=shop.upgrades[lv]
@@ -1802,7 +1889,7 @@ local function workshopPanel()
   local item=shop.tools[key]
   local y=101+75*(row-1)
   rect(a,273,y,281,69,white,12)
-  toolIcon(key,282,y+12)
+  toolIcon(a,key,282,y+12)
   label(item.name,334,y+7,116,24,15).Name="Offer"..row
   local stat=if row==1 then "흙 반경 "..item.soil.."스터드"
    elseif row==2 then "암석 반경 "..item.rock.."스터드"
@@ -2158,11 +2245,21 @@ draw=function()
   flag=nil;popup();return
  end
  wallet(compact and 10 or 18,1);wallet(compact and 191 or 201,2)
- sides();vitals();depthGauge()
+ sides();vitals();depthGauge();hotbar()
  prev=nil;update()
  if modal then popup() end
 end
+local starterGui=game:GetService("StarterGui")
+local hidBackpack=false
 local function sync()
+ local site=me:GetAttribute("Site")
+ if site and starterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Backpack) then
+  starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false)
+  hidBackpack=true
+ elseif not site and hidBackpack then
+  starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,true)
+  hidBackpack=false
+ end
  ui.Enabled=me:GetAttribute("Site")~=nil and me:GetAttribute("HUD16State")~=nil~=nil
  if ui.Enabled and ui.AbsoluteSize.X>0 and ui.AbsoluteSize.Y>0 then draw() end
 end
