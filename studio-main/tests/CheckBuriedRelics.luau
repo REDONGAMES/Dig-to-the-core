@@ -20,7 +20,7 @@ for seed=1,12 do
     assert(math.max(q.X,q.Y,q.Z)>2.49,e.artifact.." overlap "..seed)
    end
   end
-  archive.mark(m.archive,i,e.cell,true)
+  archive.mark(m.archive,i,e.cell,true,true)
   m.layouts[i]=nil
   local nextList=d.generate(m,i)
   d.restore(m,nextList,i)

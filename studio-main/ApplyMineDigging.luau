@@ -773,7 +773,8 @@ local function updateGallery(m)
     if not m.exhibits then return end
     local raw=m.owner and m.owner:GetAttribute("HUD16State")
     m.owned=raw and game:GetService("HttpService"):JSONDecode(raw).Relics or {}
-    for id in m.exhibits do exhibit(m,id,m.owned[id]==true) end
+    -- Only the archive's manual recovery flag can unlock an exhibit.
+    for id in m.exhibits do exhibit(m,id,false) end
 end
 
 function M.init(m)
@@ -932,30 +933,10 @@ function M.restore(m,list,index)
             if state==3 then
                 e.collected=true
                 exhibit(m,e.artifact,true)
-            elseif state==2 and (not m.owned or m.owned[e.artifact]) then
-                -- Legacy automatic pickups stay visible without a second reward.
-                e.collected=true
-                if m.owned then
-                    render(m,e,index)
-                    e.model:SetAttribute("AlreadyCollected",true)
-                    local tag=Instance.new("BillboardGui")
-                    tag.Name="Collected"
-                    tag.Adornee=e.model:FindFirstChildWhichIsA("BasePart")
-                    tag.Size=UDim2.fromOffset(260,32)
-                    tag.StudsOffsetWorldSpace=Vector3.new(0,e.half.Y+3,0)
-                    tag.MaxDistance=235
-                    tag.AlwaysOnTop=true
-                    local label=Instance.new("TextLabel")
-                    label.Size=UDim2.fromScale(1,1)
-                    label.BackgroundTransparency=1
-                    label.TextColor3=Color3.fromRGB(255,219,115)
-                    label.TextStrokeTransparency=.25
-                    label.TextSize=18
-                    label.Text=e.label.." · 획득 완료"
-                    label.Parent=tag
-                    tag.Parent=e.model
-                end
             else
+                -- Old automatic rewards remain in inventory. Recover the model once
+                -- to unlock the pedestal without granting the item again.
+                e.previouslyGranted=state==2 and m.owned and m.owned[e.artifact]==true
                 render(m,e,index)
             end
         elseif state==2 then e.collected=true
@@ -996,7 +977,11 @@ local function uncovered(e,origin)
 end
 
 local function award(m,e,index,player)
-    if not hud.Collect(player,e) then return end
+    if e.previouslyGranted then
+        e.collected=true
+    elseif not hud.Collect(player,e) then
+        return
+    end
     if m.archive then archive.mark(m.archive,index,e.cell,true,e.template~=nil) end
     if e.model then e.model:Destroy() e.model=nil end
     discovery:FireClient(player,e.name,e.pos)
@@ -1025,7 +1010,7 @@ local function offer(m,e,index)
     local model=e.model
     local prompt=Instance.new("ProximityPrompt")
     prompt.Name="RecoverRelic"
-    prompt.ActionText="유물 회수"
+    prompt.ActionText=e.previouslyGranted and "전시용 회수" or "유물 회수"
     prompt.ObjectText=e.label
     prompt.HoldDuration=.35
     prompt.RequiresLineOfSight=false
