@@ -1089,11 +1089,10 @@ local total=scaleDepth.Studs
 local zones={}
 for i,layer in ipairs(scaleDepth.Layers) do zones[i]={layer.bottom,layer.name,layer.hex} end
 local function zone(m)
- for _,v in ipairs(zones) do if m<=v[1] then return v[2] end end
- return "내핵"
+ return scaleDepth.layerAt(m).name
 end
 local layerText
-local best=0
+local best,currentDepth=0,0
 local coins,gems,ores=0,0,{}
 local lastClick=-1
 local tier,heat=1,0
@@ -1677,7 +1676,7 @@ local function depthGauge()
  dot(flag,0,-6,66,DARK);dot(flag,3,-3,60,"49707A");dot(flag,5,-1,56,NAVY)
  depthText=text(flag,"0",2,5,62,29,17,WHITE)
  layerText=text(flag,"지각 km",3,30,60,18,11,CYAN)
- layerText.Name="BestLayer"
+ layerText.Name="CurrentLayer"
  portraitMarker(flag)
 end
 local recipes=require(game.ReplicatedStorage:WaitForChild("RelicRecipes"))
@@ -2399,40 +2398,52 @@ local function popup()
   rect(globe,75,15,4,62,DARK,1)
   local pin=rect(globe,70,8,14,14)
   rect(pin,0,0,14,14,DARK,2,45);rect(pin,3,3,8,8,CYAN,1,45)
-  local recordTitle=text(a,"최대 굴착 깊이",184,75,219,26,15,"C2D5D9")
+  local locationTitle=text(a,"현재 깊이",184,75,219,26,15,"C2D5D9")
   local depth=text(a,"",184,99,219,44,29)
   rect(a,201,153,185,14,DARK,6)
   local fill=rect(a,204,156,1,8,CYAN,4)
   local ratio=text(a,"",184,172,219,27,15,CYAN)
   local remain=text(a,"",184,201,219,26,15)
   refreshCore=function(f)
-   pin.Position=off(70,8+62*f)
-   recordTitle.Text="최대 굴착 깊이  ·  "..zone(best)
-   depth.Text=scaleDepth.format(best).." km"
-   ratio.Text="진행도  "..percentText.Text
+   pin.Position=off(70,8+62*currentDepth/total)
+   locationTitle.Text="현재 깊이  ·  "..zone(currentDepth)
+   depth.Text=scaleDepth.format(currentDepth).." km"
+   ratio.Text="최대 진행도  "..percentText.Text
    fill.Visible=f>0;fill.Size=off(179*f,8)
-   remain.Text=best>=total and "지구 중심 도착" or "중심까지 "..scaleDepth.format(total-best).." km"
+   remain.Text=currentDepth>=total and "지구 중심 도착" or "중심까지 "..scaleDepth.format(total-currentDepth).." km"
   end
   refreshCore(percent)
  end
 end
 
 local function distance()
+ -- All plots share the same surface. Track feet even when visiting a friend's plot.
+ local char=me.Character
+ local body=char and char:FindFirstChild("HumanoidRootPart")
+ local hum=char and char:FindFirstChildOfClass("Humanoid")
+ local sites=workspace:FindFirstChild("Core52")
+ local plot=sites and sites:FindFirstChild(me:GetAttribute("Site") or "")
+ local pad=plot and plot:FindFirstChild("DigSite")
+ if body and hum and pad then
+  local feet=body.Position.Y-body.Size.Y/2-hum.HipHeight-(hum.RigType==Enum.HumanoidRigType.R6 and 2 or 0)
+  return math.floor(pad.Position.Y+pad.Size.Y/2-feet+.5)
+ end
  return me:GetAttribute("DTCDepth") or 0
 end
 local function update()
  if not flag then return end
  local d=math.clamp(distance(),0,total)
  local record=math.clamp(me:GetAttribute("BestDigDepth") or 0,0,total)
- if prev~=record then
+ if prev~=record or currentDepth~=d then
+  currentDepth=d
   best=record
   prev=record
   local pct=math.clamp(best/total,0,1)
-  flag.Position=off(-80,-9+trackLength*pct)
+  flag.Position=off(-80,-9+trackLength*currentDepth/total)
   progressFill.Size=off(130*pct,8);progressFill.Visible=pct>0
-  depthText.Name="BestKilometers" percentText.Name="BestPercent"
-  depthText.Text=scaleDepth.format(best)
-  layerText.Text=zone(best).." km"
+  depthText.Name="CurrentKilometers" percentText.Name="BestPercent"
+  depthText.Text=scaleDepth.format(currentDepth)
+  layerText.Text=zone(currentDepth).." km"
   depthText.TextSize=#depthText.Text>=7 and 12 or #depthText.Text>=6 and 14 or 17
   if #depthText.Text>=8 then depthText.TextSize=11 end
   percentText.Text=pct==0 and "0%" or pct>=1 and "100%" or pct<.0001 and "<0.01%" or string.format("%.2f%%",math.min(9999,math.round(best*10000/total))/100)
