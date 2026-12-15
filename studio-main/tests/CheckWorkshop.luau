@@ -37,6 +37,7 @@ for _,id in catalog.order do
  end
  assert(state().Coins==balance and api.ActiveTool(p)==id)
  for lv,cost in catalog.upgrades do
+  if lv<state().Tools.levels[id] then continue end
   api.ToolAction(p,"toolUpgrade",id,lv)
   api.ToolAction(p,"toolUpgrade",id,lv)
   balance-=cost
@@ -55,10 +56,21 @@ end
 api.ToolAction(p,"toolEquip","Master")
 assert(state().Tools.active=="Master" and state().Coins==balance)
 local slots=state().Tools.slots
-assert(#slots==10 and slots[2]=="Drill" and slots[3]=="Spade")
+assert(#slots==4 and slots[2]=="CoreDrill" and slots[3]=="PowerSpade" and slots[4]=="DiamondPick")
+for _,old in {"Drill","TurboDrill","Spade","LargeSpade","Pick","Steel"} do
+ assert(not state().Tools.levels[old])
+ assert(not api.ToolAction(p,"toolEquip",old))
+ assert(not api.ToolAction(p,"toolBuy",old))
+end
+local legacy={active="Pick",slots={"Master","Pick","Drill","Steel","TurboDrill","Spade"},
+ levels={Master=1,Pick=4,Steel=2,Drill=2,TurboDrill=3,Spade=1}}
+catalog.normalize(legacy)
+assert(table.concat(legacy.slots,",")=="Master,Steel,TurboDrill,Spade")
+assert(legacy.active=="Steel" and legacy.levels.Steel==4 and not legacy.levels.Pick)
+assert(catalog.offer(legacy.levels,2)=="DiamondPick")
 for i,key in ipairs(slots) do
  assert(api.SelectSlot(p,i) and api.ActiveTool(p)==key)
 end
-assert(not api.SelectSlot(p,11) and state().Coins==balance)
+assert(not api.SelectSlot(p,5) and state().Coins==balance)
 api.save(p,true)
 return "Workshop checks passed"

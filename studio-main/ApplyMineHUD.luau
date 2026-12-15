@@ -62,9 +62,38 @@ for row,track in ipairs(shop.tracks) do
 end
 function shop.offer(levels,row)
  local track=shop.tracks[row]
- for _,id in ipairs(track) do
-  if not levels[id] then return id end
+ for i=#track,1,-1 do
+  if levels[track[i]] then return track[i+1] end
  end
+ return track[1]
+end
+-- Keep the first slot of each family, its highest model and its best upgrade.
+function shop.normalize(gear)
+ local levels={Master=gear.levels.Master}
+ local best={}
+ for row,track in ipairs(shop.tracks) do
+  local level=0
+  for _,id in ipairs(track) do
+   if gear.levels[id] then
+    best[row]=id
+    level=math.max(level,gear.levels[id])
+   end
+  end
+  if best[row] then levels[best[row]]=level end
+ end
+ local slots={"Master"}
+ local function add(id)
+  local item=shop.tools[id]
+  local owned=item and best[item.row]
+  if owned and not table.find(slots,owned) then table.insert(slots,owned) end
+ end
+ if type(gear.slots)=="table" then
+  for _,id in ipairs(gear.slots) do add(id) end
+ end
+ for _,track in ipairs(shop.tracks) do add(track[1]) end
+ local active=shop.tools[gear.active]
+ gear.active=(active and best[active.row]) or "Master"
+ gear.slots,gear.levels=slots,levels
 end
 function shop.interval(id,level)
  return math.round(shop.tools[id].interval*1000/(1+.15*(level-1)))/1000
@@ -433,22 +462,7 @@ local shop=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
 local function startingTools()
  return {active="Master",levels={Master=1}}
 end
--- Older profiles only have levels. Retain existing assignments and append missing gear.
-local function restoreSlots(gear)
- local slots={"Master"}
- local seen={Master=true}
- local function add(id)
-  if shop.tools[id] and gear.levels[id] and not seen[id] then
-   table.insert(slots,id)
-   seen[id]=true
-  end
- end
- if type(gear.slots)=="table" then
-  for _,id in ipairs(gear.slots) do add(id) end
- end
- for _,id in shop.order do add(id) end
- gear.slots=slots
-end
+local restoreSlots=shop.normalize
 local function validTools(tools)
  if type(tools)~="table" or type(tools.levels)~="table" or not shop.tools[tools.active]
   or not tools.levels[tools.active] or not tools.levels.Master then return false end
@@ -739,9 +753,12 @@ function api.ToolAction(pl,op,id,expected)
  d.Coins-=cost
  if op=="bagUpgrade" then d.Bag+=1
  else
-  if op=="toolBuy" then table.insert(gear.slots,id) end
   if op~="toolEquip" then gear.levels[id]=lv+1 end
   gear.active=id
+  if op=="toolBuy" then
+   table.insert(gear.slots,id)
+   restoreSlots(gear)
+  end
  end
  sync(pl)
  return message
