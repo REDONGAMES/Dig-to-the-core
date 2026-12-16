@@ -31,7 +31,7 @@ local version=0
 -- Match DigServer's per-voxel removal, then keep only unshared rendered edges.
 local boundary=Instance.new("BindableFunction")
 boundary.Name="CutEdges"
-boundary.OnInvoke=function(point,normal,soil,rock,whole,shovel)
+boundary.OnInvoke=function(point,normal,soil,rock,whole,shovel,limit)
  local center=point-normal*1.8
  local axis=math.abs(normal.Y)>.85 and Vector3.zAxis or Vector3.yAxis
  local right=axis:Cross(normal).Unit
@@ -53,6 +53,8 @@ boundary.OnInvoke=function(point,normal,soil,rock,whole,shovel)
     if -cell.Y<top or -cell.Y>=top+64 then continue end
    else
     local delta=cell-center
+    if limit and delta.Magnitude>limit then continue end
+    if shovel and math.abs(delta:Dot(normal))>3.5 then continue end
     local radius=if face.soil then soil else rock
     local x,y=delta:Dot(right),delta:Dot(up)
     local side=math.max(-y,.5*y+math.abs(x)*.866025404)-radius*.83

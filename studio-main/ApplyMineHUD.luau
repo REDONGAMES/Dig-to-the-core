@@ -94,31 +94,31 @@ local shop={
  tools={
   Master={name="마스터 곡괭이",cost=0,soil=4.5,rock=4.5,interval=.4},
   Spade={name="일반 삽",cost=0,soil=3,rock=2.5},
-  LargeSpade={name="큰 삽",cost=300,soil=7,rock=3.4},
-  PowerSpade={name="강화 삽",cost=2000,soil=8,rock=4},
-  Pick={name="플린트 곡괭이",model=1,cost=8000,soil=3.6,rock=4.2,liquid=3},
-  Steel={name="매톡 곡괭이",model=2,cost=80000,soil=3.8,rock=4.7,liquid=3.2},
-  DiamondPick={name="크레센트 곡괭이",model=3,cost=350000,soil=4,rock=5.2,liquid=3.4},
-  Piston={name="피스톤 곡괭이",model=4,cost=1500000,soil=4.2,rock=5.7,liquid=3.6},
-  Truss={name="트러스 곡괭이",model=5,cost=30000000,soil=4.4,rock=6.2,liquid=3.8},
-  Griffin={name="그리핀 곡괭이",model=6,cost=3000000000,soil=4.6,rock=6.7,liquid=4},
-  Caldera={name="칼데라 곡괭이",model=7,cost=2000000000000,soil=4.8,rock=7.2,liquid=4.2},
+  LargeSpade={name="큰 삽",cost=300,soil=3.6,rock=2.8},
+  PowerSpade={name="강화 삽",cost=2000,soil=4.3,rock=3.1},
+  Pick={name="플린트 곡괭이",model=1,cost=8000,soil=2.3,rock=2.75,liquid=2},
+  Steel={name="매톡 곡괭이",model=2,cost=80000,soil=2.6,rock=3.15,liquid=2.3},
+  DiamondPick={name="크레센트 곡괭이",model=3,cost=350000,soil=3,rock=3.7,liquid=2.6},
+  Piston={name="피스톤 곡괭이",model=4,cost=1500000,soil=3.4,rock=4.3,liquid=2.9},
+  Truss={name="트러스 곡괭이",model=5,cost=30000000,soil=3.8,rock=5,liquid=3.2},
+  Griffin={name="그리핀 곡괭이",model=6,cost=3000000000,soil=4.2,rock=5.8,liquid=3.6},
+  Caldera={name="칼데라 곡괭이",model=7,cost=2000000000000,soil=4.6,rock=6.7,liquid=4},
   Eclipse={name="이클립스 곡괭이",model=8,cost="40000000000000000",soil=5,rock=7.7,liquid=4.4},
-  Drill={name="크랭크 드릴",model=9,cost=8000000,soil=3.5,rock=3.8,liquid=3.2},
-  TurboDrill={name="보일러 드릴",model=10,cost=600000000,soil=3.7,rock=4.3,liquid=3.4},
-  CoreDrill={name="해머 드릴",model=11,cost=12000000000,soil=3.9,rock=4.8,liquid=3.6},
-  TriCone={name="트라이콘 드릴",model=12,cost=350000000000,soil=4.1,rock=5.3,liquid=3.8},
-  Scarab={name="스카라브 드릴",model=13,cost="10000000000000000",soil=4.3,rock=5.8,liquid=4},
-  Glacier={name="글레이셔 드릴",model=14,cost="180000000000000000",soil=4.5,rock=6.3,liquid=4.2},
-  Inferno={name="인페르노 드릴",model=15,cost="900000000000000000",soil=4.7,rock=6.8,liquid=4.4},
+  Drill={name="크랭크 드릴",model=9,cost=8000000,soil=2.2,rock=2.5,liquid=2.2},
+  TurboDrill={name="보일러 드릴",model=10,cost=600000000,soil=2.5,rock=3,liquid=2.5},
+  CoreDrill={name="해머 드릴",model=11,cost=12000000000,soil=2.9,rock=3.5,liquid=2.8},
+  TriCone={name="트라이콘 드릴",model=12,cost=350000000000,soil=3.3,rock=4,liquid=3.1},
+  Scarab={name="스카라브 드릴",model=13,cost="10000000000000000",soil=3.7,rock=4.7,liquid=3.4},
+  Glacier={name="글레이셔 드릴",model=14,cost="180000000000000000",soil=4.1,rock=5.5,liquid=3.8},
+  Inferno={name="인페르노 드릴",model=15,cost="900000000000000000",soil=4.5,rock=6.4,liquid=4.2},
   Gravity={name="그래비티 드릴",model=16,cost="4000000000000000000",soil=4.9,rock=7.3,liquid=4.6},
-  Pulse={name="펄스 레일건",model=17,cost=20000,soil=3,rock=3,liquid=5},
-  Coil={name="코일 레일건",model=18,cost=120000000,soil=3.2,rock=3.2,liquid=5.75},
-  Prism={name="프리즘 레일건",model=19,cost=60000000000,soil=3.4,rock=3.4,liquid=6.5},
-  Flywheel={name="플라이휠 레일건",model=20,cost=8000000000000,soil=3.6,rock=3.6,liquid=7.25},
-  Manta={name="만타 레일건",model=21,cost=50000000000000,soil=3.8,rock=3.8,liquid=8},
-  Furnace={name="퍼니스 레일건",model=22,cost="300000000000000",soil=4,rock=4,liquid=8.75},
-  Sol={name="솔 레일건",model=23,cost="1500000000000000",soil=4.2,rock=4.2,liquid=9.5},
+  Pulse={name="펄스 레일건",model=17,cost=20000,soil=2,rock=2,liquid=3.25},
+  Coil={name="코일 레일건",model=18,cost=120000000,soil=2.3,rock=2.3,liquid=3.95},
+  Prism={name="프리즘 레일건",model=19,cost=60000000000,soil=2.6,rock=2.6,liquid=4.75},
+  Flywheel={name="플라이휠 레일건",model=20,cost=8000000000000,soil=2.9,rock=2.9,liquid=5.65},
+  Manta={name="만타 레일건",model=21,cost=50000000000000,soil=3.2,rock=3.2,liquid=6.65},
+  Furnace={name="퍼니스 레일건",model=22,cost="300000000000000",soil=3.6,rock=3.6,liquid=7.75},
+  Sol={name="솔 레일건",model=23,cost="1500000000000000",soil=4,rock=4,liquid=8.95},
   Rift={name="리프트 레일건",model=24,cost="5000000000000000",soil=4.4,rock=4.4,liquid=10.25},
  },
  upgrades={500,50000,50000000,50000000000},
@@ -268,6 +268,13 @@ end
 function shop.shovelRadius(item,material,soil)
  if item.row~=1 or not material or material==Enum.Material.Water then return nil end
  return if material==soil then item.soil else item.rock
+end
+-- Trim the long corners of starter triangles. A voxel centre can be
+-- sqrt(12) studs from the aim point, even in the nearest cell.
+function shop.cutLimit(item)
+ if item.row and item.row~=1 and item.stage and item.stage<=2 then
+  return if item.stage==1 then 3.5 else 3.9
+ end
 end
 function shop.damage(item,key,depth,level)
  return 1/shop.hits(item,key,depth,level)

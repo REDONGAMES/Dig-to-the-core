@@ -504,6 +504,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local nearest,progress,wet,broken=math.huge,0,false,false
     local wear=m.wear
     local shovel=marks~=nil and spec.row==1
+    local limit=marks and tools.cutLimit(spec)
     local footprint=shovel and tools.shovelRadius(spec,hit.Material,scale.Palette.Soil.material)
     if shovel and not wear.shovel then wear.shovel={} end
     for x,plane in ipairs(occupancy) do
@@ -534,6 +535,10 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                         ticks=math.max(0,before-keep)
                         if ticks==0 then continue end
                     elseif not whole then
+                        if not liquid then
+                            if limit and distance>limit then continue end
+                            if shovel and math.abs(offset:Dot(hit.Normal))>3.5 then continue end
+                        end
                         local weight=if liquid then math.clamp((radius+2-distance)/4,0,1)
                             else 1-cut(offset,radius)
                         if weight<=0 then continue end
@@ -2292,7 +2297,7 @@ local function trace(hit,spec,whole)
     local query=facets and facets:FindFirstChild("CutEdges")
     if not query then hide() return end
     local radius=catalog.shovelRadius(spec,hit.Material,scale.Palette.Soil.material)
-    local edges=query:Invoke(hit.Position,hit.Normal,radius or spec.soil,radius or spec.rock,whole,spec.row==1)
+    local edges=query:Invoke(hit.Position,hit.Normal,radius or spec.soil,radius or spec.rock,whole,spec.row==1,catalog.cutLimit(spec))
     local used=0
     for i=1,#edges,2 do
         local a,b=edges[i],edges[i+1]

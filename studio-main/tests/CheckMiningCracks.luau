@@ -213,8 +213,52 @@ for _,id in {"Spade","LargeSpade","PowerSpade"} do
         mixed+=1
     end
 end
+-- A fresh ore centre remains buried at >= 0.5 occupancy. Exercise both
+-- horizontal and vertical faces, including the boundary of the 64-stud slab.
+local trials=0
+-- Use the installed pickup check. Simulate clear sight lines, so even
+-- a small ore that fits inside one cell is protected by the terrain itself.
+local function canCollect(host)
+    local workspace={Terrain=terrain,Raycast=noop}
+    local directions={Vector3.xAxis,Vector3.yAxis,Vector3.zAxis}
+    local terrainOnly=nil
+]===]..(function()
+    local layout=game.ServerScriptService.DigServer.DepositLayout.Source
+    local cached=layout:find("local function clearOfTerrain",1,true)
+    return slice(layout,cached and "local function clearOfTerrain" or "local function uncovered","local function award(")
+        .."local cached="..tostring(cached~=nil).."\n"
+end)()..[===[
+    local model={GetBoundingBox=function() return CFrame.new(host),V(3,3,3) end}
+    return uncovered(if cached then {pos=host,model=model} else model,host+n*3)
+end
+for _,track in tools.tracks do
+    for stage,id in track do
+        if stage>2 and id~="PowerSpade" then continue end
+        local spec=tools.tools[id]
+        for _,normal in {n,Vector3.xAxis} do
+            for _,level in {1,5} do
+                local mine=fresh()
+                local host=V(-226,-318,-226)
+                local behind=host-normal*4
+                local side=host+V(0,0,4)
+                local hit={Position=host+normal*2,Normal=normal,Material=scale.Palette.Stone.material}
+                remaining={[host]=1,[behind]=1,[side]=1}
+                paid={}
+                local hits=tools.hits(spec,"Terrain_Stone",318,level)
+                for i=1,hits do
+                    excavate(mine,hit,nil,spec,false,nil,level)
+                    if i==1 then assert(remaining[host]>=.5 and not canCollect(host),id.." freed fresh ore") end
+                    assert(remaining[behind]==1,id.." cut through the next layer")
+                    if spec.row~=1 then assert(remaining[side]==1,id.." clipped side") end
+                end
+                assert(remaining[host]==0 and canCollect(host),id.." could not finish ore")
+                trials+=1
+            end
+        end
+    end
+end
 assert(total==4)
-return {mixed=mixed,shovelCases=cases,damaged=total,sharedEdge=true,liquidExcluded=true}
+return {oreCases=trials,mixed=mixed,shovelCases=cases,damaged=total,sharedEdge=true,liquidExcluded=true}
 ]===]
 local result=require(m)
 m:Destroy()
