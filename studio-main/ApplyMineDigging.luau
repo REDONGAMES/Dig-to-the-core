@@ -495,6 +495,10 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local occupancy=cells.SolidOccupancy
     local volume,deepest = 0,0
     local cutKind,cutPoint,cutDistance
+    -- Each manual solid hit carries four bytes per affected cell: signed
+    -- grid deltas from the hit and a wear stage (zero removes the mark).
+    local marks=if not whole and not rigRegion then {} else nil
+    local grid=(pos/4):Floor()
     local cleared=true
     local changes={}
     local nearest,progress,wet,broken=math.huge,0,false,false
@@ -542,6 +546,11 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                             broken=removed==before
                         end
                     end
+                    if marks and not liquid and (removed>0 or (ticks==0 and carry>0)) then
+                        local delta=(point/4):Floor()-grid
+                        local wearStage=if removed==before then 0 else math.clamp(math.ceil((1-(before-removed-carry)/full)*8),1,8)
+                        marks[#marks+1]=string.char(delta.X+128,delta.Y+128,delta.Z+128,wearStage)
+                    end
                     if removed<ticks then cleared=false end
                     if removed==0 then continue end
                     if distance<(cutDistance or math.huge) then
@@ -582,7 +591,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
         end
         hud.RecordDig(player,deepest)
     end
-    return volume,cleared,progress,wet,broken,cutKind,cutPoint
+    return volume,cleared,progress,wet,broken,cutKind,cutPoint,marks and table.concat(marks)
 end
 
 -- The rig cuts one grid-aligned layer, using exactly the same inventory,
@@ -765,11 +774,11 @@ remote.OnServerEvent:Connect(function(player,target)
     if not player:GetAttribute("HUD16State") then return end
     local whole=id=="Master" and owner==player and hud.IsMineAdmin(player)
     if whole then timers[player]=now+.75 end
-    local volume,_,progress,wet,broken,cutKind=excavate(m,hit,player,tools.tools[id],whole,nil,level)
+    local volume,_,progress,wet,broken,cutKind,_,marks=excavate(m,hit,player,tools.tools[id],whole,nil,level)
     if volume>0 or (progress and progress>0) then
         local tint=if hit.Material and hit.Material~=Enum.Material.Water then terrain:GetMaterialColor(hit.Material)
             elseif -hit.Position.Y<scale.LavaEnd then Color3.fromHex(scale.Palette.Lava.hex) else Color3.fromHex(scale.Palette.Liquid.hex)
-        remote:FireAllClients(ch,id,whole and .75 or tools.interval(id,level),hit.Position,hit.Normal,tint,progress,wet,broken,cutKind)
+        remote:FireAllClients(ch,id,whole and .75 or tools.interval(id,level),hit.Position,hit.Normal,tint,progress,wet,broken,cutKind,marks)
     end
 end)
 Players.PlayerRemoving:Connect(function(player) timers[player]=nil bagNotice[player]=nil end)
@@ -1803,148 +1812,160 @@ meter.BorderSizePixel=0
 meter.BackgroundColor3=Color3.fromRGB(102,255,225)
 meter.Position=UDim2.new(0,0,1,-3)
 meter.Parent=focus
--- Grow one persistent network per nearby miner, anchored to the visible skin.
+-- Key each fracture by its solid voxel, independently of the miner or cursor.
 local cracks={}
-local solidRay=RaycastParams.new()
-solidRay.FilterType=Enum.RaycastFilterType.Include
-solidRay.FilterDescendantsInstances={terrain}
-solidRay.IgnoreWater=false
-local function eraseCrack(key)
-    local patch=cracks[key]
+local redraw=false
+local function eraseCrack(cell)
+    local patch=cracks[cell]
     if not patch then return end
-    cracks[key]=nil
-    patch.folder:Destroy()
+    for _,part in patch.parts do part:Destroy() end
+    cracks[cell]=nil
 end
-local function surfaceSampler(point,n)
-    local facets=workspace:FindFirstChild("MineFacets")
-    local query=facets and facets:FindFirstChild("CrackSurface")
-    local triangles=query and query:Invoke(point) or {}
+local function traceFace(side,level,seed,stroke)
+    local n=side[5]
     local planes={}
-    for i=1,#triangles,3 do
-        local a=triangles[i]
-        local u,v=triangles[i+1]-a,triangles[i+2]-a
+    for i=6,#side,3 do
+        local a=side[i]
+        local u,v=side[i+1]-a,side[i+2]-a
         local cross=u:Cross(v)
         local denom=cross:Dot(n)
-        if math.abs(denom)>.22*cross.Magnitude then
+        if math.abs(denom)>.14*cross.Magnitude then
             table.insert(planes,{a,cross/denom,v:Cross(n)/denom,n:Cross(u)/denom})
         end
     end
-    return function(p)
-        local best
+    local function snap(p)
         for _,plane in planes do
             local delta=p-plane[1]
             local u,v=delta:Dot(plane[3]),delta:Dot(plane[4])
-            if u>=-.001 and v>=-.001 and u+v<=1.001 then
-                local d=-delta:Dot(plane[2])
-                if math.abs(d)<1.65 and (not best or d>best) then best=d end
+            if u>=-.002 and v>=-.002 and u+v<=1.002 then
+                return p+n*(.048-delta:Dot(plane[2]))
             end
         end
-        if best then return p+n*(best+.034) end
-        local h=workspace:Raycast(p+n*1.55,-n*3.1,solidRay)
-        if h and h.Material~=Enum.Material.Water and h.Normal:Dot(n)>.28 then
-            return h.Position+n*.04
-        end
+        return p+n*.044
     end
+    -- Both cells bordering an edge choose the same crossing, even when
+    -- their winding differs. The two internal junctions are asymmetric.
+    local function edge(a,b)
+        local order=Vector3.new(1,17,293)
+        if a:Dot(order)>b:Dot(order) then a,b=b,a end
+        local mid=(a+b)*.5
+        local f=.5+.23*math.sin(math.floor(mid.X+.5)*37+math.floor(mid.Y+.5)*13+math.floor(mid.Z+.5)*23)
+        return a:Lerp(b,f)
+    end
+    local rng=Random.new(seed)
+    local k=rng:NextInteger(0,3)
+    local a,b,c,d=side[k+1],side[(k+1)%4+1],side[(k+2)%4+1],side[(k+3)%4+1]
+    local p,q,r,s=edge(a,b),edge(b,c),edge(c,d),edge(d,a)
+    local u=p:Lerp(r,rng:NextNumber(.22,.39))+(b-a)*rng:NextNumber(-.16,.16)
+    local v=p:Lerp(r,rng:NextNumber(.6,.77))+(b-a)*rng:NextNumber(-.16,.16)
+    local function branch(from,to,weight)
+        local dir=to-from
+        local bend=n:Cross(dir)*rng:NextNumber(-.22,.22)
+        local mid=from+dir*rng:NextNumber(.36,.63)+bend
+        local x,y,z=snap(from),snap(mid),snap(to)
+        stroke(x,y,n,weight)
+        stroke(y,z,n,weight*.91)
+        return mid
+    end
+    local m=branch(u,v,1)
+    local l=branch(u,p,.81)
+    local t=branch(v,r,.84)
+    if level>=2 then branch(u,s,.68) end
+    if level>=3 then branch(v,q,.72) end
+    if level>=4 then branch(m,b:Lerp(c,.53):Lerp(m,.46),.53) end
+    if level>=5 then branch(l,a:Lerp(l,.39),.57) end
+    if level>=6 then branch(t,c:Lerp(t,.34),.52) end
+    if level>=7 then branch(s:Lerp(u,.001),d:Lerp(v,.51),.53) end
+    if level>=8 then branch(q,b:Lerp(p,.49),.46) end
 end
-local function drawCrack(patch)
-    local point,n=patch.point,patch.normal
-    local sample=surfaceSampler(point,n)
-    local count=0
-    local rng=Random.new(patch.seed)
-    local right=patch.right
-    local up=n:Cross(right)
+local function drawCell(patch,cell,sides)
+    local used=0
     local level=patch.level
-    local function link(a,b,width)
-        if not a or not b then return end
-        local length=(b-a).Magnitude
-        if length<.02 or length>.91 then return end
-        count+=1
-        local mark=patch.parts[count]
+    local function stroke(a,b,n,weight)
+        local length=(a-b).Magnitude
+        if length<.025 or length>3 or used>=24 then return end
+        used+=1
+        local mark=patch.parts[used]
         if not mark then
-            mark=line("MineFissure",Color3.fromRGB(31,22,24),width)
+            mark=line("MineFissure",Color3.fromRGB(31,22,24),.08)
             mark.Material=Enum.Material.SmoothPlastic
-            mark.Parent=patch.folder
-            patch.parts[count]=mark
+            patch.parts[used]=mark
         end
-        mark.Size=Vector3.new(width,.028,length+width*.53)
+        local w=(.073+.012*level)*weight
+        mark.Size=Vector3.new(w,.029,length+w*.54)
         mark.CFrame=CFrame.lookAt((a+b)*.5,b,n)
-        mark.Transparency=.31-level*.025
+        mark.Transparency=.33-.029*level
     end
-    local center=sample(point)
-    local rotation=rng:NextNumber(0,math.pi)
-    local starts={1,4,2,1,5,3}
-    for arm=1,6 do
-        local theta=rotation+arm*math.pi/3+rng:NextNumber(-.34,.34)
-        local dir=right*math.cos(theta)+up*math.sin(theta)
-        local side=n:Cross(dir)
-        local p,last=point,center
-        local start=starts[arm]
-        local reach=rng:NextNumber(.78,1.14)
-        for step=1,6 do
-            local sign=if rng:NextNumber()<.5 then 1 else -1
-            local drift=sign*rng:NextNumber(.079,.225)
-            local length=rng:NextNumber(.24,.415)*reach
-            if step>level-start+2 or level<start then continue end
-            local q=p+dir*length+side*drift
-            local tip=sample(q)
-            local w=(.083+level*.010)*(1-step*.087)
-            link(last,tip,w)
-            if (step==2 or step==4) and level>=step+start then
-                local fork=q+side*(sign*.32*reach)+dir*.09
-                local split=sample(fork)
-                link(tip,split,w*.67)
-                if level>=step+start+2 then
-                    link(split,sample(fork+dir*.255+side*(sign*.135)),w*.49)
-                end
-            end
-            p,last=q,tip
-        end
+    for _,side in sides do
+        local n=side[5]
+        if n:Dot(patch.normal)<-.25 then continue end
+        local seed=cell:Dot(Vector3.new(431,1297,713))+n:Dot(Vector3.new(97,79,53))
+        traceFace(side,level,seed,stroke)
     end
-    for i=count+1,#patch.parts do patch.parts[i].Transparency=1 end
+    for i=#patch.parts,used+1,-1 do patch.parts[i]:Destroy() patch.parts[i]=nil end
 end
-local function strike(key,point,n,progress,broken)
-    if broken then
-        for who,patch in cracks do
-            if who==key or (patch.point-point).Magnitude<2.4 then eraseCrack(who) end
+local function refreshCracks()
+    local facets=workspace:FindFirstChild("MineFacets")
+    local query=facets and facets:FindFirstChild("CrackSurface")
+    local cells,versions={},{}
+    local now=os.clock()
+    for cell,patch in cracks do
+        if not query or now>=patch.expires then eraseCrack(cell)
+        else table.insert(cells,cell) table.insert(versions,patch.version or -1) end
+    end
+    if #cells==0 then return end
+    local seen={}
+    local camera=workspace.CurrentCamera
+    local rows=query:Invoke(cells,versions)
+    if #rows>32 and camera then
+        local eye=camera.CFrame.Position
+        table.sort(rows,function(a,b) return (cells[a[1]]-eye).Magnitude<(cells[b[1]]-eye).Magnitude end)
+    end
+    for index,row in rows do
+        if index>32 then break end
+        local cell=cells[row[1]]
+        local patch=cracks[cell]
+        if not patch then continue end
+        seen[cell]=true
+        if patch.version~=row[3] then
+            drawCell(patch,cell,row[2])
+            patch.version=row[3]
         end
-        return
     end
-    local patch=cracks[key]
-    if patch and ((patch.point-point).Magnitude>2.6 or patch.normal:Dot(n)<.76) then
-        eraseCrack(key)
-        patch=nil
-    end
-    if not patch then
-        local total,oldest=0,nil
-        for who,item in cracks do
-            total+=1
-            if not oldest or item.time<cracks[oldest].time then oldest=who end
+    for _,cell in cells do
+        local patch=cracks[cell]
+        if patch and not seen[cell] and patch.version then
+            drawCell(patch,cell,{})
+            patch.version=nil
         end
-        if total>=6 then eraseCrack(oldest) end
-        local folder=Instance.new("Folder")
-        folder.Name="MiningCracks"
-        folder.Parent=workspace
-        local axis=if math.abs(n.Y)>.92 then Vector3.xAxis else Vector3.yAxis
-        patch={folder=folder,parts={},seed=math.floor(point.X*113+point.Z*577+point.Y*31),
-            right=axis:Cross(n).Unit,normal=n,level=0,point=point}
-        cracks[key]=patch
     end
-    patch.time=os.clock()
-    patch.level=math.max(patch.level,math.clamp(1+math.floor(progress*8),1,8))
-    -- Preserve the pattern under small aim changes while following the receding face.
-    patch.point+=patch.normal*(point-patch.point):Dot(patch.normal)
-    drawCrack(patch)
-    local stamp=patch.time
-    task.delay(.18,function()
-        if cracks[key]~=patch or patch.time~=stamp then return end
-        drawCrack(patch)
-    end)
-    task.delay(2.25,function()
-        if cracks[key]==patch and patch.time==stamp then eraseCrack(key) end
+end
+local function damageArea(point,n,marks)
+    if not marks or #marks==0 then return end
+    local grid=(point/4):Floor()
+    local now=os.clock()
+    for i=1,#marks,4 do
+        local x,y,z,level=string.byte(marks,i,i+3)
+        local cell=(grid+Vector3.new(x-128,y-128,z-128))*4+Vector3.one*2
+        if level==0 then eraseCrack(cell) continue end
+        local patch=cracks[cell] or {parts={}}
+        if patch.level~=level or not patch.normal or patch.normal:Dot(n)<.95 then patch.version=nil end
+        patch.normal=n
+        patch.level=level
+        patch.expires=now+2.25
+        cracks[cell]=patch
+    end
+    if redraw then return end
+    redraw=true
+    task.spawn(function()
+        while next(cracks) do
+            refreshCracks()
+            task.wait(.1)
+        end
+        redraw=false
     end)
 end
-local function fracture(key,point,normal,progress,broken,chipTint)
-    strike(key,point,normal,progress,broken)
+local function fracture(point,normal,progress,broken,chipTint)
     local axis=if math.abs(normal.Y)>.9 then Vector3.xAxis else Vector3.yAxis
     local right=axis:Cross(normal).Unit
     local up=normal:Cross(right)
@@ -2035,7 +2056,7 @@ remote:WaitForChild("RigImpact").OnClientEvent:Connect(function(point,kind,tier)
         end)
     end
 end)
-remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,wet,broken,kind)
+remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,wet,broken,kind,marks)
     if ch and ch~=player.Character then swing(ch,id,interval) end
     if (workspace.CurrentCamera.CFrame.Position-point).Magnitude>110 then return end
     progress=progress or 0
@@ -2043,12 +2064,14 @@ remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,
         impact(point,normal,kind,broken or id=="Master",if id=="Master" then 2 else 1)
         tint=Color3.fromHex(scale.Palette[kind].hex)
     end
-    local miner=ch or player
+    if id=="Master" and not marks then
+        for cell in cracks do if (cell-point).Magnitude<110 then eraseCrack(cell) end end
+    end
     if not wet and kind~="Liquid" and kind~="Lava" then
-        fracture(miner,point,normal,progress,broken,tint)
+        damageArea(point,normal,marks)
+        fracture(point,normal,progress,broken,tint)
         return
     end
-    eraseCrack(miner)
     if catalog.tools[id].row==4 then
         local intake=ch and ch:FindFirstChild("Intake",true)
         if not intake then return end

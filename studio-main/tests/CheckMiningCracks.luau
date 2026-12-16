@@ -1,55 +1,85 @@
--- Edit only. Exercise the shipped client code on a sloped pair of rendered faces.
+-- Edit only. Exercise the installed server cutter with synthetic terrain,
+-- followed by the actual client decoder and a pair of neighboring sloped cells.
 assert(not game.RunService:IsRunning())
+local src=game.ServerScriptService.DigServer.Source
 local scripts=game.StarterPlayer.StarterPlayerScripts
-local source=scripts.DigClient.Source
-local facets=scripts.MineFacets.Source
+local client=scripts.DigClient.Source
 local function slice(s,a,b)
     local first=assert(s:find(a,1,true))
     return s:sub(first,assert(s:find(b,first,true))-1)
 end
 local m=Instance.new("ModuleScript")
 m.Source=[===[
-local terrain=workspace.Terrain
 local V=Vector3.new
-local container=Instance.new("Folder")
-container.Name="TestCrackFaces"
-local point=V(0,180,0)
-local x,z=V(4,0,0),V(0,1,4)
-local a,b,c,d=point-x-z,point+x-z,point+x+z,point-x+z
-local chunks={[point-V(16,16,16)]={faces={[point]={a,b,c,a,c,d}}}}
-]===]..slice(facets,"local surface=Instance","local function clear()").."\n"..
-slice(source,"local function line(","local overlay=")..
-slice(source,"local cracks={}","local function fracture("):gsub('workspace:FindFirstChild%("MineFacets"%)','container')..[===[
-local n=z:Cross(x).Unit
-local key={}
-local function check(progress)
-    strike(key,point,n,progress,false)
-    local count=0
-    for _,p in cracks[key].parts do
-        if p.Transparency>=1 then continue end
-        count+=1
-        assert(not p.CanCollide and not p.CanQuery and not p.CanTouch)
-        assert(math.abs((p.Position-point):Dot(n)-.034)<.003)
+local DEPTH,HALF=20000,75
+local function noop() end
+local hud={BeginDig=function() return function(_,amount) return amount end,noop end,RecordDig=noop}
+local extend=noop
+local archive={write=noop}
+local deposits={reveal=noop}
+local tools=require(game.ReplicatedStorage.ToolCatalog:Clone())
+local scale=require(game.ReplicatedStorage.MineScale:Clone())
+local resourceBySlot={[1]="Terrain_Soil"}
+local liquid=false
+local terrain={WriteVoxelChannels=noop}
+function terrain:ReadVoxelChannels(region)
+    local size=region.Size/4
+    local origin=region.CFrame.Position-region.Size*.5
+    local function channel(value)
+        local data={}
+        for x=1,size.X do
+            data[x]={}
+            for y=1,size.Y do
+                data[x][y]=table.create(size.Z,if origin.Y+4*y==0 then value else 0)
+            end
+        end
+        return data
     end
-    return count
+    return {SolidOccupancy=channel(liquid and 0 or 128/255),SolidMaterialIndex=channel(1),
+        LiquidOccupancy=channel(liquid and 1 or 0)}
 end
-local early=check(.05)
-local first=cracks[key].parts[1]
-local cf=first.CFrame
-local mid=check(.45)
-local late=check(.94)
-assert(early>0 and early<mid and mid<late and late<=60)
-assert(cf==first.CFrame)
-strike(key,point,n,1,true)
-assert(not cracks[key] and not first.Parent)
-for i=1,9 do strike(i,point,n,.35,false) end
-local count=0
-for k in cracks do count+=1 eraseCrack(k) end
-assert(count==6)
-container:Destroy()
-return {early,mid,late}
+]===]..slice(src,"local function triangleCut","-- The rig cuts one grid-aligned")..
+slice(client,"local function line(","local overlay=")..
+slice(client,"local cracks={}","local function fracture("):gsub("local redraw=false","local redraw=true")..[===[
+local point,n=V(-226,-.015625,-226),V(0,1,0)
+local function cut()
+    local mine={x=-225,z=-225,cx=-224,cz=-224,wear={},archive={volume=0}}
+    local _,_,_,_,_,_,_,marks=excavate(mine,{Position=point,Normal=n},nil,tools.tools.Spade,false,nil,0)
+    return marks
+end
+local marks=cut()
+assert(#marks>4 and #marks%4==0)
+damageArea(point,n,marks)
+local total=0
+for cell,patch in cracks do
+    assert(cell.Y==-2 and patch.level>=1 and patch.level<=8)
+    total+=1
+end
+assert(total>1,"expected visible wear beyond the centre")
+damageArea(point,n,string.char(128,128,128,0))
+assert(not cracks[V(-226,-2,-226)] and next(cracks))
+liquid=true
+assert(#cut()==0)
+local a,b,c,d=V(0,181,0),V(4,181,0),V(4,182,4),V(0,182,4)
+local e,f=V(8,181,0),V(8,182,4)
+local function check(seed,side)
+    local count=0
+    local crossing
+    traceFace(side,8,seed,function(p,q)
+        count+=1
+        for _,v in {p,q} do
+            assert(math.abs(v.Y-181-v.Z*.25-.048)<.001)
+            if math.abs(v.X-4)<.001 and v.Z>1 and v.Z<3 then crossing=v end
+        end
+    end)
+    assert(count>=12 and crossing)
+    return crossing
+end
+local first=check(1,{a,b,c,d,n,a,b,c,a,c,d})
+local second=check(2,{b,e,f,c,n,b,e,f,b,f,c})
+assert((first-second).Magnitude<.001)
+return {damaged=total,sharedEdge=true,liquidExcluded=true}
 ]===]
-assert(source:find('if not wet and kind~="Liquid" and kind~="Lava" then',1,true))
 local result=require(m)
 m:Destroy()
 return result

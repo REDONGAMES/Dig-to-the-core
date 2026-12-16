@@ -26,6 +26,8 @@ local container=Instance.new("Folder")
 container.Name="MineFacets"
 container.Parent=workspace
 local chunks={}
+local gridBase=Vector3.zero
+local version=0
 -- Match DigServer's per-voxel removal, then keep only unshared rendered edges.
 local boundary=Instance.new("BindableFunction")
 boundary.Name="CutEdges"
@@ -74,24 +76,31 @@ boundary.OnInvoke=function(point,normal,soil,rock,whole)
  return result
 end
 boundary.Parent=container
--- Return only local render triangles. The cosmetic skin stays non-queryable.
+-- Only return exposed faces belonging to damaged cells. Preserve the
+-- triangle subdivision of each side so cracks follow the actual skin.
 local surface=Instance.new("BindableFunction")
 surface.Name="CrackSurface"
-surface.OnInvoke=function(point)
- local triangles={}
- for origin,chunk in chunks do
-  if not chunk.faces or (origin+V(16,16,16)-point).Magnitude>37 then continue end
-  for cell,face in chunk.faces do
-   if (cell-point).Magnitude>8 then continue end
-   for i=1,#face,3 do
-    local a,b,c=face[i],face[i+1],face[i+2]
-    if ((a+b+c)/3-point).Magnitude>5.5 then continue end
-    local k=#triangles
-    triangles[k+1],triangles[k+2],triangles[k+3]=a,b,c
+surface.OnInvoke=function(cells,versions)
+ local result={}
+ for i,cell in cells do
+  local origin=V(math.floor((cell.X-gridBase.X)/32)*32+gridBase.X,
+   math.floor(cell.Y/32)*32,math.floor((cell.Z-gridBase.Z)/32)*32+gridBase.Z)
+  local chunk=chunks[origin]
+  local face=chunk and chunk.faces and chunk.faces[cell]
+  if face and versions[i]==chunk.version then
+   result[#result+1]={i,{},chunk.version}
+  elseif face then
+   local sides={}
+   for j,side in ipairs(face.sides) do
+    local last=if j<#face.sides then face.sides[j+1][5]-1 else #face
+    local data={side[1],side[2],side[3],side[4],side[6]}
+    for k=side[5],last do data[#data+1]=face[k] end
+    if #data>=8 then sides[#sides+1]=data end
    end
+   result[#result+1]={i,sides,chunk.version}
   end
  end
- return triangles
+ return result
 end
 surface.Parent=container
 local function clear()
@@ -163,6 +172,8 @@ local function rebuild(chunk,site,origin,detail)
  chunk.detail=detail
  chunk.used=0
  chunk.faces={}
+ version+=1
+ chunk.version=version
  local corners, normals, grid={},{},{}
  local function corner(v)
   if corners[v] then return corners[v] end
@@ -251,9 +262,10 @@ local function rebuild(chunk,site,origin,detail)
      local color=slotColors[slot] or Color3.fromHex(layer.hex)
      local face=chunk.faces[center]
      if not face then
-      face={soil=terrain:GetMaterialSlot(slot)==palette.Soil.material,amount=density[x][y][z]}
+      face={soil=terrain:GetMaterialSlot(slot)==palette.Soil.material,amount=density[x][y][z],sides={}}
       chunk.faces[center]=face
      end
+     face.sides[#face.sides+1]={a,b,e,c,#face+1,d}
      chunk.currentFace=face
      if detail and (math.min(a.Y,b.Y,c.Y,e.Y)<-.05 or math.max((a-e).Magnitude,(b-c).Magnitude)>6.6) then
       local m=project((a+b+c+e)*.25,normals[a]+normals[b]+normals[c]+normals[e])
@@ -288,6 +300,7 @@ local function update()
  if active~=id then clear() active=id end
  local site=pad.Position*flat
  local base=V(math.round(site.X/4)*4-80,0,math.round(site.Z/4)*4-80)
+ gridBase=base
  local pos=root.Position
  local depth=math.clamp(-pos.Y,0,scale.Studs)
  local first=math.max(0,math.floor((depth-48)/32))
