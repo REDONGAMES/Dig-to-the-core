@@ -183,16 +183,16 @@ function shop.normalize(gear)
 end
 -- Base strikes per second and damage multipliers, indexed by family / stage.
 local rates={
- {1.5,1.8,2.1},
+ {2,2.05,2.1},
  {1.6,1.75,1.9,2,2.2,2.4,2.6,2.8},
  {8,9,10,11,12,13,14.5,16},
  {5,6,7,8,9,10,11,12},
 }
 local powers={
- {1,1.5,2.5},
- {1,1.4,2,3,4.5,7,11,18},
- {1,1.5,2.3,3.5,5.5,9,15,25},
- {1,1.4,2,3,4.5,7,11,18},
+ {1,1.5,3},
+ {1,1.4,2,2.8,4.5,7,11,18},
+ {1,1.5,2.3,3.5,5.5,6.5,22,25},
+ {1,1.4,2,3,3.8,4.5,11,15},
 }
 for row,track in shop.tracks do
  for stage,id in track do
@@ -215,26 +215,52 @@ function shop.power(item,level)
  return (item.power or 1)*boost(level)
 end
 -- Full centre hits. Mixed edges use the actual material of each voxel.
-local soil={{2,5,20,40},{3,7,25,50}}
-local rock={{10,4,8,60},{18,6,10,80},{30,10,16,100}}
-local upper={{45,14,22,130},{65,22,32,160}}
-local lower={{90,32,48,200},{130,48,72,260},{180,65,100,150}}
-local molten={{150,120,200,25},{220,180,300,50}}
-local core={{300,120,180,400},{500,200,320,600}}
-local lava={60,45,80,5}
+local soil={{3,5,20,40},{6,7,25,50}}
+local rock={{10,3,5,60},{18,6,6,80},{30,10,10,100}}
+local upper={{45,14,10,130},{65,22,16,160}}
+local lower={{90,32,24,200},{130,48,42,260},{180,65,55,300}}
+local molten={{150,120,200,36},{220,180,300,150}}
+local core={{300,72,78,400},{500,200,320,600}}
+-- Lava pockets get denser alongside the surrounding strata.
+local lava={{60,45,80,5},{60,45,80,8},{60,45,80,12}}
 local function resistance(key,d)
  if key=="Terrain_Soil" then return soil[if d<150 then 1 else 2] end
  if key=="Terrain_Stone" then return rock[if d<950 then 1 elseif d<2250 then 2 else 3] end
  if key=="Terrain_Upper" then return upper[if d<5000 then 1 else 2] end
  if key=="Terrain_Lower" then return lower[if d<9700 then 1 elseif d<11700 then 2 else 3] end
  if key=="Terrain_Liquid" then return molten[if d<14900 then 1 else 2] end
- if key=="Terrain_Lava" then return lava end
+ if key=="Terrain_Lava" then return lava[if d<2500 then 1 elseif d<7250 then 2 else 3] end
  assert(key=="Terrain_Iron")
  return core[if d<18200 then 1 else 2]
 end
+-- Preferred stages for each material. These tune effort, never access.
+-- A tool one band behind takes longer, a newer one clears old ground faster.
+local bands={
+ [soil[1]]={{1,2}}, [soil[2]]={{3,3}},
+ [rock[1]]={[2]={1,2},[3]={1,1}}, [rock[2]]={[2]={3,4},[3]={1,1}},
+ [rock[3]]={[2]={5,5},[3]={1,1}},
+ [upper[1]]={[2]={5,5},[3]={1,1}}, [upper[2]]={[2]={6,6},[3]={2,2}},
+ [lower[1]]={[2]={7,7},[3]={3,3}}, [lower[2]]={[2]={7,7},[3]={4,4}},
+ [lower[3]]={[2]={8,8},[3]={5,5}},
+ [core[1]]={[2]={8,8},[3]={5,6}}, [core[2]]={[3]={7,8}},
+ [lava[1]]={[4]={1,1}}, [lava[2]]={[4]={2,2}}, [lava[3]]={[4]={3,3}},
+ [molten[1]]={[4]={4,6}}, [molten[2]]={[4]={7,8}},
+}
+local nextSeconds={3,4,3.2,3.2}
+local priorSeconds={.5,.85,.55,.45}
 function shop.hits(item,key,depth,level)
- local base=resistance(key,depth or 0)[item.row or 2]
- return math.max(1,math.ceil(base/shop.power(item,level)-1e-9))
+ local material=resistance(key,depth or 0)
+ local row=item.row or 2
+ local hits=material[row]/(item.power or 1)
+ local band=bands[material] and bands[material][item.row]
+ if band then
+  if item.stage<band[1] then
+   hits=math.max(hits,math.ceil(nextSeconds[row]*rates[row][band[1]-1]))
+  elseif item.stage>band[2] then
+   hits=math.min(hits,math.floor(priorSeconds[row]*rates[row][band[2]+1]))
+  end
+ end
+ return math.max(1,math.ceil(hits/boost(level)-1e-9))
 end
 function shop.damage(item,key,depth,level)
  return 1/shop.hits(item,key,depth,level)
