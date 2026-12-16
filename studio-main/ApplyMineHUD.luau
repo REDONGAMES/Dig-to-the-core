@@ -567,6 +567,9 @@ local http=game:GetService("HttpService")
 local A={}
 local cells=38*38*16
 local bytes=cells+100
+-- Optional one-bit material override per voxel in sections reached by lava.
+-- The original occupancy bytes and deposit flags retain their offsets.
+local wetBytes=bytes+cells/8
 local function section(a,i)
  local b=a.blocks[i]
  if not b then
@@ -583,6 +586,24 @@ end
 function A.write(a,x,y,z,left)
  local i=math.floor(y/16)
  buffer.writeu8(section(a,i),((y%16)*38+x)*38+z,left)
+ a.last=math.max(a.last,i)
+end
+function A.empty(a,x,y,z)
+ local b=a.blocks[math.floor(y/16)]
+ return b~=nil and buffer.readu8(b,((y%16)*38+x)*38+z)==0
+end
+function A.flow(a,x,y,z,left)
+ local i=math.floor(y/16)
+ local b=section(a,i)
+ if left>0 and buffer.len(b)==bytes then
+  local larger=buffer.create(wetBytes)
+  buffer.copy(larger,0,b)
+  a.blocks[i]=larger
+  b=larger
+ end
+ local k=((y%16)*38+x)*38+z
+ if buffer.len(b)==wetBytes then buffer.writebits(b,bytes*8+k,1,if left>0 then 1 else 0) end
+ buffer.writeu8(b,k,left)
  a.last=math.max(a.last,i)
 end
 -- Two-bit status 3 distinguishes manual relic recovery from old auto-pickups.
@@ -610,7 +631,9 @@ function A.apply(a,depth,x,row,solid,water)
  local pad=(#row-38)/2
  for z=1+pad,38+pad do
   local left=buffer.readu8(b,offset+z-1-pad)
-  if left~=255 then
+  if buffer.len(b)==wetBytes and buffer.readbits(b,bytes*8+offset+z-1-pad,1)==1 then
+   row[z],solid[z],water[z]=0,0,left/255
+  elseif left~=255 then
    if water[z]>0 then water[z]=left/255 else solid[z]=left/255 end
    if left==0 then row[z]=0 end
   end
@@ -669,9 +692,10 @@ function A.open(saved,store,userId)
    local i=tonumber(k)
    assert(i and i%1==0 and i>=0 and i<=312 and tostring(math.floor(i/64))==id)
    local compressed=codec:Base64Decode(buffer.fromstring(v))
-   assert(codec:GetDecompressedBufferSize(compressed,algo)==bytes)
+   local size=codec:GetDecompressedBufferSize(compressed,algo)
+   assert(size==bytes or size==wetBytes)
    local b=codec:DecompressBuffer(compressed,algo)
-   assert(buffer.len(b)==bytes)
+   assert(buffer.len(b)==size)
    a.blocks[i]=b
    a.packed[k]=v
    a.last=math.max(a.last,i)

@@ -186,6 +186,7 @@ for _,layer in ipairs({scale.Palette.Soil,scale.Palette.Stone,scale.Palette.Uppe
 end
 
 local geology=require(script:WaitForChild("Geology"))
+local LavaFlow=require(script:WaitForChild("LavaFlow"))
 local function inMoltenBand(d)
     return (d>=scale.LavaStart and d<scale.LavaEnd)
         or (d>=liquidTop-scale.BlendWidth and d<liquidBottom+scale.BlendWidth)
@@ -229,6 +230,7 @@ local function fillSection(m,top,height)
             local localX=x-1-(width-38)/2
             if m.archive and localX>=0 and localX<38 then
                 archive.apply(m.archive,depth,localX,row,solid[x][y],water[x][y])
+                if m.flow then m.flow:loadRow(localX,depth/4,water[x][y]) end
             end
         end
     end
@@ -312,6 +314,7 @@ for _,m in ipairs(all) do
     p:GetAttributeChangedSignal("Occupant"):Connect(function()
         if p:GetAttribute("Occupant") ~= "" then return end
         m.owner,m.archive,m.ready=nil,nil,false
+        m.flow=nil
         m.wear=nil
         -- The next owner gets fresh ground. Rebuild deeper slices only on demand.
         for start = 0,m.loaded-1,1024 do
@@ -325,9 +328,21 @@ for _,m in ipairs(all) do
     end)
 end
 
+task.spawn(function()
+    while task.wait(.10) do
+        for _,m in all do
+            if m.flow and m.ready and m.owner and hud.Mine(m.owner)==m.archive then
+                m.flow:step()
+            end
+        end
+    end
+end)
+
 -- The profile owns all mutations even after SiteController frees the slot.
 local function restoreMine(m,player,data)
     m.owner,m.archive,m.seed=player,data,data.seed
+    m.ready=false
+    m.flow=LavaFlow.new(m,archive,scale,terrain)
     m.wear={}
     deposits.reset(m)
     m.loaded=0
@@ -617,6 +632,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
         for _,change in changes do
             local point=change[1]
             archive.write(m.archive,(point.X-m.cx+74)/4,(-point.Y-2)/4,(point.Z-m.cz+74)/4,change[2])
+            if m.flow then m.flow:cut(point,change[2]) end
         end
         commit()
         m.archive.volume+=volume
@@ -995,6 +1011,128 @@ local function setupMaster(player)
 end
 Players.PlayerAdded:Connect(setupMaster)
 for _,player in ipairs(Players:GetPlayers()) do setupMaster(player) end]===])
+
+stage(digServer, "ModuleScript", "LavaFlow", [===[-- Coordinates are local voxel indices, Y increases downwards. Amounts are
+-- integer bytes, so a transfer cannot create resources or lose rounding dust.
+local Flow={}
+Flow.__index=Flow
+local V=Vector3.new
+local down=V(0,1,0)
+local sides={V(1,0,0),V(0,0,1),V(-1,0,0),V(0,0,-1)}
+function Flow.new(m,archive,scale,terrain)
+ return setmetatable({mine=m,archive=archive,terrain=terrain,first=scale.LavaStart/4,
+  last=scale.LavaEnd/4,water={},queue={},queued={},head=1,tail=0,phase=0},Flow)
+end
+function Flow:push(p)
+ if self.water[p] and not self.queued[p] then
+  self.tail+=1
+  self.queue[self.tail]=p
+  self.queued[p]=true
+ end
+end
+function Flow:wake(p)
+ self:push(p)
+ self:push(p-down)
+ for _,side in sides do self:push(p+side) end
+end
+function Flow:loadRow(x,y,row)
+ if y<self.first or y>=self.last then return end
+ for z,n in row do
+  if n>0 then
+   local p=V(x,y,z-1)
+   self.water[p]=math.round(n*255)
+   self:push(p)
+  end
+ end
+end
+function Flow:cut(point,left)
+ local m=self.mine
+ local y=(-point.Y-2)/4
+ if y<self.first or y>=self.last then return end
+ local p=V((point.X-m.cx+74)/4,y,(point.Z-m.cz+74)/4)
+ if self.water[p] then
+  self.water[p]=if left>0 then left else nil
+ elseif left>0 then return end
+ self:wake(p)
+end
+-- Read and patch only liquid in dirty 8-cell cubes. Leave solid channels,
+-- dig rewards, hit points and the player's maximum depth alone.
+function Flow:flush(changed)
+ local m=self.mine
+ local chunks,sections={},{}
+ for p in changed do
+  local base=(p/8):Floor()*8
+  local group=chunks[base]
+  if not group then group={} chunks[base]=group end
+  table.insert(group,p)
+  sections[math.floor(p.Y/16)]=true
+ end
+ for base,points in chunks do
+  local lo=V(m.cx-76+base.X*4,-(base.Y+8)*4,m.cz-76+base.Z*4)
+  local region=Region3.new(lo,lo+V(32,32,32))
+  local data=self.terrain:ReadVoxelChannels(region,4,{"LiquidOccupancy"})
+  for _,p in points do
+   local d=p-base
+   local amount=self.water[p] or 0
+   data.LiquidOccupancy[d.X+1][8-d.Y][d.Z+1]=amount/255
+   self.archive.flow(m.archive,p.X,p.Y,p.Z,amount)
+   local point=V(m.cx-74+p.X*4,-2-p.Y*4,m.cz-74+p.Z*4)
+   m.wear[point]=nil
+   if m.wear.shovel then m.wear.shovel[point]=nil end
+  end
+  self.terrain:WriteVoxelChannels(region,4,{LiquidOccupancy=data.LiquidOccupancy})
+ end
+ for index in sections do
+  for i=index-1,index+1 do
+   for _,e in m.layouts[i] or {} do e.clear=nil end
+   local relic=m.relics and m.relics[i]
+   if relic then relic.checked=nil end
+  end
+ end
+end
+function Flow:step()
+ local m=self.mine
+ if not m.ready or not m.archive or self.head>self.tail then return end
+ local changed={}
+ local wet=self.water
+ local function available(p)
+  if p.X<0 or p.X>=38 or p.Z<0 or p.Z>=38 or p.Y>=self.last or p.Y*4>=m.loaded then return false end
+  return wet[p]~=nil or changed[p] or self.archive.empty(m.archive,p.X,p.Y,p.Z)
+ end
+ local function transfer(p,q,n)
+  if n<=0 then return end
+  local rest=wet[p]-n
+  wet[p]=if rest>0 then rest else nil
+  wet[q]=(wet[q] or 0)+n
+  changed[p],changed[q]=true,true
+ end
+ self.phase=(self.phase+1)%4
+ -- A parcel can descend at most one voxel in this step. Rotate lateral
+ -- preference so long channels don't always drain to the same side.
+ local stop=math.min(self.tail,self.head+127)
+ while self.head<=stop do
+  local p=self.queue[self.head]
+  self.queue[self.head]=nil
+  self.head+=1
+  self.queued[p]=nil
+  if not wet[p] or changed[p] then continue end
+  local below=p+down
+  if available(below) then transfer(p,below,math.min(wet[p],255-(wet[below] or 0))) end
+  if not wet[p] then continue end
+  for i=0,3 do
+   local q=p+sides[(i+self.phase)%4+1]
+   if not available(q) then continue end
+   local diff=wet[p]-(wet[q] or 0)
+   if diff>=8 then transfer(p,q,math.floor(diff/2)) end
+  end
+ end
+ if self.head>self.tail then self.head,self.tail=1,0 end
+ if not next(changed) then return end
+ self:flush(changed)
+ for p in changed do self:wake(p) end
+end
+return Flow
+]===])
 
 stage(digServer, "ModuleScript", "Geology", [===[-- Coordinates are plot-relative. Never consume the deposit generator's RNG.
 local scale=require(game.ReplicatedStorage:WaitForChild("MineScale"))
@@ -1633,10 +1771,10 @@ local function setLiquidView(kind)
     if kind then
         waterDefaults=waterDefaults or {terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed}
         terrain.WaterColor=Color3.fromHex(scale.Palette[kind].hex)
-        terrain.WaterTransparency=if kind=="Lava" then .32 else .39
-        terrain.WaterReflectance=if kind=="Lava" then .10 else .15
-        terrain.WaterWaveSize=if kind=="Lava" then .17 else .20
-        terrain.WaterWaveSpeed=if kind=="Lava" then 15 else 18
+        terrain.WaterTransparency=if kind=="Lava" then .43 else .39
+        terrain.WaterReflectance=if kind=="Lava" then .14 else .15
+        terrain.WaterWaveSize=if kind=="Lava" then .11 else .20
+        terrain.WaterWaveSpeed=if kind=="Lava" then 22 else 18
     elseif waterDefaults then
         terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed=table.unpack(waterDefaults)
         waterDefaults=nil
