@@ -1,10 +1,11 @@
--- Run in Edit after ApplyVerticalExcavators. Static scale models only.
+-- Run in Edit with ServerStorage.DTC_ExcavatorsXL. Static scale models only.
 assert(game.PlaceId==101836088541822 and not game.RunService:IsRunning())
 local core=workspace.Core52
 local previous=core:FindFirstChild("RigGallery")
 assert(not previous or previous:GetAttribute("DTCGallery")==true)
-local source=core.PlotD.VerticalExcavator1
-assert(source:GetAttribute("DTCModel")=="Basic_Iron" and source:GetAttribute("RigLevel")==1)
+local library=game.ServerStorage.DTC_ExcavatorsXL
+-- Preview assignments only. The active mining rigs use their own models.
+local variants={"V1_Iron","V2_Iron","V3_Iron","V3_Gold","V4_Gold","V4_Diamond","V5_Gold","V5_Diamond"}
 local fresh=game.ReplicatedStorage.ToolCatalog:Clone()
 local rigs=require(fresh).rigs
 fresh:Destroy()
@@ -42,21 +43,21 @@ for i,spec in ipairs(rigs) do
  exhibit:SetAttribute("Stage",i)
  exhibit:SetAttribute("BoreWidth",spec.width)
  exhibit.Parent=gallery
- local rig=source:Clone()
- rig.Name="Display"
+ local key=variants[i]
+ local rig=assert(library:FindFirstChild(key),key):Clone()
  rig:SetAttribute("RigLevel",i)
- rig:ScaleTo(rig:GetScale()*scale)
- local function mesh(name) return assert(rig:FindFirstChild(name,true)) end
- local foot,bit,chuck,beam=mesh("Skid"),mesh("Auger"),mesh("Chuck"),mesh("WalkingBeam")
- local reach=(rigs[1].offset-spec.offset)*math.sqrt(2)*scale
- local extension=-beam.CFrame.RightVector*reach
- beam.Size+=V(reach,0,0)
- beam.CFrame+=extension*.5
- bit.CFrame+=extension
- chuck.CFrame+=extension
- local base=V(beam.Position.X,foot.Position.Y-foot.Size.Y/2,beam.Position.Z)
- local pose=CFrame.new(x,top,z)*CFrame.fromMatrix(base,beam.CFrame.RightVector,Vector3.yAxis):Inverse()
- rig:PivotTo(pose*rig:GetPivot())
+ exhibit:SetAttribute("Variant",key)
+ local _,original=rig:GetBoundingBox()
+ rig:ScaleTo(rig:GetScale()*(7.6+.49*i)/original.Y)
+ local cf,size=rig:GetBoundingBox()
+ local pivot=CFrame.new(x,top+size.Y/2+.05,z)
+ rig:PivotTo(pivot*cf:Inverse()*rig:GetPivot())
+ local body=rig:FindFirstChild(key.."_Body0",true)
+ local height=body.Position.Y-body.Size.Y/2-top
+ assert(height>0)
+ local baseX=x+size.X*.19
+ block(exhibit,"Base",V(baseX,top+height/2,z),V(size.X*.53,height,size.Z*.79),"394551")
+ block(exhibit,"Lip",V(baseX,top+height-.08,z),V(size.X*.56,.16,size.Z*.83),"B58D5C")
  for _,part in rig:GetDescendants() do
   assert(not part:IsA("LuaSourceContainer") and not part:IsA("ProximityPrompt"))
   if part:IsA("BasePart") then
@@ -91,16 +92,16 @@ for i,spec in ipairs(rigs) do
   title.Font=Enum.Font.GothamBold
   title.TextColor3=Color3.fromHex(accent)
   title.TextScaled=true
-  title.Text=string.format("LV. %02d       %d × %d  st",i,spec.width,spec.width)
+  title.Text=string.format("LV.%02d    %s    %d × %d",i,key:gsub("_"," "):upper(),spec.width,spec.width)
   title.Parent=ui
  end
  local cf,size=exhibit:GetBoundingBox()
  assert(math.abs(cf.Position.X-x)+size.X/2<14 and cf.Position.Z-size.Z/2>351)
- for _,hit in workspace:GetPartBoundsInBox(CFrame.new(x,y+8.5,z),V(28,16.9,6.6),params) do
+ for _,hit in workspace:GetPartBoundsInBox(CFrame.new(x,y+11,z),V(28,21.9,6.6),params) do
   assert(hit==ground,"Blocked by "..hit:GetFullName())
  end
 end
-assert(count==56)
+assert(count>=72)
 if previous then previous:Destroy() end
 gallery.Parent=core
 game.ChangeHistoryService:SetWaypoint("Eight rig comparison displays outside Plot D")
