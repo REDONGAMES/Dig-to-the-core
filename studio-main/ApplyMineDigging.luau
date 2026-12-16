@@ -587,6 +587,19 @@ end
 
 -- The rig cuts one grid-aligned layer, using exactly the same inventory,
 -- archive, depth and deposit transaction as a manual excavation.
+-- Relics use the same oriented box for manual recovery and rig contact.
+-- Quarter turns preserve the square cross section. Check the exact cut,
+-- not the larger voxel-aligned read region.
+local function rigContact(m,x,z,half,d)
+    for _,e in m.relics or {} do
+        if e.collected then continue end
+        local delta=e.box:PointToObjectSpace(V(x,-d-2,z)):Abs()
+        if delta.Y<=e.half.Y+2 and delta.X<=e.half.X+half and delta.Z<=e.half.Z+half then
+            return e
+        end
+    end
+end
+
 local function installRig(m)
     local model=m.plot:FindFirstChild("VerticalExcavator1")
     if not model then return end
@@ -622,10 +635,12 @@ local function installRig(m)
     local running=false
     local active=nil
     local nextStep=0
+    local blocked
     local function show(depth)
         prompt.ObjectText=level.."단계 시추기  ·  "..depth.." 스터드"
-        prompt.ActionText=if running then "시추 정지" else "시추 시작"
+        prompt.ActionText=if blocked then "유물 회수 필요" elseif running then "시추 정지" else "시추 시작"
         prompt.Enabled=active~=nil and depth<DEPTH
+        model:SetAttribute("BlockedRelic",blocked and blocked.artifact)
         model:SetAttribute("Drilling",running)
         model:SetAttribute("RigDepth",depth)
         head:PivotTo(socket-Vector3.yAxis*depth)
@@ -640,6 +655,11 @@ local function installRig(m)
         local root=ch and ch:FindFirstChild("HumanoidRootPart")
         if not root or not allowed(player) or not active or active~=m.archive or active.rigDepth>=DEPTH then return end
         if hud.RigLevel(player)~=level or (root.Position-mount.WorldPosition).Magnitude>prompt.MaxActivationDistance+1 then return end
+        if blocked and not blocked.collected then
+            game.ReplicatedStorage.HUD16Action:FireClient(player,blocked.label.." 회수 후 시추를 재개할 수 있어요.")
+            return
+        end
+        blocked=nil
         running=not running
         show(active.rigDepth)
     end)
@@ -649,13 +669,34 @@ local function installRig(m)
         local tier=if data then hud.RigLevel(owner) else 1
         if data~=active or tier~=level then
             active=data
+            blocked=nil
             running=false
             configure(tier)
             show(if data then data.rigDepth else 0)
         end
+        if blocked and blocked.collected then
+            blocked=nil
+            show(data.rigDepth)
+        end
         if not running or not data or os.clock()<nextStep then return end
         nextStep=os.clock()+stepTime
         local d=data.rigDepth
+        -- Restore the centre section even for the largest 138-stud fossil.
+        -- The next cut ends at d+4 and a centre may be 69 studs below it.
+        extend(m,d+4+69-STEP+.01)
+        if not running or m.archive~=data or not allowed(owner) or hud.RigLevel(owner)~=level then return end
+        blocked=rigContact(m,x,z,half,d)
+        if blocked then
+            running=false
+            show(d)
+            local message=string.format("시추 정지  ·  %s 발견!  (깊이 %d스터드)\n유물을 직접 회수한 뒤 시추를 재개하세요.",blocked.label,-blocked.pos.Y)
+            for _,member in Players:GetPlayers() do
+                if hud.Host(member)==owner and member:GetAttribute("Site")==m.plot.Name then
+                    game.ReplicatedStorage.HUD16Action:FireClient(member,message)
+                end
+            end
+            return
+        end
         local region=Region3.new(V(x-half,-d-4,z-half),V(x+half,-d,z+half)):ExpandToGrid(4)
         local hit={Position=V(x,-d,z),Normal=Vector3.yAxis}
         local volume,cleared,_,_,_,cutKind,cutPoint=excavate(m,hit,owner,{soil=8,rock=8,half=half},false,region)
