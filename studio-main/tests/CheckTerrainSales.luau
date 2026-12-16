@@ -42,6 +42,6 @@ local cut,save=hud.BeginDig(p)
 cut("Terrain_Soil",16*255,20)
 cut("Terrain_Soil",16*255,260)
 save()
-assert(hud.SellAll(p)==2575)
+assert(hud.SellAll(p)==150)
 hud.save(p,true)
 return "Terrain, mixed sales, carry, capacity and retries passed"

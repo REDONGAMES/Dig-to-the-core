@@ -487,22 +487,22 @@ local function gradeAt(depth)
     end
     return lo
 end
-local legacy={Soil=0,Stone=300,Upper=2500,Lower=7250,Liquid=12000,Iron=16000,Lava=320}
-local function addGround(key,kind,i,label)
-    local price=grades[i][3]
-    if kind=="Lava" then price=cash.times(price,3) end
-    register({key=key,label=label,hex=palette[kind].hex,terrain=true},price)
+-- Fixed coin value per 1,024 studs³. Keep depth keys for saved bags and partial units.
+local materialPrices={Soil=75,Stone=2500,Upper=400000,Lower=260000000,
+    Liquid=200000000000,Iron="180000000000000",Lava=9000}
+local function addGround(key,kind,label)
+    register({key=key,label=label,hex=palette[kind].hex,terrain=true},materialPrices[kind])
 end
 local names={Soil="흙",Stone="화강암",Upper="상부 맨틀암",Lower="하부 맨틀암",Liquid="액체 철",Iron="내핵 철",Lava="용암"}
 for _,kind in {"Soil","Stone","Upper","Lower","Liquid","Iron","Lava"} do
-    addGround("Terrain_"..kind,kind,gradeAt(legacy[kind]),names[kind])
+    addGround("Terrain_"..kind,kind,names[kind])
 end
 for i,g in grades do
     local depth=g[1]
     local kind=if depth<300 then "Soil" elseif depth<2500 then "Stone" elseif depth<7250 then "Upper"
         elseif depth<12000 then "Lower" elseif depth<16000 then "Liquid" else "Iron"
     local id="Grade"..depth
-    addGround(id,kind,i,g[2].." · "..depth)
+    addGround(id,kind,g[2].." · "..depth)
     g.key=id
     g.kind="Terrain_"..kind
     g.other={}
@@ -510,16 +510,19 @@ for i,g in grades do
     for _,mix in {{"Soil",0,2650},{"Stone",0,2650},{"Upper",2350,7400},{"Lower",7100,12150},{"Liquid",11850,16150},{"Iron",15850,20000}} do
         if kind~=mix[1] and depth<mix[3] and upper>mix[2] then
             local extra=id..mix[1]
-            addGround(extra,mix[1],i,names[mix[1]].." · "..depth)
+            addGround(extra,mix[1],names[mix[1]].." · "..depth)
             g.other["Terrain_"..mix[1]]=extra
         end
     end
-    if depth>=320 and depth<11520 then addGround("Melt"..depth,"Lava",i,"용암 · "..depth) end
+    if depth>=320 and depth<11520 then addGround("Melt"..depth,"Lava","용암 · "..depth) end
 end
+local primary={Terrain_Soil="Grade0",Terrain_Stone="Grade300",Terrain_Upper="Grade2500",
+    Terrain_Lower="Grade7250",Terrain_Liquid="Grade12000",Terrain_Iron="Grade16000"}
 function catalog.harvestKey(key,depth)
     if key=="Terrain_Lava" then return "Melt"..math.clamp(grades[gradeAt(depth)][1],320,10800) end
     local g=grades[gradeAt(depth)]
-    return g.other[key] or g.key
+    if key==g.kind then return g.key end
+    return g.other[key] or primary[key] or key
 end
 for _,ore in ipairs(catalog.list) do
     local index=gradeAt(math.max(300,ore.depth))
