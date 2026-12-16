@@ -1999,11 +1999,12 @@ local function sides()
  local wide=compact and not portrait
  local step=wide and 46 or compact and 58 or 81
  local x=wide and 113 or compact and 14 or 23
- local y=wide and 65 or compact and 68 or 82
+ local originalTop=wide and 65 or compact and 68 or 82
+ local y=1 -- canvas is already inside CoreUISafeInsets
  local zoom=wide and .60 or compact and .71 or 1
  local mid=x+37*zoom
  barCenter=wide and mid+26 or mid
- barTop=y+(wide and 1 or 3)*step+78*zoom+(compact and 6 or 13)
+ barTop=originalTop+(wide and 1 or 3)*step+78*zoom+(compact and 6 or 13)
  if not wide then
   rect(canvas,mid-6,y+21,12,step*3,DARK,3)
   rect(canvas,mid-3,y+21,6,step*3,"A97A49",2)
