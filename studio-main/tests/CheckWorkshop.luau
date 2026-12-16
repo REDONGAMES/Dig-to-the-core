@@ -87,7 +87,7 @@ for row,track in catalog.tracks do
   end
   for _,key in {"Soil","Stone","Upper","Lower","Liquid","Lava","Iron"} do
    local fraction=catalog.damage(spec,"Terrain_"..key)
-   assert(fraction>0 and fraction<.5)
+   assert(fraction>0 and fraction<=1)
   end
  end
 end

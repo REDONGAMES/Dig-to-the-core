@@ -309,6 +309,7 @@ for _,m in ipairs(all) do
     p:GetAttributeChangedSignal("Occupant"):Connect(function()
         if p:GetAttribute("Occupant") ~= "" then return end
         m.owner,m.archive,m.ready=nil,nil,false
+        m.wear=nil
         -- The next owner gets fresh ground. Rebuild deeper slices only on demand.
         for start = 0,m.loaded-1,1024 do
             local height = math.min(1024,m.loaded-start)
@@ -324,6 +325,7 @@ end
 -- The profile owns all mutations even after SiteController frees the slot.
 local function restoreMine(m,player,data)
     m.owner,m.archive,m.seed=player,data,data.seed
+    m.wear={}
     deposits.reset(m)
     m.loaded=0
     local limit=math.min(DEPTH,(data.last+2)*STEP)
@@ -454,7 +456,7 @@ local function triangleCut(normal)
         return math.clamp(.5+math.max(side,cap)/3,0,1)
     end
 end
-local function excavate(m, hit, player, spec, whole, rigRegion)
+local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local take,commit=hud.BeginDig(player)
     if not take then
         local now=os.clock()
@@ -491,6 +493,8 @@ local function excavate(m, hit, player, spec, whole, rigRegion)
     local volume,deepest = 0,0
     local cleared=true
     local changes={}
+    local nearest,progress,wet,broken=math.huge,0,false,false
+    local wear=m.wear
     for x,plane in ipairs(occupancy) do
         for y,row in ipairs(plane) do
             for z,amount in ipairs(row) do
@@ -504,16 +508,28 @@ local function excavate(m, hit, player, spec, whole, rigRegion)
                     if not key then cleared=false continue end
                     local radius=if liquid then spec.liquid or spec.rock elseif key=="Terrain_Soil" then spec.soil else spec.rock
                     local offset=point-center
-                    local target
-                    if whole or rigRegion then
-                        target=0
-                    else
-                        local weight=if liquid then math.clamp((radius+2-offset.Magnitude)/4,0,1)
-                            else 1-cut(offset,radius)
-                        target=math.max(0,old-tools.damage(spec,key)*weight)
-                    end
                     local before=math.round(old*255)
-                    local removed=take(key,before-math.round(target*255),-point.Y)
+                    local ticks,carry=before,0
+                    local full=if point.Y==-2 and not liquid then 128 else 255
+                    local distance=offset.Magnitude
+                    if not whole and not rigRegion then
+                        local weight=if liquid then math.clamp((radius+2-distance)/4,0,1)
+                            else 1-cut(offset,radius)
+                        if weight<=0 then continue end
+                        -- The closest voxel is always a centre hit, even at grid corners.
+                        if distance<=math.min(radius,math.sqrt(12)) then weight=1 end
+                        ticks,carry=tools.wear(before,full,tools.damage(spec,key,-point.Y,level),weight,wear[point])
+                    end
+                    local removed=if ticks>0 then take(key,ticks,-point.Y) else 0
+                    if removed==ticks then
+                        wear[point]=if carry>1e-8 then carry else nil
+                        if distance<nearest then
+                            nearest=distance
+                            progress=math.clamp(1-(before-removed-carry)/full,0,1)
+                            wet=liquid
+                            broken=removed==before
+                        end
+                    end
                     if removed<before then cleared=false end
                     if removed==0 then continue end
                     local left=(before-removed)/255
@@ -549,7 +565,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion)
         end
         hud.RecordDig(player,deepest)
     end
-    return volume,cleared
+    return volume,cleared,progress,wet,broken
 end
 
 -- The rig cuts one grid-aligned layer, using exactly the same inventory,
@@ -668,12 +684,14 @@ for _,m in all do task.spawn(installRig,m) end
 
 remote.OnServerEvent:Connect(function(player,target)
     local now = os.clock()
-    if now < (timers[player] or 0) then return end
+    local due=timers[player] or 0
     local id,level=hud.ActiveTool(player)
     if not id then return end
-    -- Only continuous drills use the network timing allowance.
-    local allowance=if (tools.tools[id].row or 0)>=3 then .012 else 0
-    timers[player] = now+tools.interval(id,level)-allowance
+    -- Absorb arrival jitter without granting extra sustained strikes.
+    local period=tools.interval(id,level)
+    local slack=math.min(.025,period*.4)
+    if now<due-slack then return end
+    timers[player]=math.max(due,now-slack)+period
     local m = mines[player:GetAttribute("Site")]
     local owner=hud.Host(player)
     if not m or not m.ready or m.owner~=owner or m.plot:GetAttribute("Occupant")~=owner.Name then return end
@@ -703,10 +721,11 @@ remote.OnServerEvent:Connect(function(player,target)
     if not player:GetAttribute("HUD16State") then return end
     local whole=id=="Master" and owner==player and hud.IsMineAdmin(player)
     if whole then timers[player]=now+.75 end
-    if excavate(m,hit,player,tools.tools[id],whole)>0 then
+    local volume,_,progress,wet,broken=excavate(m,hit,player,tools.tools[id],whole,nil,level)
+    if volume>0 or (progress and progress>0) then
         local tint=if hit.Material and hit.Material~=Enum.Material.Water then terrain:GetMaterialColor(hit.Material)
             elseif -hit.Position.Y<scale.LavaEnd then Color3.fromHex(scale.Palette.Lava.hex) else Color3.fromHex(scale.Palette.Liquid.hex)
-        remote:FireAllClients(ch,id,whole and .75 or tools.interval(id,level),hit.Position,hit.Normal,tint)
+        remote:FireAllClients(ch,id,whole and .75 or tools.interval(id,level),hit.Position,hit.Normal,tint,progress,wet,broken)
     end
 end)
 Players.PlayerRemoving:Connect(function(player) timers[player]=nil bagNotice[player]=nil end)
@@ -1710,15 +1729,67 @@ meter.BorderSizePixel=0
 meter.BackgroundColor3=Color3.fromRGB(102,255,225)
 meter.Position=UDim2.new(0,0,1,-3)
 meter.Parent=focus
-remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint)
+-- Short-lived surface marks, projected onto the local terrain tangent.
+local function fracture(point,normal,progress,broken,chipTint)
+    local axis=if math.abs(normal.Y)>.9 then Vector3.xAxis else Vector3.yAxis
+    local right=axis:Cross(normal).Unit
+    local up=normal:Cross(right)
+    local origin=point+normal*.09
+    local phase=math.min(3,math.floor(progress*4))
+    local tween=game:GetService("TweenService")
+    local function segment(a,b)
+        local mark=line("MineFissure",Color3.fromRGB(40,27,24),.045+.022*phase)
+        mark.Material=Enum.Material.SmoothPlastic
+        mark.Size=Vector3.new(mark.Size.X,.045,(a-b).Magnitude+.04)
+        mark.CFrame=CFrame.lookAt((a+b)/2,b,normal)
+        mark.Transparency=.32-phase*.07
+        tween:Create(mark,TweenInfo.new(.36,Enum.EasingStyle.Quad,Enum.EasingDirection.In,0,false,.08),{Transparency=1}):Play()
+        game.Debris:AddItem(mark,.48)
+    end
+    if not broken then
+        for i=1,phase+2 do
+            local theta=i*2.4
+            local dir=right*math.cos(theta)+up*math.sin(theta)
+            local mid=origin+dir*(.21+.16*phase)
+            segment(origin,mid)
+            if phase>0 then segment(mid,mid+(dir+.44*normal:Cross(dir))*(.25+.26*phase)) end
+        end
+    end
+    for i=1,(if broken then 10 else 2+phase) do
+        local a=i*2.4
+        local size=(.08+.04*phase)*(1+.18*(i%3))
+        local shard=Instance.new("WedgePart")
+        shard.Name="MineChip"
+        shard.Material=Enum.Material.Slate
+        shard.Color=chipTint
+        shard.Anchored=true
+        shard.CanCollide=false
+        shard.CanQuery=false
+        shard.CanTouch=false
+        shard.CastShadow=false
+        shard.Size=Vector3.new(size,size*1.25,size*1.6)
+        shard.CFrame=CFrame.new(origin)*CFrame.Angles(a,0,a)
+        shard.Parent=workspace
+        local delta=normal*(.4+i*.11)+(right*math.cos(a)+up*math.sin(a))*(.6+.32*phase)
+        tween:Create(shard,TweenInfo.new(.3),{CFrame=CFrame.new(origin+delta)*CFrame.Angles(-a,a,0),Transparency=1}):Play()
+        game.Debris:AddItem(shard,.34)
+    end
+end
+
+remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,wet,broken)
     if ch and ch~=player.Character then swing(ch,id,interval) end
     if (workspace.CurrentCamera.CFrame.Position-point).Magnitude>110 then return end
+    progress=progress or 0
+    if not wet then
+        fracture(point,normal,progress,broken,tint)
+        return
+    end
     if catalog.tools[id].row==4 then
         local intake=ch and ch:FindFirstChild("Intake",true)
         if not intake then return end
         local motes={}
         local seed=os.clock()*8
-        for i=1,5 do
+        for i=1,3+math.floor(progress*4) do
             local drop=line("RailIntake",if i%2==0 then tint else Color3.fromRGB(104,237,255),.1)
             drop.Shape=Enum.PartType.Ball
             drop.Size=Vector3.one*(.16+i*.035)
@@ -1735,7 +1806,7 @@ remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint)
                 for i,drop in motes do
                     local t=math.clamp((elapsed-.012*i)/.315,0,1)
                     local a=seed+i*2.4+7*t
-                    local spread=(1-t)*(.7+.12*i)
+                    local spread=(1-t)*(.6+.12*i+progress*.7)
                     drop.Position=point:Lerp(goal,t*t)+(frame.RightVector*math.cos(a)+frame.UpVector*math.sin(a))*spread
                     drop.Transparency=.12+.88*t^5
                 end
@@ -1746,19 +1817,18 @@ remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint)
         return
     end
     local tween=game:GetService("TweenService")
-    for i=1,6 do
-        local a=i*2.4
-        local chip=line("MineChip",tint,.14+i*.017)
-        chip.Material=Enum.Material.Slate
-        chip.Size=Vector3.one*chip.Size.X
-        chip.Position=point
-        chip.Transparency=0
-        local delta=normal*(1+i*.19)+Vector3.new(math.cos(a),.45,math.sin(a))*1.6
-        tween:Create(chip,TweenInfo.new(.28),{CFrame=CFrame.new(point+delta)*CFrame.Angles(a,0,a),Transparency=1}):Play()
-        game.Debris:AddItem(chip,.32)
+    for i=1,3 do
+        local drop=line("MineSplash",tint,.15)
+        drop.Shape=Enum.PartType.Ball
+        drop.Size=Vector3.one*(.12+.06*i)
+        drop.Position=point
+        drop.Transparency=.2
+        local delta=normal*.8+Vector3.new(math.cos(i*2),.3,math.sin(i*2))
+        tween:Create(drop,TweenInfo.new(.24),{Position=point+delta,Transparency=1}):Play()
+        game.Debris:AddItem(drop,.27)
     end
 end)
-local last=-10
+local nextStrike=0
 -- Keep the terrain preview independent of tool cooldown.
 local outline={}
 local shown=0
@@ -1843,8 +1913,10 @@ end
 local function strike(ch,tool,target,whole)
     local id=tool:GetAttribute("GearId")
     local interval=whole and .75 or tool:GetAttribute("SwingInterval")
-    if not interval or not catalog.tools[id] or os.clock()-last<interval then return end
-    last=os.clock()
+    local now=os.clock()
+    if not interval or not catalog.tools[id] or now<nextStrike then return end
+    local continuous=(catalog.tools[id].row or 0)>=3
+    nextStrike=(if continuous then math.max(nextStrike,now-math.min(interval*.35,1/60)) else now)+interval
     -- One accepted strike schedules one impact.
     swing(ch,id,interval)
     task.delay(interval*.44,function()
