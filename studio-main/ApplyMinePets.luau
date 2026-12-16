@@ -1091,7 +1091,7 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 end)]====]
 local view=[====[-- Shared by the collection, loadout and effect slots.
 local models=game.ReplicatedStorage:WaitForChild("PetModels")
-return function(parent,id,x,y,d,style)
+return function(parent,id,x,y,d,style,known)
  local variants=models:FindFirstChild(style or "Original") or models:FindFirstChild("Original")
  local template=variants and variants:FindFirstChild(id)
  if not template then return false end
@@ -1100,6 +1100,8 @@ return function(parent,id,x,y,d,style)
  view.Size=UDim2.fromOffset(d,d)
  view.Position=UDim2.fromOffset(x,y)
  view.BackgroundTransparency=1
+ -- Tint the complete render, including neon accessories, without changing the model.
+ view.ImageColor3=if known==false then Color3.new(0,0,0) else Color3.new(1,1,1)
  view.Ambient=Color3.fromRGB(205,211,225)
  view.LightColor=Color3.new(1,1,1)
  view.LightDirection=Vector3.new(.38,-.65,.85)

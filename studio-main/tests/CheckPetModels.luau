@@ -39,9 +39,8 @@ local canvas=Instance.new("Frame")
 local portrait,modal,petPage
 local equipped,owned={},{}
 ]===]..slice(hud,"local function obj(kind,parent,props)","local function btn(")..slice(hud,"local function btn(", "\nend\n").."\nend\n"..[===[
-]===]..slice(hud,"local pets={","local imageIds=")..slice(hud,"local petStyle,petStyles=","local function picture(")..[===[
-local function picture(p,item,known,x,y,d,_,style)
- assert(previewPet(p,item[1],x,y,d,style or petStyles[item[1]]))
+]===]..slice(hud,"local pets={","local imageIds=")..slice(hud,"local petStyle,petStyles="," local key=item[1]..")..[===[
+ error("missing 3D pet preview")
 end
 ]===]..slice(hud,"local function book()","local catalog=bagCatalog")..[===[
 local checks=0
@@ -55,16 +54,28 @@ for _,mobile in {false,true} do
   for i,tab in pets do
    petPage=i
    petStyles[tab[1][1]]=style
-   owned=if mode=="펫" then {} else {[tab[1][1]]=true}
+   owned={}
+   if mode=="펫 장착" then for _,v in tab do owned[v[1]]=true end end
    equipped=if mode=="펫" then {} else {tab[1]}
    book()
    for j,item in tab do
     local id=item[1]
-    local view=assert(canvas:FindFirstChild("Preview_"..id,true))
+    local view
+    for _,candidate in canvas:GetDescendants() do
+     if candidate.Name=="Preview_"..id and candidate.Size.X.Offset>40 then view=candidate break end
+    end
+    assert(view,id)
     assert(view.CurrentCamera and view[id].Body and not view[id].Body.CanCollide)
     assert((view[id]:FindFirstChild("Aura")~=nil)==(i>=2 or style~="Original"))
     assert((canvas:FindFirstChild("Equip_"..id,true)~=nil)==(owned[id]==true))
     assert(view:GetAttribute("Style")==style)
+    local known=owned[id]==true
+    assert(view.ImageColor3==(if known then Color3.new(1,1,1) else Color3.new()))
+    local found=false
+    for _,label in view.Parent:GetChildren() do
+     if label:IsA("TextLabel") and label.Text==(if known then item[2] else "???") then found=true end
+    end
+    assert(found,id)
     assert(view[id].Tool and view[id].Blink.Transparency==1)
     assert(canvas:FindFirstChild("Style_"..style,true))
     checks+=1

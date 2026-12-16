@@ -1924,7 +1924,7 @@ local function previewPet(...)
  return require(module)(...)
 end
 local function picture(p,item,known,x,y,d,fallback,style)
- if item[1]:match("^pet%d+$") and previewPet(p,item[1],x,y,d,style or petStyles[item[1]]) then return end
+ if item[1]:match("^pet%d+$") and previewPet(p,item[1],x,y,d,style or petStyles[item[1]],known) then return end
  local key=item[1]..(known and "+" or "-")
  local pixels=item[4]:gsub("Z(%d%d)",function(n)return string.rep("!",tonumber(n))end)
  local function at(i)
@@ -2499,7 +2499,7 @@ local function book()
   end
   rect(tile,5,H-35,W-10,30,white,9)
   local labelWidth=W-75
-  local name=text(tile,item[2],9,H-35,labelWidth,30,15,known and ink or "627697")
+  local name=text(tile,known and item[2] or "???",9,H-35,labelWidth,30,15,known and ink or "627697")
   name.TextScaled=true
   obj("UITextSizeConstraint",name,{MinTextSize=9,MaxTextSize=16})
   if not known then
