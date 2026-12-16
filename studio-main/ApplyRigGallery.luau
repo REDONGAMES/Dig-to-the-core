@@ -1,4 +1,4 @@
--- Run in Edit with ServerStorage.DTC_ExcavatorsXL. Static scale models only.
+-- Run in Edit with ServerStorage.ForgeRigs. Static scale models only.
 assert(game.PlaceId==101836088541822 and not game.RunService:IsRunning())
 local core=workspace.Core52
 local previous=core:FindFirstChild("RigGallery")
@@ -49,15 +49,14 @@ for i,spec in ipairs(rigs) do
  foot.Parent=rig
  rig.PrimaryPart=foot
  mount(core.PlotD,rig,i,spec)
- local _,size=rig:GetBoundingBox()
- rig:ScaleTo(math.min(24/size.X,10.5/size.Y,5.8/size.Z))
+ rig:ScaleTo(.15)
  local cf,scaled=rig:GetBoundingBox()
- rig:PivotTo(CFrame.new(x,top+scaled.Y/2,z)*cf:Inverse()*rig:GetPivot())
+ rig:PivotTo(CFrame.new(x,top+scaled.Y/2,z)*CFrame.Angles(0,math.pi,0)*cf:Inverse()*rig:GetPivot())
  for _,part in rig:GetDescendants() do
   assert(not part:IsA("LuaSourceContainer") and not part:IsA("ProximityPrompt"))
   if part:IsA("BasePart") then
    part.Anchored=true
-   part.CanCollide=part:IsA("MeshPart")
+   part.CanCollide=part.Name=="Skid" or part.Name=="Engine"
    part.CanTouch=false
    part.CastShadow=false
    if part:IsA("MeshPart") then count+=1 end
@@ -96,7 +95,7 @@ for i,spec in ipairs(rigs) do
   assert(hit==ground,"Blocked by "..hit:GetFullName())
  end
 end
-assert(count>=72)
+assert(count==24)
 if previous then previous:Destroy() end
 gallery.Parent=core
 game.ChangeHistoryService:SetWaypoint("Eight rig comparison displays outside Plot D")

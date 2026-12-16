@@ -14,10 +14,18 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
  local preview=Instance.new("Model")
  local foot=rig:FindFirstChild("Skid",true):Clone()
  foot.Parent=preview
+ local lastSize=Vector3.zero
  local center=plot.DigSite.Position
  for i,spec in ipairs(specs) do
     local skin=mount(plot,preview,i,spec)
     local bit=skin.Head.Auger
+    local size=skin.Frame.Size
+    assert(size.X>lastSize.X and size.Y>lastSize.Y and size.Z>lastSize.Z)
+    lastSize=size
+    assert(skin.Frame.TextureID~="" and bit.TextureID~="")
+    local lower=foot.Position+foot.CFrame.RightVector*(foot.Size.X/2)
+    local edge=math.abs(lower.X-center.X)-math.abs(foot.CFrame.ZVector.X)*foot.Size.Z/2
+    assert(edge>=75 and bit.Position.Y-bit.Size.Y/2>=0)
     local delta=bit.Position-center
     assert(math.abs(delta.X-math.sign(center.X)*spec.offset)<.001 and math.abs(delta.Z-math.sign(center.Z)*spec.offset)<.001)
     assert((bit.Position-skin.Head.Chuck.Position)*Vector3.new(1,0,1)==Vector3.zero)
