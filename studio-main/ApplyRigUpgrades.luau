@@ -2,7 +2,7 @@
 -- loads this module at runtime. Studio previews the final tier without awarding it.
 assert(game.PlaceId==101836088541822 and not game.RunService:IsRunning())
 local storage=game.ServerStorage
-local bundle="Forge-70886114982781"
+local bundle="Regalia-106240792809084"
 local ids={
     Forge01Bit="rbxassetid://131336404708939",
     Forge01Body="rbxassetid://103236796661597",
@@ -20,13 +20,13 @@ local ids={
     Forge05Body="rbxassetid://71086934985133",
     Forge05Shaft="rbxassetid://139855236966586",
     Forge06Bit="rbxassetid://127507282140284",
-    Forge06Body="rbxassetid://98057389812978",
+    Forge06Body="rbxassetid://128823877290018",
     Forge06Shaft="rbxassetid://120069878237409",
     Forge07Bit="rbxassetid://98434761516925",
-    Forge07Body="rbxassetid://86849269465698",
+    Forge07Body="rbxassetid://92704469442452",
     Forge07Shaft="rbxassetid://106087484575965",
     Forge08Bit="rbxassetid://116096718397416",
-    Forge08Body="rbxassetid://124619440390678",
+    Forge08Body="rbxassetid://106240792809084",
     Forge08Shaft="rbxassetid://99478986255611",
 }
 local lib=storage:FindFirstChild("ForgeRigs")
@@ -36,7 +36,7 @@ if not lib or lib:GetAttribute("Asset")~=bundle then
     nextLib.Name="ForgeRigs"
     nextLib:SetAttribute("Asset",bundle)
     for key,id in ids do
-        local p=source and source:FindFirstChild(key,true)
+        local p=(source and source:FindFirstChild(key,true)) or (lib and lib:FindFirstChild(key))
         local mesh
         if p and p:IsA("MeshPart") and p.MeshId==id then
             mesh=p:Clone()
@@ -74,9 +74,9 @@ local levels={
     {base=83.8,s=7.5,body={29.10232,71.85465,0,10.05,9.85125,19.7025},shaft={61.94256,1.7625,0,1.7625,10.37625,6.1275},bit={61.94256,5.7591,0,4.7971,4.09875,7.7775}},
     {base=85.36,s=9,body={35.57549,87.53099,0,12.06,13.0545,26.109},shaft={75.46244,2.11501,0,2.115,13.032,7.884},bit={75.46244,7.23224,0,6.02367,5.055,9.69}},
     {base=86.92,s=10.5,body={42.07767,103.26534,0,14.28,16.66875,33.3375},shaft={88.98232,2.46751,0,2.4675,15.88125,9.8175},bit={88.98232,8.81249,0,7.33929,6.06375,11.7075}},
-    {base=88.48,s=12,body={48.60885,119.0577,0,16.32,20.544,41.088},shaft={102.5022,2.82001,0,2.82,18.924,11.928},bit={102.5022,10.49986,0,8.74395,7.125,13.83}},
-    {base=90.04,s=13.5,body={55.16903,134.90806,0,18.36,26.1765,52.353},shaft={116.02208,3.17251,0,3.1725,22.16025,14.2155},bit={116.02208,12.29433,0,10.23767,8.23875,16.0575}},
-    {base=91.6,s=15,body={61.75823,150.81647,0,20.4,33.24,66.48},shaft={129.54197,3.52501,0,3.525,25.59,16.68},bit={129.54196,14.19592,0,11.82043,9.405,18.39}},
+    {base=88.48,s=12,body={50.57643,122.99286,0,16.89674,24.80962,49.61924},shaft={102.5022,2.82001,0,2.82,18.924,11.928},bit={102.5022,10.49986,0,8.74395,7.125,13.83}},
+    {base=90.04,s=13.5,body={58.85343,142.27686,0,27.93954,29.835,59.67},shaft={116.02208,3.17251,0,3.1725,22.16025,14.2155},bit={116.02208,12.29433,0,10.23767,8.23875,16.0575}},
+    {base=91.6,s=15,body={65.34224,161.12738,0,32.33776,40.54047,81.08095},shaft={129.54197,3.52501,0,3.525,25.59,16.68},bit={129.54196,14.19592,0,11.82043,9.405,18.39}},
 }
 local V=Vector3.new
 return function(plot,model,tier,spec)
@@ -157,19 +157,29 @@ return function(plot,model,tier,spec)
                     detail("Tooth",cf,V(.095,.116,.075),trim,metal,skin)
                 end
             end
-            if tier>=6 then
-                local start= .8+tier*.105
-                local span=data.bit[1]/s-start-.47
-                local height=1.7+.094*tier
-                detail("PowerLine",at(start+span/2,height-.12,side*.339),V(span,.044,.021),glow,neon,skin)
-                if tier>=7 then
-                    detail("GiltRail",at(start+span/2,height-.224,side*.25),V(span,.069,.21),trim,metal,skin)
-                    for j=1,3 do
-                        local x=start+(data.bit[1]/s-start)*j/4
-                        local socket=at(x,height+.08,side*.38)*CFrame.Angles(0,0,math.pi/4)
-                        detail("Brace",socket,V(.29,.29,.063),trim,metal,skin)
-                        detail("Inlay",socket*CFrame.new(0,0,side*.04*s),V(.18,.18,.037),glow,neon,skin)
-                    end
+            -- The lights sit on the actual pivots of the three Regalia frames.
+            local function bearing(x,y,z,r)
+                local cf=at(x,y,side*z)*CFrame.Angles(0,-side*math.pi/2,0)
+                disc("Bearing",cf,.026,r,glow,neon,skin)
+            end
+            if tier==6 then
+                bearing(1.65,3.55,.62,.35)
+                bearing(4.32,2.76,.62,.271)
+                bearing(6.46,3.15,.62,.271)
+            elseif tier==7 then
+                bearing(1.18,3.14,.78,.48)
+                for j=1,12 do
+                    local a=j*math.pi/6
+                    bearing(1.18+.985*math.cos(a),3.14+.985*math.sin(a),.725,.085)
+                end
+            elseif tier==8 then
+                bearing(1.13,3.45,.77,.33)
+                bearing(2.48,2.02,.77,.33)
+                bearing(6.83,2.51,.77,.33)
+                for j=1,8 do
+                    local a=j*math.pi/4
+                    local cf=at(4.37+math.cos(a)*1.12,3.32+math.sin(a)*1.12,side*.534)
+                    detail("Star",cf*CFrame.Angles(0,0,a+math.pi/4),V(.117,.117,.054),glow,neon,skin)
                 end
             end
         end
@@ -182,16 +192,10 @@ return function(plot,model,tier,spec)
         disc("CuttingBand",collar(top-.07),.05,w*.765,glow,neon,head)
         disc("BitRim",collar(top-.2),.092,w*.775,trim,metal,head)
         disc("DriveGlow",collar(h-.26),.044,w*1.124,glow,neon,skin)
-        if tier>=6 then
+        if tier==6 then
             disc("DriveRim",collar(h+.2),.094,w*1.134,trim,metal,skin)
-            disc("DriveCap",collar(h+.564),.05,w*.59,glow,neon,skin)
-        end
-        if tier==8 then
-            for j=1,8 do
-                local cf=at(data.bit[1]/s,h,0)*CFrame.Angles(0,j*math.pi/4,0)*CFrame.new(0,0,.536*w*s)*CFrame.Angles(0,0,math.pi/4)
-                detail("Crown",cf,V(.242,.242,.097),trim,metal,skin)
-                detail("Gem",cf*CFrame.new(0,0,.06*s),V(.154,.154,.065),glow,neon,skin)
-            end
+        elseif tier>=7 then
+            disc("Halo",collar(h+.33),.056,if tier==8 then 1.69 else 1.36,glow,neon,skin)
         end
     end
     -- Solid footing and engine, without a collision hull spanning the open pit.
