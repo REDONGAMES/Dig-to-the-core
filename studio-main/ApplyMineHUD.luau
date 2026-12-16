@@ -510,7 +510,11 @@ function catalog.harvestKey(key,depth)
 end
 for _,ore in ipairs(catalog.list) do
     local index=gradeAt(math.max(300,ore.depth))
-    register(ore,cash.times(grades[index][3],5))
+    -- 240 instead of 160 deposits per section. Price at 3.5 times the
+    -- reference grade; shift one decimal place without rounding large balances.
+    local scaled=cash.times(grades[index][3],35)
+    local price=if type(scaled)=="number" then scaled/10 else cash.add(scaled:sub(1,-2),0)
+    register(ore,price)
 end
 function catalog.quote(bag)
     local total=0
@@ -573,6 +577,15 @@ end
 function A.status(a,i,cell)
  local b=a.blocks[i]
  return b and buffer.readbits(b,cells*8+cell*2,2) or 0
+end
+-- Do not populate newly introduced ore in a previously excavated tunnel.
+function A.wasCleared(a,pos,cx,cz)
+ local y=math.floor(-pos.Y/4)
+ local b=a.blocks[math.floor(y/16)]
+ if not b then return false end
+ local x=math.floor((pos.X-cx+76)/4)
+ local z=math.floor((pos.Z-cz+76)/4)
+ return buffer.readu8(b,((y%16)*38+x)*38+z)==0
 end
 function A.apply(a,depth,x,row,solid,water)
  local b=a.blocks[math.floor(depth/64)]

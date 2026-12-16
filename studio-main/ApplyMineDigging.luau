@@ -1197,6 +1197,61 @@ function M.reset(m)
     m.layouts={}
 end
 
+-- Keep the original 160 draws and all saved cell IDs. Fill vacant cells
+-- on a separate seed stream, after reserving any shared gems and relics.
+local function addExtraOres(m,index,entries,count,oreHeight)
+    local target=math.round(80*oreHeight/64)
+    if target==0 then return end
+    local occupied={}
+    for _,entry in entries do occupied[entry.cell]=true end
+    local choices={}
+    for cell=0,math.min(count,400-RELICS)-1 do
+        if not occupied[cell] then table.insert(choices,cell) end
+    end
+    local rng=Random.new(m.seed*512+index+8000000000000)
+    rng:Shuffle(choices)
+    local relic=nearbyRelic(m,index)
+    local function put(cell,pos)
+        local depth=-pos.Y
+        local entry={name=catalog.pick(depth,rng),pos=pos,cell=cell,extra=true,
+            scale=rng:NextNumber(.84,1.22),angle=rng:NextNumber(0,2*math.pi)}
+        local last=entries[#entries]
+        table.insert(entries,if last and last.template then #entries else #entries+1,entry)
+        target-=1
+    end
+    local function free(pos)
+        local gap=relic.box:PointToObjectSpace(pos):Abs()-relic.half
+        if math.max(gap.X,gap.Y,gap.Z)<3.2 then return false end
+        for _,other in entries do
+            if not other.template and (pos-other.pos).Magnitude<9.5 then return false end
+        end
+        return true
+    end
+    local spare={}
+    for _,cell in choices do
+        local depth=index*64+math.floor(cell/100)*16+8+rng:NextNumber(-2,2)
+        if depth<MIN_ORE_DEPTH then continue end
+        -- Normal lattice spacing is at least 15-3.5-2 = 9.5 studs.
+        local pos=V(m.x+(cell%10-4.5)*15+rng:NextNumber(-2,2),-depth,
+            m.z+(math.floor(cell/10)%10-4.5)*15+rng:NextNumber(-2,2))
+        if relic and not free(pos) then
+            table.insert(spare,cell)
+            continue
+        end
+        put(cell,pos)
+        if target==0 then return end
+    end
+    -- Reuse the rejected save IDs around very large relics such as Noah's Ark.
+    -- Stay five studs from adjacent sections and keep original ore untouched.
+    if not relic then return end
+    for attempt=1,6000 do
+        if target==0 or #spare==0 then break end
+        local pos=V(m.x+rng:NextNumber(-71,71),-index*64-rng:NextNumber(5,59),
+            m.z+rng:NextNumber(-71,71))
+        if free(pos) then put(table.remove(spare),pos) end
+    end
+end
+
 function M.generate(m,index,height)
     height=height or 64
     local count=height/16*100
@@ -1244,6 +1299,7 @@ function M.generate(m,index,height)
         if ores==oreCount then break end
     end
     placeRelic(m,index,entries)
+    addExtraOres(m,index,entries,count,oreHeight)
     m.layouts[index]=entries
     return entries
 end
@@ -1335,7 +1391,10 @@ function M.restore(m,list,index)
                 render(m,e,index)
             end
         elseif state==2 then e.collected=true
-        elseif state==1 then render(m,e,index) end
+        elseif state==1 then render(m,e,index)
+        elseif e.extra and archive.wasCleared(m.archive,e.pos,m.cx,m.cz) then
+            e.collected=true
+        end
     end
 end
 

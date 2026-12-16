@@ -18,7 +18,7 @@ assert(balance==960)
 assert(ores.goodsByKey[ores.harvestKey("Terrain_Lava",320)].price==9000)
 for _,ore in ores.list do
  local key=ores.harvestKey("Terrain_Stone",math.max(300,ore.depth))
- assert(ore.price==cash.times(ores.goodsByKey[key].price,5))
+ assert(cash.times(ore.price,2)==cash.times(ores.goodsByKey[key].price,7))
 end
 local amount=ores.quote({Grade19000=160,Grade0=1})
 assert(amount=="4000000000000000075")

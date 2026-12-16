@@ -11,7 +11,7 @@ for seed=1,4 do
  local number=0
  for i=0,312 do
   local list=d.generate(m,i,i==312 and 32 or 64)
-  local expectedOres=if i<4 then 0 elseif i==4 then 50 elseif i==312 then 80 else 160
+  local expectedOres=if i<4 then 0 elseif i==4 then 75 elseif i==312 then 120 else 240
   local relics=0
 
   for _,entry in ipairs(list) do
@@ -45,7 +45,7 @@ for seed=1,4 do
  assert(number==10)
 end
 for _,ore in ipairs(cat.list) do assert(seen[ore.key],ore.key) end
-assert(total==197000 and #cat.list==100)
+assert(total==295500 and #cat.list==100)
 assert(cat.byKey.Lapis.mesh=="LapisLazuli")
 local expected={{1},{.15,.85},{.15,.15,.70},{.02,.06,.12,.80},{.01,0,0,.19,.80}}
 for zone,weights in ipairs(expected) do
