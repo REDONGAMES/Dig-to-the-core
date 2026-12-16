@@ -22,17 +22,28 @@ local workspace=folder
 local cam=Instance.new("Camera")
 cam.Name="CurrentCamera"
 cam.Parent=folder
-local game={ReplicatedStorage=game.ReplicatedStorage}
+local shared=game.ReplicatedStorage
+local dig=signal()
+function mock:GetPlayerFromCharacter(c) if c==char then return pl end end
+local game={ReplicatedStorage={WaitForChild=function(_,id)
+ if id=="Dig19200" then return {OnClientEvent=dig} end
+ return shared[id]
+end}}
 function game:GetService(id) return ({Players=mock,HttpService=httpService,RunService={Heartbeat=heartbeat}})[id] end
 ]===]..src..[===[
 
-local function update(ids)
- pl.HUD16State=httpService:JSONEncode({Pets={pet0=true,pet13=true,pet29=true},Equipped=ids})
+local function update(ids,styles)
+ pl.HUD16State=httpService:JSONEncode({Pets={pet0=true,pet13=true,pet29=true},Equipped=ids,PetStyles=styles})
  changed.HUD16State.fire()
  heartbeat.fire(.1)
 end
 update({"pet0","pet13","pet29"})
 assert(#folder:GetChildren()==4 and folder.pet29.Aura)
+assert(folder.pet0:GetAttribute("Style")=="Original")
+update({"pet0","pet13","pet29"},{pet0="Core",pet13="Golden",pet29="Shiny"})
+assert(folder.pet0:GetAttribute("Style")=="Core" and folder.pet13:GetAttribute("Style")=="Golden")
+dig.fire(char)
+assert(groups[pl].start)
 local pet=folder.pet0
 local start=pet:GetPivot()
 root.CFrame=CFrame.new(5,0,0)

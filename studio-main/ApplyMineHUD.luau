@@ -1009,13 +1009,20 @@ function api.GrantPet(pl,id)
  if not d or not pets[id] then return false end
  d.Pets[id]=true sync(pl) return true
 end
-function api.Equip(pl,id)
+function api.Equip(pl,id,style)
  local d=get(pl)
  if not d or not pets[id] or d.Pets[id]~=true then return false end
+ if style~=nil and style~="Original" and style~="Shiny" and style~="Golden" and style~="Core" then return false end
  local i=table.find(d.Equipped,id)
- if i then table.remove(d.Equipped,i)
+ local styles=d.PetStyles or {}
+ if i then
+  if not style or style==(styles[id] or "Original") then table.remove(d.Equipped,i) end
  elseif #d.Equipped<3 then table.insert(d.Equipped,id)
  else return false end
+ if style then
+  styles[id]=style
+  d.PetStyles=styles
+ end
  sync(pl) return true
 end
 function api.GrantReturn(pl)
@@ -1410,7 +1417,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
  if os.clock()<(limits[pl] or 0) then return end
  limits[pl]=os.clock()+.22
  if op=="equip" and type(id)=="string" and #id<=8 then
-  api.Equip(pl,id)
+  api.Equip(pl,id,expected)
  elseif op=="rigUpgrade" then
   if not currentCounter(pl,workshops[pl]) or not pl:GetAttribute("MineReady") then return end
   local site=workspace.Core52:FindFirstChild(pl:GetAttribute("Site"))
@@ -1910,13 +1917,14 @@ local function fullImage(id,known)
  end
  return data
 end
+local petStyle,petStyles="Original",{}
 local function previewPet(...)
  local module=game.ReplicatedStorage:FindFirstChild("PetPreview")
  if not module or not game.ReplicatedStorage:FindFirstChild("PetModels") then return false end
  return require(module)(...)
 end
-local function picture(p,item,known,x,y,d,fallback)
- if item[1]:match("^pet%d+$") and previewPet(p,item[1],x,y,d) then return end
+local function picture(p,item,known,x,y,d,fallback,style)
+ if item[1]:match("^pet%d+$") and previewPet(p,item[1],x,y,d,style or petStyles[item[1]]) then return end
  local key=item[1]..(known and "+" or "-")
  local pixels=item[4]:gsub("Z(%d%d)",function(n)return string.rep("!",tonumber(n))end)
  local function at(i)
@@ -1986,13 +1994,13 @@ local function effects(item)
  if item[5]==3 then return "과열 피해 −"..item[6].."%" end
  return ({"온도 상승 속도 −","지상 냉각 속도 +"})[item[5]]..item[6].."%"
 end
-local function equip(item)
+local function equip(item,style)
  local id=item[1]
  if not owned[id] then return end
 
  if not table.find(equipped,item) and #equipped>=3 then feedback="먼저 한 마리를 해제하세요";draw();return end
  feedback=nil
- remote:FireServer("equip",id)
+ remote:FireServer("equip",id,style)
 end
 local barTop,barCenter,barLength,bulb
 local function sides()
@@ -2023,7 +2031,7 @@ local function sides()
  local buff=btn(right,"Pet",0,0,154,61,function()
   for rank,items in ipairs(pets) do
    for _,v in ipairs(items) do
-    if owned[v[1]] then petPage=rank;show("펫 장착");return end
+    if owned[v[1]] then petStyle=petStyles[v[1]] or "Original";petPage=rank;show("펫 장착");return end
    end
   end
   petPage=1;show("펫 장착")
@@ -2369,7 +2377,7 @@ local function book()
  local cols=portrait and 2 or (#list<=6 and 3 or 4)
  local count=math.ceil(#list/cols)
  local bw,bh=portrait and 370 or 728,portrait and (160+count*121) or 472
- if not isPet then bh=portrait and 680 or 560 end
+ if not isPet then bh=portrait and 680 or 560 else bh+=44 end
  local z=math.min(1.15,(w-16)/bw,(h-16)/bh)
  local a=btn(canvas,"Dialog",(w-bw*z)/2,(h-bh*z)/2,bw,bh,function()end)
  obj("UIScale",a,{Scale=z});a.ZIndex=6
@@ -2444,6 +2452,21 @@ local function book()
   text(b,name,0,0,W,selected and 39 or 31,portrait and 14 or 17,ink)
  end
  if not isPet then workshop(a,bw,tab,list,ink,accent,paper,shade,white,raised) return end
+ local styles={"Original","Shiny","Golden","Core"}
+ local sw=(bw-38)/4
+ for i,style in ipairs(styles) do
+  local width=sw-5
+  local tabButton=btn(a,"Style_"..style,21+sw*(i-1),133,width,34,function()
+   petStyle=style
+   feedback=nil
+   draw()
+  end)
+  local selected=petStyle==style
+  local fill=({"B5D7FD","88FAF8","FFD35D","FF8753"})[i]
+  rect(tabButton,0,0,width,34,selected and ink or shade,10)
+  rect(tabButton,3,3,width-6,28,selected and fill or white,8)
+  text(tabButton,style,0,0,width,34,portrait and 13 or 17,ink)
+ end
  local cw=(bw-38)/cols
  local ch=portrait and 121 or count==1 and 210 or 155
  local d=math.min(ch-49,cw-22)
@@ -2452,9 +2475,10 @@ local function book()
   local n=math.min(cols,#list-row*cols)
   local x=(bw-cw*n)/2+((j-1)%cols)*cw+4
   local known=(isPet and owned or seen)[item[1]]==true
-  local active=isPet and table.find(equipped,item)
+  local worn=table.find(equipped,item)
+  local active=worn and (petStyles[item[1]] or "Original")==petStyle
   local W,H=cw-8,ch-11
-  local tile=rect(a,x,134+row*ch+((not portrait and count==1) and 48 or 0),W,H)
+  local tile=rect(a,x,178+row*ch+((not portrait and count==1) and 48 or 0),W,H)
   local tint=active and "75EF98" or accent
   rect(tile,0,4,W,H,active and "159B6B" or shade,16)
   rect(tile,0,0,W,H,known and ink or shade,16)
@@ -2467,7 +2491,7 @@ local function book()
    star(tile,W-20,H-53,white)
   end
   rect(tile,cx-d*.32,d-4,d*.64,7,ink,4,0,.8)
-  picture(tile,item,known,cx-d/2,4,d)
+  picture(tile,item,known,cx-d/2,4,d,nil,petStyle)
   if active then
    dot(tile,W-35,4,32,ink);dot(tile,W-32,7,26,"14CA72")
    rect(tile,W-29,20,10,4,white,2,44);rect(tile,W-24,17,16,4,white,2,-49)
@@ -2483,10 +2507,10 @@ local function book()
   end
   if known then
    if isPet then
-    local badge=active and "해제" or #equipped==3 and "가득 참" or "장착"
-    rect(tile,W-67,H-33,58,26,active and "10AD67" or #equipped==3 and "6583AD" or "097BD4",8)
+    local badge=active and "해제" or worn and "변경" or #equipped==3 and "가득 참" or "장착"
+    rect(tile,W-67,H-33,58,26,active and "10AD67" or worn and "8659DF" or #equipped==3 and "6583AD" or "097BD4",8)
     text(tile,badge,W-67,H-33,58,26,13,white)
-    btn(tile,"Equip_"..item[1],0,0,W,H,function()equip(item)end)
+    btn(tile,"Equip_"..item[1],0,0,W,H,function()equip(item,petStyle)end)
    end
   end
  end
@@ -3225,6 +3249,7 @@ local function hydrate()
  coins=d.Coins gems=d.Gems tier=d.Bag ores=d.Ores seen=d.Relics owned=d.Pets
  usedSlots=0
  for _,n in ores do usedSlots+=n end
+ petStyles=d.PetStyles or {}
  equipped={}
  for _,id in ipairs(d.Equipped) do
   for _,tab in ipairs(pets) do for _,item in ipairs(tab) do

@@ -18,6 +18,14 @@ local function sync() end
 assert(not api.Equip(nil,"pet4"))
 for i=0,2 do assert(api.Equip(nil,"pet"..i)) end
 assert(not api.Equip(nil,"pet3"))
+assert(not api.Equip(nil,"pet1","Invalid"))
+assert(not api.Equip(nil,"pet4","Core"))
+assert(api.Equip(nil,"pet1","Golden"))
+assert(api.Equip(nil,"pet1","Core"))
+assert(profile.PetStyles.pet1=="Core" and #profile.Equipped==3)
+local json=game.HttpService
+profile=json:JSONDecode(json:JSONEncode(profile))
+assert(profile.PetStyles.pet1=="Core" and profile.Equipped[2]=="pet1")
 assert(api.Equip(nil,"pet1") and api.Equip(nil,"pet3"))
 assert(table.concat(profile.Equipped,",")=="pet0,pet2,pet3")
 local DARK="000000"
@@ -31,12 +39,14 @@ local canvas=Instance.new("Frame")
 local portrait,modal,petPage
 local equipped,owned={},{}
 ]===]..slice(hud,"local function obj(kind,parent,props)","local function btn(")..slice(hud,"local function btn(", "\nend\n").."\nend\n"..[===[
-]===]..slice(hud,"local pets={","local imageIds=")..slice(hud,"local function previewPet(","local function picture(")..[===[
-local function picture(p,item,known,x,y,d)
- assert(previewPet(p,item[1],x,y,d))
+]===]..slice(hud,"local pets={","local imageIds=")..slice(hud,"local petStyle,petStyles=","local function picture(")..[===[
+local function picture(p,item,known,x,y,d,_,style)
+ assert(previewPet(p,item[1],x,y,d,style or petStyles[item[1]]))
 end
 ]===]..slice(hud,"local function book()","local catalog=bagCatalog")..[===[
 local checks=0
+for _,style in {"Original","Shiny","Golden","Core"} do
+petStyle=style
 for _,mobile in {false,true} do
  portrait=mobile
  w,h=if mobile then 360 else 1280,720
@@ -44,6 +54,7 @@ for _,mobile in {false,true} do
   modal=mode
   for i,tab in pets do
    petPage=i
+   petStyles[tab[1][1]]=style
    owned=if mode=="펫" then {} else {[tab[1][1]]=true}
    equipped=if mode=="펫" then {} else {tab[1]}
    book()
@@ -51,16 +62,20 @@ for _,mobile in {false,true} do
     local id=item[1]
     local view=assert(canvas:FindFirstChild("Preview_"..id,true))
     assert(view.CurrentCamera and view[id].Body and not view[id].Body.CanCollide)
-    assert((view[id]:FindFirstChild("Aura")~=nil)==(i>=3))
+    assert((view[id]:FindFirstChild("Aura")~=nil)==(i>=2 or style~="Original"))
     assert((canvas:FindFirstChild("Equip_"..id,true)~=nil)==(owned[id]==true))
+    assert(view:GetAttribute("Style")==style)
+    assert(view[id].Tool and view[id].Blink.Transparency==1)
+    assert(canvas:FindFirstChild("Style_"..style,true))
     checks+=1
    end
    canvas:ClearAllChildren()
   end
  end
 end
+end
 canvas:Destroy()
-assert(checks==120)
+assert(checks==480)
 return checks
 ]===]
 local result=require(m)
