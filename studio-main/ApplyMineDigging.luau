@@ -1821,7 +1821,7 @@ local function eraseCrack(cell)
     for _,part in patch.parts do part:Destroy() end
     cracks[cell]=nil
 end
-local function traceFace(side,level,seed,stroke)
+local function traceFace(side,level,seed,stroke,cell)
     local n=side[5]
     local planes={}
     for i=6,#side,3 do
@@ -1858,25 +1858,51 @@ local function traceFace(side,level,seed,stroke)
     local p,q,r,s=edge(a,b),edge(b,c),edge(c,d),edge(d,a)
     local u=p:Lerp(r,rng:NextNumber(.22,.39))+(b-a)*rng:NextNumber(-.16,.16)
     local v=p:Lerp(r,rng:NextNumber(.6,.77))+(b-a)*rng:NextNumber(-.16,.16)
-    local function branch(from,to,weight)
+    -- A boundary should end in a hairline. Crossing a damaged neighbour
+    -- instead joins its matching edge, including on the first strike.
+    local ax=if n.X==0 then Vector3.xAxis else Vector3.yAxis
+    local az=if n.Z==0 then Vector3.zAxis else Vector3.yAxis
+    local offsets={-az,ax,az,-ax}
+    local function joined(i)
+        return not cell or cracks[cell+offsets[(k+i)%4+1]*4]~=nil
+    end
+    local function branch(from,to,weight,tip)
         local dir=to-from
-        local bend=n:Cross(dir)*rng:NextNumber(-.22,.22)
-        local mid=from+dir*rng:NextNumber(.36,.63)+bend
+        local bend=n:Cross(dir)*rng:NextNumber(-.21,.21)
+        local mid=from+dir*rng:NextNumber(.34,.62)+bend
         local x,y,z=snap(from),snap(mid),snap(to)
         stroke(x,y,n,weight)
-        stroke(y,z,n,weight*.91)
+        stroke(y,z,n,weight*(tip or .88))
         return mid
     end
-    local m=branch(u,v,1)
-    local l=branch(u,p,.81)
-    local t=branch(v,r,.84)
-    if level>=2 then branch(u,s,.68) end
-    if level>=3 then branch(v,q,.72) end
-    if level>=4 then branch(m,b:Lerp(c,.53):Lerp(m,.46),.53) end
-    if level>=5 then branch(l,a:Lerp(l,.39),.57) end
-    if level>=6 then branch(t,c:Lerp(t,.34),.52) end
-    if level>=7 then branch(s:Lerp(u,.001),d:Lerp(v,.51),.53) end
-    if level>=8 then branch(q,b:Lerp(p,.49),.46) end
+    local function limb(from,to,i,weight,stage)
+        local through=joined(i)
+        local stop=rng:NextNumber(.55,.88)
+        local target=if through then to else from:Lerp(to,stop*(.62+.047*level))
+        if through or level>=stage then
+            return branch(from,target,weight,if through then .86 else .43)
+        end
+        -- Consume the same random values as a visible branch, so the
+        -- remaining strokes don't jump as more of the cut is exposed.
+        rng:NextNumber()
+        rng:NextNumber()
+        return from
+    end
+    local m=branch(u,v,1.13)
+    local l=limb(u,p,0,.92,1)
+    local t=limb(v,r,2,.94,1)
+    local left=limb(u,s,3,.71,3)
+    local right=limb(v,q,1,.68,4)
+    local function split(from,corner,scale)
+        local tip=from:Lerp(corner,rng:NextNumber(.37,.69))
+        branch(from,tip,scale,.39)
+    end
+    if level>=3 then split(m,if k%2==0 then a else c,.57) end
+    if level>=4 then split(left,d,.52) end
+    if level>=5 then split(t,c,.56) end
+    if level>=6 then split(l,b,.53) end
+    if level>=7 then split(right,b,.48) end
+    if level>=8 then split(v,d,.46) end
 end
 local function drawCell(patch,cell,sides)
     local used=0
@@ -1891,18 +1917,28 @@ local function drawCell(patch,cell,sides)
             mark.Material=Enum.Material.SmoothPlastic
             patch.parts[used]=mark
         end
-        local w=(.073+.012*level)*weight
+        local w=math.max(.021,(.067+.014*level)*weight)
         mark.Size=Vector3.new(w,.029,length+w*.54)
         mark.CFrame=CFrame.lookAt((a+b)*.5,b,n)
-        mark.Transparency=.33-.029*level
+        mark.Transparency=math.clamp(.35-.035*level+(.8-weight)*.23,.06,.53)
+        patch.opacity[used]=mark.Transparency
     end
+    table.sort(sides,function(a,b) return a[5]:Dot(patch.normal)>b[5]:Dot(patch.normal) end)
     for _,side in sides do
         local n=side[5]
         if n:Dot(patch.normal)<-.25 then continue end
         local seed=cell:Dot(Vector3.new(431,1297,713))+n:Dot(Vector3.new(97,79,53))
-        traceFace(side,level,seed,stroke)
+        traceFace(side,level,seed,stroke,cell)
     end
     for i=#patch.parts,used+1,-1 do patch.parts[i]:Destroy() patch.parts[i]=nil end
+end
+local steps={Vector3.xAxis*4,Vector3.yAxis*4,Vector3.zAxis*4}
+local function neighbourMask(cell)
+    local mask=0
+    for _,step in steps do
+        mask=mask*4+(if cracks[cell-step] then 1 else 0)+(if cracks[cell+step] then 2 else 0)
+    end
+    return mask
 end
 local function refreshCracks()
     local facets=workspace:FindFirstChild("MineFacets")
@@ -1911,7 +1947,12 @@ local function refreshCracks()
     local now=os.clock()
     for cell,patch in cracks do
         if not query or now>=patch.expires then eraseCrack(cell)
-        else table.insert(cells,cell) table.insert(versions,patch.version or -1) end
+        else
+            local mask=neighbourMask(cell)
+            if mask~=patch.mask then patch.version=nil patch.mask=mask end
+            table.insert(cells,cell)
+            table.insert(versions,patch.version or -1)
+        end
     end
     if #cells==0 then return end
     local seen={}
@@ -1934,9 +1975,18 @@ local function refreshCracks()
     end
     for _,cell in cells do
         local patch=cracks[cell]
-        if patch and not seen[cell] and patch.version then
+        if patch and not seen[cell] and #patch.parts>0 then
             drawCell(patch,cell,{})
             patch.version=nil
+        elseif patch then
+            local fade=math.clamp(1-(patch.expires-now)/.48,0,1)
+            if fade~=patch.fade or fade>0 then
+                for i,part in patch.parts do
+                    local alpha=patch.opacity[i]
+                    part.Transparency=alpha+(1-alpha)*fade*fade
+                end
+                patch.fade=fade
+            end
         end
     end
 end
@@ -1948,7 +1998,7 @@ local function damageArea(point,n,marks)
         local x,y,z,level=string.byte(marks,i,i+3)
         local cell=(grid+Vector3.new(x-128,y-128,z-128))*4+Vector3.one*2
         if level==0 then eraseCrack(cell) continue end
-        local patch=cracks[cell] or {parts={}}
+        local patch=cracks[cell] or {parts={},opacity={}}
         if patch.level~=level or not patch.normal or patch.normal:Dot(n)<.95 then patch.version=nil end
         patch.normal=n
         patch.level=level
@@ -1971,14 +2021,16 @@ local function fracture(point,normal,progress,broken,chipTint)
     local up=normal:Cross(right)
     local origin=point+normal*.21
     local phase=math.min(3,math.floor(progress*4))
-    local tween=game:GetService("TweenService")
-    for i=1,(if broken then 10 else 2+phase) do
-        local a=i*2.4
-        local size=(.08+.04*phase)*(1+.18*(i%3))
+    local chips={}
+    local rng=Random.new()
+    local gravity=Vector3.new(0,-23,0)
+    for i=1,(if broken then 9 else 2+phase) do
+        local a=i*2.4+rng:NextNumber(-.35,.35)
+        local size=(.067+.029*phase)*rng:NextNumber(.75,1.32)
         local shard=Instance.new("WedgePart")
         shard.Name="MineChip"
         shard.Material=Enum.Material.Slate
-        shard.Color=chipTint
+        shard.Color=chipTint:Lerp(Color3.new(),rng:NextNumber(0,.26))
         shard.Anchored=true
         shard.CanCollide=false
         shard.CanQuery=false
@@ -1987,10 +2039,28 @@ local function fracture(point,normal,progress,broken,chipTint)
         shard.Size=Vector3.new(size,size*1.25,size*1.6)
         shard.CFrame=CFrame.new(origin)*CFrame.Angles(a,0,a)
         shard.Parent=workspace
-        local delta=normal*(.4+i*.11)+(right*math.cos(a)+up*math.sin(a))*(.6+.32*phase)
-        tween:Create(shard,TweenInfo.new(.3),{CFrame=CFrame.new(origin+delta)*CFrame.Angles(-a,a,0),Transparency=1}):Play()
-        game.Debris:AddItem(shard,.34)
+        local lateral=right*math.cos(a)+up*math.sin(a)
+        local velocity=normal*rng:NextNumber(4,8)+lateral*rng:NextNumber(2,if broken then 8 else 5)
+        table.insert(chips,{shard,velocity,a,rng:NextNumber(.25,.41)})
+        game.Debris:AddItem(shard,.52)
     end
+    local elapsed=0
+    local connection
+    connection=run.Heartbeat:Connect(function(dt)
+        elapsed+=dt
+        for i=#chips,1,-1 do
+            local p,velocity,a,life=table.unpack(chips[i])
+            if elapsed>=life or not p.Parent then
+                p:Destroy()
+                table.remove(chips,i)
+            else
+                local t=elapsed/life
+                p.CFrame=CFrame.new(origin+velocity*elapsed+gravity*elapsed^2)*CFrame.Angles(a+t*5,t*3,a-t*4)
+                p.Transparency=math.clamp((t-.48)/.52,0,1)
+            end
+        end
+        if #chips==0 then connection:Disconnect() end
+    end)
 end
 
 -- A burst uses the actual excavated material, including mixed layers.

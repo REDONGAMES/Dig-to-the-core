@@ -78,6 +78,21 @@ end
 local first=check(1,{a,b,c,d,n,a,b,c,a,c,d})
 local second=check(2,{b,e,f,c,n,b,e,f,b,f,c})
 assert((first-second).Magnitude<.001)
+-- Low wear should reach a shared edge, but taper before untouched soil.
+local center=V(2,178,2)
+local adjacent=center+V(4,0,0)
+local function edgeContact()
+    local touched=false
+    traceFace({a,b,c,d,n,a,b,c,a,c,d},1,1,function(p,q)
+        if math.max(p.X,q.X)>=3.999 then touched=true end
+    end,center)
+    return touched
+end
+assert(not edgeContact())
+cracks[adjacent]={parts={}}
+assert(neighbourMask(center)~=0 and edgeContact())
+eraseCrack(adjacent)
+assert(neighbourMask(center)==0 and not edgeContact())
 return {damaged=total,sharedEdge=true,liquidExcluded=true}
 ]===]
 local result=require(m)
