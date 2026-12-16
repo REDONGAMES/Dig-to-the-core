@@ -1,5 +1,11 @@
 # Dig to the Core 본 맵
 
+### 수직 시추기 8단계 설치
+
+편집 모드에서 `ApplyMineHUD.luau`를 실행하고 네 부지에 시추기 받침이 있는지 확인합니다. 처음 설치할 때는 `ServerStorage.Basic_Iron`으로 `ApplyVerticalExcavators.luau`를 먼저 실행해 받침을 만듭니다. `ServerStorage.DTC_ExcavatorsXL` 폴더의 수직 모델을 유지한 상태에서 [ApplyRigUpgrades.luau](ApplyRigUpgrades.luau), `ApplyMineDigging.luau` 순으로 실행합니다.
+
+편집 모드에서는 8단계 중앙 배치를 미리 보여줍니다. 플레이 중 부지를 선택하면 소유자가 저장한 단계와 깊이를 불러옵니다. 도구 상점 세 번째 탭에서 유료 업그레이드를 확정하면 시추 깊이만 0으로 돌아갑니다. 받침 옆에서 E로 다시 가동합니다.
+
 Studio에서 [REDONGAMES 그룹의 본 맵](https://create.roblox.com/dashboard/creations/experiences/10785962084/places/101836088541822/configure)을 열 때 Place ID `101836088541822`와 Universe ID `10785962084`를 확인하세요.
 
 | 위치 | 용도 |

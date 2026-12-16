@@ -124,14 +124,14 @@ local shop={
  upgrades={500,50000,50000000,50000000000},
  -- Price to enter each tier. Offset is measured along each axis from plot centre.
  rigs={
-  {width=16,offset=56,cost=0},
-  {width=24,offset=48,cost=500000},
-  {width=32,offset=40,cost=75000000},
-  {width=40,offset=32,cost=5000000000},
-  {width=48,offset=24,cost=800000000000},
-  {width=56,offset=16,cost="100000000000000"},
-  {width=64,offset=8,cost="2000000000000000"},
-  {width=72,offset=0,cost="250000000000000000"},
+  {variant="V1_Iron",width=16,offset=56,cost=0},
+  {variant="V2_Iron",width=24,offset=48,cost=500000},
+  {variant="V3_Iron",width=32,offset=40,cost=75000000},
+  {variant="V3_Gold",width=40,offset=32,cost=5000000000},
+  {variant="V4_Gold",width=48,offset=24,cost=800000000000},
+  {variant="V4_Diamond",width=56,offset=16,cost="100000000000000"},
+  {variant="V5_Gold",width=64,offset=8,cost="2000000000000000"},
+  {variant="V5_Diamond",width=72,offset=0,cost="250000000000000000"},
  },
  bags={10,20,40},
  bagPrices={4000,250000},
@@ -2721,7 +2721,11 @@ local function workshopPanel()
   local current,nextRig=shop.rigs[level],shop.rigs[level+1]
   local nextLevel=nextRig and level+1 or level
   rect(a,20,120,538,274,white,14)
-  label("수직 시추기",40,132,177,31,21)
+  local function variant(spec)
+   local family,finish=spec.variant:match("^(V%d+)_(.+)$")
+   return family.." "..({Iron="철",Gold="금",Diamond="다이아"})[finish]
+  end
+  label(variant(current)..(nextRig and " → "..variant(nextRig) or " 시추기"),40,132,177,31,17)
   local target=nextRig or current
   local start=rig and rig:GetAttribute("BitOrigin")
   local plotCenter=plot and plot.DigSite.Position

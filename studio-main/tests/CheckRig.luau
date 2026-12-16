@@ -22,7 +22,9 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
     local bit = rig:FindFirstChild("Auger",true)
     local chuck = rig:FindFirstChild("Chuck",true)
     assert(rig:FindFirstChild("Skid",true))
-    assert(math.abs(bit.Size.X-12)<.01)
+    assert(rig:GetAttribute("DTCModel")=="V5_Diamond" and rig:GetAttribute("RigLevel")==8)
+    local centre=workspace.Core52[id].DigSite.Position
+    assert(math.abs(centre.X-bit.Position.X)<.001 and math.abs(centre.Z-bit.Position.Z)<.001)
     assert(((bit.Position-chuck.Position)*Vector3.new(1,0,1)).Magnitude<.1)
 end
 return "Four rigs and archive compatibility OK"

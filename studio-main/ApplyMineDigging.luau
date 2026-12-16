@@ -512,7 +512,15 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                     local ticks,carry=before,0
                     local full=if point.Y==-2 and not liquid then 128 else 255
                     local distance=offset.Magnitude
-                    if not whole and not rigRegion then
+                    if rigRegion then
+                        -- Integrate the exact square over the voxel grid, including partial
+                        -- edge cells. A stopped rig can resume without paying twice.
+                        local dx=math.clamp(spec.half+2-math.abs(offset.X),0,4)
+                        local dz=math.clamp(spec.half+2-math.abs(offset.Z),0,4)
+                        local keep=math.round(full*(1-dx*dz/16))
+                        ticks=math.max(0,before-keep)
+                        if ticks==0 then continue end
+                    elseif not whole then
                         local weight=if liquid then math.clamp((radius+2-distance)/4,0,1)
                             else 1-cut(offset,radius)
                         if weight<=0 then continue end
@@ -530,7 +538,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                             broken=removed==before
                         end
                     end
-                    if removed<before then cleared=false end
+                    if removed<ticks then cleared=false end
                     if removed==0 then continue end
                     local left=(before-removed)/255
                     table.insert(changes,{point,before-removed})
@@ -572,10 +580,10 @@ end
 -- archive, depth and deposit transaction as a manual excavation.
 local function installRig(m)
     local model=m.plot:FindFirstChild("VerticalExcavator1")
-    if not model or model:GetAttribute("DTCModel")~="Basic_Iron" then return end
+    if not model then return end
+    local assemble=require(game.ServerStorage.RigAssembly)
     local foot=model:FindFirstChild("Skid",true)
-    local bit=model:FindFirstChild("Auger",true)
-    local chuck=model:FindFirstChild("Chuck",true)
+    local head,home,socket
     local mount=Instance.new("Attachment")
     mount.Name="RigConsole"
     mount.Position=V(0,foot.Size.Y/2+2,foot.Size.Z/2)
@@ -588,32 +596,16 @@ local function installRig(m)
     prompt.KeyboardKeyCode=Enum.KeyCode.E
     prompt.Enabled=false
     prompt.Parent=mount
-    local home=bit.CFrame
-    local socket=chuck.CFrame
-    for _,part in {bit,chuck} do
-        part.CanCollide=false
-        part.CanTouch=false
-        part.CanQuery=false
-    end
-    local beam=model:FindFirstChild("WalkingBeam",true)
-    local baseBeam,baseSize=beam.CFrame,beam.Size
-    local firstBit,firstChuck=home,socket
-    local centre=V(m.x,home.Y,m.z)
     local level,x,z,half
     local function configure(tier)
-        level=tier
         local spec=tools.rigs[tier]
-        local shift=(centre-firstBit.Position)*(1-spec.offset/tools.rigs[1].offset)
-        home,socket=firstBit+shift,firstChuck+shift
-        x,z=math.round(home.X/4)*4,math.round(home.Z/4)*4
+        local skin=assemble(m.plot,model,tier,spec)
+        head=skin.Head
+        home=skin:GetAttribute("BitOrigin")
+        socket=skin:GetAttribute("ChuckOrigin")
+        x,z=home.X,home.Z
         half=spec.width/2
-        -- Extend only the moving end of the beam. Keep the platform on the sand.
-        beam.Size=baseSize+V(shift.Magnitude,0,0)
-        beam.CFrame=baseBeam+shift*.5
-        model:SetAttribute("BitOrigin",home)
-        model:SetAttribute("ChuckOrigin",socket)
-        model:SetAttribute("RigLevel",level)
-        model:SetAttribute("BoreWidth",spec.width)
+        level=tier
     end
     configure(1)
     local stepTime=2
@@ -627,8 +619,7 @@ local function installRig(m)
         prompt.Enabled=active~=nil and depth<DEPTH
         model:SetAttribute("Drilling",running)
         model:SetAttribute("RigDepth",depth)
-        bit.CFrame=home-Vector3.yAxis*depth
-        chuck.CFrame=socket-Vector3.yAxis*depth
+        head:PivotTo(socket-Vector3.yAxis*depth)
     end
     local function allowed(player)
         return player and player.Parent==Players and m.ready and m.owner==player
@@ -639,7 +630,7 @@ local function installRig(m)
         local ch=player.Character
         local root=ch and ch:FindFirstChild("HumanoidRootPart")
         if not root or not allowed(player) or not active or active~=m.archive or active.rigDepth>=DEPTH then return end
-        if (root.Position-mount.WorldPosition).Magnitude>prompt.MaxActivationDistance+1 then return end
+        if hud.RigLevel(player)~=level or (root.Position-mount.WorldPosition).Magnitude>prompt.MaxActivationDistance+1 then return end
         running=not running
         show(active.rigDepth)
     end)
@@ -656,9 +647,9 @@ local function installRig(m)
         if not running or not data or os.clock()<nextStep then return end
         nextStep=os.clock()+stepTime
         local d=data.rigDepth
-        local region=Region3.new(V(x-half,-d-4,z-half),V(x+half,-d,z+half))
+        local region=Region3.new(V(x-half,-d-4,z-half),V(x+half,-d,z+half)):ExpandToGrid(4)
         local hit={Position=V(x,-d,z),Normal=Vector3.yAxis}
-        local _,cleared=excavate(m,hit,owner,{soil=8,rock=8},false,region)
+        local _,cleared=excavate(m,hit,owner,{soil=8,rock=8,half=half},false,region)
         if m.archive~=data or hud.RigLevel(owner)~=level then return end
         if cleared then data.rigDepth=d+4 end
         if not cleared or data.rigDepth>=DEPTH then
@@ -1527,19 +1518,17 @@ local run=game:GetService("RunService")
 local function animateRig(plot)
     local rig=plot:WaitForChild("VerticalExcavator1",15)
     if not rig then return end
-    local bit=rig:FindFirstChild("Auger",true)
-    local chuck=rig:FindFirstChild("Chuck",true)
-    if not bit or not chuck then return end
+    local skin,head,bit,chuck
     local pipes={}
     local angle=0
     local depth=nil
     local segment=512
     local function draw(at)
-        local home=rig:GetAttribute("BitOrigin")
-        local mount=rig:GetAttribute("ChuckOrigin")
+        local home=skin:GetAttribute("BitOrigin")
+        local mount=skin:GetAttribute("ChuckOrigin")
         local drop=Vector3.yAxis*at
+        head:PivotTo(mount-drop)
         bit.CFrame=(home-drop)*CFrame.Angles(0,angle,0)
-        chuck.CFrame=mount-drop
         local top=mount.Position+Vector3.yAxis*(chuck.Size.Y*.48)
         local count=math.ceil(at/segment)
         for i=#pipes,count+1,-1 do pipes[i]:Destroy() pipes[i]=nil end
@@ -1559,16 +1548,27 @@ local function animateRig(plot)
                 p.CastShadow=false
                 pipes[i]=p
             elseif i<count and p.Size.X>=segment then continue end
-            local diameter=chuck.Size.X*.36
+            local diameter=chuck.Size.X*.94
             p.Size=Vector3.new(length+.16,diameter,diameter)
             p.CFrame=CFrame.new(top-Vector3.yAxis*((i-1)*segment+length/2))*CFrame.Angles(0,0,math.pi/2)
-            p.Parent=rig
+            p.Parent=skin
         end
     end
     while rig.Parent do
         local dt=run.Heartbeat:Wait()
         local goal=rig:GetAttribute("RigDepth")
-        if not goal or not rig:GetAttribute("ChuckOrigin") or not rig:GetAttribute("BitOrigin") then continue end
+        local current=rig:FindFirstChild("Assembly")
+        if not current or not goal or not current:GetAttribute("ChuckOrigin") or not current:GetAttribute("BitOrigin") then continue end
+        if current~=skin or not bit or not bit.Parent or not chuck or not chuck.Parent then
+            local movingHead=current:FindFirstChild("Head")
+            if not movingHead or not movingHead.PrimaryPart then continue end
+            bit=movingHead:FindFirstChild("Auger")
+            chuck=movingHead:FindFirstChild("Chuck")
+            if not bit or not chuck then continue end
+            for _,p in pipes do p:Destroy() end
+            table.clear(pipes)
+            skin,head,depth=current,movingHead,nil
+        end
         local moving=rig:GetAttribute("Drilling")
         if not moving and goal==depth then continue end
         if depth==nil or goal<depth or goal-depth>4.01 then depth=goal end
