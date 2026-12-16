@@ -29,7 +29,62 @@ local function stage(parent, class, name, source)
     return item
 end
 stage(shared, "ModuleScript", "ToolCatalog", [===[-- All purchase rows and server-side prerequisites use the same ordered tracks.
+-- Preserve small numeric saves. Large balances travel as canonical decimal strings
+-- so DataStore, JSON and remotes never round a player's last coins.
+local cash={}
+local function digits(n)
+ return if type(n)=="string" then n else string.format("%.0f",n)
+end
+function cash.valid(n)
+ if type(n)=="number" then return n>=0 and n<=9007199254740991 and n==math.floor(n) end
+ return type(n)=="string" and #n>=15 and #n<=60 and n:match("^[1-9]%d*$")~=nil
+end
+local function pack(s)
+ local clean=s:gsub("^0+","")
+ if #clean<15 then return tonumber(clean) or 0 end
+ return clean
+end
+function cash.less(a,b)
+ local x,y=digits(a),digits(b)
+ return if #x==#y then x<y else #x<#y
+end
+local function combine(a,b,sign)
+ local x,y=digits(a),digits(b)
+ local carry,result=0,""
+ for i=0,math.max(#x,#y)-1 do
+  local left=if i<#x then string.byte(x,#x-i)-48 else 0
+  local right=if i<#y then string.byte(y,#y-i)-48 else 0
+  local n=left+right*sign+carry
+  result=string.char(48+n%10)..result
+  carry=math.floor(n/10)
+ end
+ assert(carry>=0,"Negative balance")
+ return pack(if carry==1 then "1"..result else result)
+end
+function cash.add(a,b) return combine(a,b,1) end
+function cash.sub(a,b) return combine(a,b,-1) end
+function cash.times(price,count)
+ local sum=0
+ while count>0 do
+  if count%2==1 then sum=cash.add(sum,price) end
+  count=math.floor(count/2)
+  if count>0 then price=cash.add(price,price) end
+ end
+ return sum
+end
+local units={"","K","M","B","T","Qa","Qi","Sx","Sp","Oc","No","Dc"}
+function cash.format(n)
+ local s=digits(n)
+ local unit=math.floor((#s-1)/3)
+ if unit==0 then return s end
+ local k=#s-unit*3
+ local decimals=s:sub(k+1,k+2):gsub("0+$","")
+ return s:sub(1,k)..(decimals=="" and "" or "."..decimals)..(units[unit+1] or "e"..unit*3)
+end
+
+
 local shop={
+ cash=cash,
  tracks={
   {"Spade","LargeSpade","PowerSpade"},
   {"Pick","Steel","DiamondPick","Piston","Truss","Griffin","Caldera","Eclipse"},
@@ -38,48 +93,48 @@ local shop={
  },
  tools={
   Master={name="마스터 곡괭이",cost=0,soil=4.5,rock=4.5,interval=.40},
-  Spade={name="일반 삽",cost=8,soil=6,rock=3,interval=.64},
-  LargeSpade={name="큰 삽",cost=20,soil=7,rock=3.4,interval=.58},
-  PowerSpade={name="강화 삽",cost=45,soil=8,rock=4,interval=.533},
-  Pick={name="플린트 곡괭이",model=1,cost=10,soil=3.6,rock=4.2,liquid=3,interval=0.61},
-  Steel={name="매톡 곡괭이",model=2,cost=18,soil=3.8,rock=4.7,liquid=3.2,interval=0.58},
-  DiamondPick={name="크레센트 곡괭이",model=3,cost=55,soil=4,rock=5.2,liquid=3.4,interval=0.55},
-  Piston={name="피스톤 곡괭이",model=4,cost=105,soil=4.2,rock=5.7,liquid=3.6,interval=0.52},
-  Truss={name="트러스 곡괭이",model=5,cost=200,soil=4.4,rock=6.2,liquid=3.8,interval=0.49},
-  Griffin={name="그리핀 곡괭이",model=6,cost=380,soil=4.6,rock=6.7,liquid=4,interval=0.46},
-  Caldera={name="칼데라 곡괭이",model=7,cost=700,soil=4.8,rock=7.2,liquid=4.2,interval=0.43},
-  Eclipse={name="이클립스 곡괭이",model=8,cost=1250,soil=5,rock=7.7,liquid=4.4,interval=0.4},
-  Drill={name="크랭크 드릴",model=9,cost=25,soil=3.5,rock=3.8,liquid=3.2,interval=0.135},
-  TurboDrill={name="보일러 드릴",model=10,cost=60,soil=3.7,rock=4.3,liquid=3.4,interval=0.125},
-  CoreDrill={name="해머 드릴",model=11,cost=120,soil=3.9,rock=4.8,liquid=3.6,interval=0.115},
-  TriCone={name="트라이콘 드릴",model=12,cost=240,soil=4.1,rock=5.3,liquid=3.8,interval=0.105},
-  Scarab={name="스카라브 드릴",model=13,cost=450,soil=4.3,rock=5.8,liquid=4,interval=0.095},
-  Glacier={name="글레이셔 드릴",model=14,cost=800,soil=4.5,rock=6.3,liquid=4.2,interval=0.085},
-  Inferno={name="인페르노 드릴",model=15,cost=1400,soil=4.7,rock=6.8,liquid=4.4,interval=0.075},
-  Gravity={name="그래비티 드릴",model=16,cost=2400,soil=4.9,rock=7.3,liquid=4.6,interval=0.065},
-  Pulse={name="펄스 레일건",model=17,cost=60,soil=3,rock=3,liquid=5,interval=0.2},
-  Coil={name="코일 레일건",model=18,cost=120,soil=3.2,rock=3.2,liquid=5.75,interval=0.185},
-  Prism={name="프리즘 레일건",model=19,cost=240,soil=3.4,rock=3.4,liquid=6.5,interval=0.17},
-  Flywheel={name="플라이휠 레일건",model=20,cost=460,soil=3.6,rock=3.6,liquid=7.25,interval=0.155},
-  Manta={name="만타 레일건",model=21,cost=840,soil=3.8,rock=3.8,liquid=8,interval=0.14},
-  Furnace={name="퍼니스 레일건",model=22,cost=1500,soil=4,rock=4,liquid=8.75,interval=0.125},
-  Sol={name="솔 레일건",model=23,cost=2600,soil=4.2,rock=4.2,liquid=9.5,interval=0.11},
-  Rift={name="리프트 레일건",model=24,cost=4500,soil=4.4,rock=4.4,liquid=10.25,interval=0.095},
+  Spade={name="일반 삽",cost=0,soil=6,rock=3,interval=.64},
+  LargeSpade={name="큰 삽",cost=300,soil=7,rock=3.4,interval=.58},
+  PowerSpade={name="강화 삽",cost=2000,soil=8,rock=4,interval=.533},
+  Pick={name="플린트 곡괭이",model=1,cost=8000,soil=3.6,rock=4.2,liquid=3,interval=0.61},
+  Steel={name="매톡 곡괭이",model=2,cost=80000,soil=3.8,rock=4.7,liquid=3.2,interval=0.58},
+  DiamondPick={name="크레센트 곡괭이",model=3,cost=350000,soil=4,rock=5.2,liquid=3.4,interval=0.55},
+  Piston={name="피스톤 곡괭이",model=4,cost=1500000,soil=4.2,rock=5.7,liquid=3.6,interval=0.52},
+  Truss={name="트러스 곡괭이",model=5,cost=30000000,soil=4.4,rock=6.2,liquid=3.8,interval=0.49},
+  Griffin={name="그리핀 곡괭이",model=6,cost=3000000000,soil=4.6,rock=6.7,liquid=4,interval=0.46},
+  Caldera={name="칼데라 곡괭이",model=7,cost=2000000000000,soil=4.8,rock=7.2,liquid=4.2,interval=0.43},
+  Eclipse={name="이클립스 곡괭이",model=8,cost="40000000000000000",soil=5,rock=7.7,liquid=4.4,interval=0.4},
+  Drill={name="크랭크 드릴",model=9,cost=8000000,soil=3.5,rock=3.8,liquid=3.2,interval=0.135},
+  TurboDrill={name="보일러 드릴",model=10,cost=600000000,soil=3.7,rock=4.3,liquid=3.4,interval=0.125},
+  CoreDrill={name="해머 드릴",model=11,cost=12000000000,soil=3.9,rock=4.8,liquid=3.6,interval=0.115},
+  TriCone={name="트라이콘 드릴",model=12,cost=350000000000,soil=4.1,rock=5.3,liquid=3.8,interval=0.105},
+  Scarab={name="스카라브 드릴",model=13,cost="10000000000000000",soil=4.3,rock=5.8,liquid=4,interval=0.095},
+  Glacier={name="글레이셔 드릴",model=14,cost="180000000000000000",soil=4.5,rock=6.3,liquid=4.2,interval=0.085},
+  Inferno={name="인페르노 드릴",model=15,cost="900000000000000000",soil=4.7,rock=6.8,liquid=4.4,interval=0.075},
+  Gravity={name="그래비티 드릴",model=16,cost="4000000000000000000",soil=4.9,rock=7.3,liquid=4.6,interval=0.065},
+  Pulse={name="펄스 레일건",model=17,cost=20000,soil=3,rock=3,liquid=5,interval=0.2},
+  Coil={name="코일 레일건",model=18,cost=120000000,soil=3.2,rock=3.2,liquid=5.75,interval=0.185},
+  Prism={name="프리즘 레일건",model=19,cost=60000000000,soil=3.4,rock=3.4,liquid=6.5,interval=0.17},
+  Flywheel={name="플라이휠 레일건",model=20,cost=8000000000000,soil=3.6,rock=3.6,liquid=7.25,interval=0.155},
+  Manta={name="만타 레일건",model=21,cost=50000000000000,soil=3.8,rock=3.8,liquid=8,interval=0.14},
+  Furnace={name="퍼니스 레일건",model=22,cost="300000000000000",soil=4,rock=4,liquid=8.75,interval=0.125},
+  Sol={name="솔 레일건",model=23,cost="1500000000000000",soil=4.2,rock=4.2,liquid=9.5,interval=0.11},
+  Rift={name="리프트 레일건",model=24,cost="5000000000000000",soil=4.4,rock=4.4,liquid=10.25,interval=0.095},
  },
- upgrades={5,12,25,50},
+ upgrades={500,50000,50000000,50000000000},
  -- Price to enter each tier. Offset is measured along each axis from plot centre.
  rigs={
   {width=16,offset=56,cost=0},
-  {width=24,offset=48,cost=250},
-  {width=32,offset=40,cost=500},
-  {width=40,offset=32,cost=1000},
-  {width=48,offset=24,cost=2000},
-  {width=56,offset=16,cost=4000},
-  {width=64,offset=8,cost=8000},
-  {width=72,offset=0,cost=16000},
+  {width=24,offset=48,cost=500000},
+  {width=32,offset=40,cost=75000000},
+  {width=40,offset=32,cost=5000000000},
+  {width=48,offset=24,cost=800000000000},
+  {width=56,offset=16,cost="100000000000000"},
+  {width=64,offset=8,cost="2000000000000000"},
+  {width=72,offset=0,cost="250000000000000000"},
  },
  bags={10,20,40},
- bagPrices={10,30},
+ bagPrices={4000,250000},
 }
 shop.order={"Master"}
 for row,track in ipairs(shop.tracks) do
@@ -109,6 +164,7 @@ function shop.normalize(gear)
     level=math.max(level,gear.levels[id])
    end
   end
+  if row==1 and not best[row] then best[row]="Spade" level=1 end
   if best[row] then levels[best[row]]=level end
  end
  local slots={"Master"}
@@ -294,7 +350,8 @@ function catalog.pick(depth,rng)
 end
 -- Bag resources are distinct from the 100 collectible ore definitions.
 catalog.volumePerUnit=1024
-catalog.capacity={10,20,40}
+catalog.capacity=require(game.ReplicatedStorage:WaitForChild("ToolCatalog")).bags
+local cash=require(game.ReplicatedStorage.ToolCatalog).cash
 catalog.goods={}
 catalog.goodsByKey={}
 local function register(item,price)
@@ -303,17 +360,91 @@ local function register(item,price)
     catalog.goodsByKey[item.key]=item
 end
 local palette=require(game.ReplicatedStorage:WaitForChild("MineScale")).Palette
-for i,pair in ipairs({{"Soil","흙"},{"Stone","화강암"},{"Upper","상부 맨틀암"},
-    {"Lower","하부 맨틀암"},{"Liquid","액체 철"},{"Iron","내핵 철"},{"Lava","용암"}}) do
-    local kind,label=table.unpack(pair)
-    register({key="Terrain_"..kind,label=label,hex=palette[kind].hex,terrain=true},if kind=="Lava" then 4 else i)
+-- Lower bound (studs), gameplay layer, per 1,024 studs³.
+local grades={
+    {0,"표토",75},
+    {40,"표토",180},
+    {150,"다짐흙",550},
+    {260,"다짐흙",2500},
+    {300,"균열암",2500},
+    {320,"균열암",3000},
+    {550,"균열암",7000},
+    {950,"화강암",20000},
+    {1500,"화강암",70000},
+    {2250,"심부화강암",280000},
+    {2500,"감람암",400000},
+    {3000,"감람암",900000},
+    {3900,"감람암",3000000},
+    {5000,"전이대",14000000},
+    {6250,"전이대",70000000},
+    {7250,"고압맨틀암",260000000},
+    {8500,"고압맨틀암",1400000000},
+    {9700,"심부맨틀암",8000000000},
+    {10800,"심부맨틀암",36000000000},
+    {11700,"핵경계층",180000000000},
+    {12000,"액체철",200000000000},
+    {12800,"액체철",900000000000},
+    {13900,"액체철",5000000000000},
+    {14900,"고밀도액체철",22000000000000},
+    {15500,"고밀도액체철",50000000000000},
+    {15900,"고밀도액체철","150000000000000"},
+    {16000,"결정철","180000000000000"},
+    {16600,"결정철","550000000000000"},
+    {17400,"결정철","2400000000000000"},
+    {18200,"압축철","10000000000000000"},
+    {19000,"압축철","25000000000000000"},
+}
+local function gradeAt(depth)
+    local lo,hi=1,#grades
+    while lo<hi do
+        local mid=math.ceil((lo+hi)/2)
+        if grades[mid][1]<=depth then lo=mid else hi=mid-1 end
+    end
+    return lo
 end
-for _,ore in ipairs(catalog.list) do register(ore,10+math.floor(ore.depth/200)) end
+local legacy={Soil=0,Stone=300,Upper=2500,Lower=7250,Liquid=12000,Iron=16000,Lava=320}
+local function addGround(key,kind,i,label)
+    local price=grades[i][3]
+    if kind=="Lava" then price=cash.times(price,3) end
+    register({key=key,label=label,hex=palette[kind].hex,terrain=true},price)
+end
+local names={Soil="흙",Stone="화강암",Upper="상부 맨틀암",Lower="하부 맨틀암",Liquid="액체 철",Iron="내핵 철",Lava="용암"}
+for _,kind in {"Soil","Stone","Upper","Lower","Liquid","Iron","Lava"} do
+    addGround("Terrain_"..kind,kind,gradeAt(legacy[kind]),names[kind])
+end
+for i,g in grades do
+    local depth=g[1]
+    local kind=if depth<300 then "Soil" elseif depth<2500 then "Stone" elseif depth<7250 then "Upper"
+        elseif depth<12000 then "Lower" elseif depth<16000 then "Liquid" else "Iron"
+    local id="Grade"..depth
+    addGround(id,kind,i,g[2].." · "..depth)
+    g.key=id
+    g.kind="Terrain_"..kind
+    g.other={}
+    local upper=if grades[i+1] then grades[i+1][1] else 20000
+    for _,mix in {{"Soil",0,2650},{"Stone",0,2650},{"Upper",2350,7400},{"Lower",7100,12150},{"Liquid",11850,16150},{"Iron",15850,20000}} do
+        if kind~=mix[1] and depth<mix[3] and upper>mix[2] then
+            local extra=id..mix[1]
+            addGround(extra,mix[1],i,names[mix[1]].." · "..depth)
+            g.other["Terrain_"..mix[1]]=extra
+        end
+    end
+    if depth>=320 and depth<11520 then addGround("Melt"..depth,"Lava",i,"용암 · "..depth) end
+end
+function catalog.harvestKey(key,depth)
+    if key=="Terrain_Lava" then return "Melt"..math.clamp(grades[gradeAt(depth)][1],320,10800) end
+    local g=grades[gradeAt(depth)]
+    return g.other[key] or g.key
+end
+for _,ore in ipairs(catalog.list) do
+    local index=gradeAt(math.max(300,ore.depth))
+    register(ore,cash.times(grades[index][3],5))
+end
 function catalog.quote(bag)
     local total=0
     for key,n in bag do
         local item=catalog.goodsByKey[key]
-        if item then total+=item.price*n end
+        if item and n>0 then total=cash.add(total,cash.times(item.price,n)) end
     end
     return total
 end
@@ -509,9 +640,16 @@ local function integer(n)
 end
 local shop=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
 local function startingTools()
- return {active="Master",levels={Master=1}}
+ return {active="Spade",levels={Master=1,Spade=1}}
 end
-local restoreSlots=shop.normalize
+local cash=shop.cash
+local function restoreSlots(gear,pl)
+ shop.normalize(gear)
+ if not api.IsMineAdmin(pl) then
+  if gear.active=="Master" then gear.active=gear.slots[2] end
+  table.remove(gear.slots,1)
+ end
+end
 local function validTools(tools)
  if type(tools)~="table" or type(tools.levels)~="table" or not shop.tools[tools.active]
   or not tools.levels[tools.active] or not tools.levels.Master then return false end
@@ -524,7 +662,7 @@ local function valid(d)
  if type(d)=="table" and d.RigLevel~=nil and (not integer(d.RigLevel) or not shop.rigs[d.RigLevel]) then return false end
  if type(d)=="table" and d.BestDepth~=nil and not integer(d.BestDepth) then return false end
  if type(d)=="table" and d.Tools~=nil and not validTools(d.Tools) then return false end
- if type(d)~="table" or not integer(d.Coins) or not integer(d.Gems) or not table.find({1,2,3},d.Bag) or type(d.Surface)~="boolean" then return false end
+ if type(d)~="table" or not cash.valid(d.Coins) or not integer(d.Gems) or not table.find({1,2,3},d.Bag) or type(d.Surface)~="boolean" then return false end
  for _,k in {"Pets","Equipped","Relics","Ores"} do if type(d[k])~="table" then return false end end
  local check={}
  for _,id in ipairs(d.Equipped) do
@@ -589,10 +727,11 @@ function api.load(pl)
   if pl.Parent==P then pl:Kick("데이터를 안전하게 열지 못했습니다. 잠시 뒤 다시 접속해 주세요.") end
   return
  end
+ if not data.Tools and api.IsMineAdmin(pl) then data.Tools={active="Master",levels={Master=1}} end
  data.Tools=data.Tools or startingTools()
  -- Steel predates the entry-level pickaxe.
  if data.Tools.levels.Steel and not data.Tools.levels.Pick then data.Tools.levels.Pick=1 end
- restoreSlots(data.Tools)
+ restoreSlots(data.Tools,pl)
  data.TerrainRemainder=data.TerrainRemainder or {}
  data.BestDepth=data.BestDepth or 0
  if game:GetService("RunService"):IsStudio() and (not persistent or not session) and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
@@ -681,7 +820,7 @@ function api.Visit(pl,host)
   owner.guests[key]=d
  elseif not valid(d) then return false end
  d.Tools=d.Tools or startingTools()
- restoreSlots(d.Tools)
+ restoreSlots(d.Tools,pl)
  d.TerrainRemainder=d.TerrainRemainder or {}
  s.host,s.d=host,d
  show(pl,owner)
@@ -748,8 +887,16 @@ end
 function api.ChangeCurrency(pl,key,amount)
  if key=="Gems" then pl=api.Host(pl) end
  local d=get(pl)
- if not d or (key~="Coins" and key~="Gems") or type(amount)~="number" or not integer(math.abs(amount)) or not integer(d[key]+amount) then return false end
- d[key]+=amount
+ if not d or (key~="Coins" and key~="Gems") or type(amount)~="number" or not integer(math.abs(amount)) then return false end
+ if key=="Coins" then
+  if amount<0 and cash.less(d.Coins,-amount) then return false end
+  local nextValue=if amount<0 then cash.sub(d.Coins,-amount) else cash.add(d.Coins,amount)
+  if not cash.valid(nextValue) then return false end
+  d.Coins=nextValue
+ else
+  if not integer(d.Gems+amount) then return false end
+  d.Gems+=amount
+ end
  sync(pl)
  if key=="Gems" then
   for member,s in profiles do if s.host==pl then sync(member) end end
@@ -786,8 +933,8 @@ function api.UpgradeRig(pl,expected)
  local level=api.RigLevel(pl)
  local nextRig=shop.rigs[level+1]
  if expected~=level or not nextRig then return end
- if d.Coins<nextRig.cost then return (nextRig.cost-d.Coins).." 코인이 더 필요해요." end
- d.Coins-=nextRig.cost
+ if cash.less(d.Coins,nextRig.cost) then return cash.format(cash.sub(nextRig.cost,d.Coins)).." 코인이 더 필요해요." end
+ d.Coins=cash.sub(d.Coins,nextRig.cost)
  d.RigLevel=level+1
  mine.rigDepth=0
  sync(pl)
@@ -796,6 +943,7 @@ end
 function api.ToolAction(pl,op,id,expected)
  local d=get(pl)
  if not d or type(id)~="string" or not shop.tools[id] then return end
+ if id=="Master" and (not api.IsMineAdmin(pl) or op=="toolUpgrade") then return end
  local gear=d.Tools
  local lv=gear.levels[id] or 0
  local cost,message
@@ -817,15 +965,15 @@ function api.ToolAction(pl,op,id,expected)
   cost=0
   message=shop.tools[id].name.." 장착 완료"
  else return end
- if d.Coins<cost then return (cost-d.Coins).." 코인이 더 필요해요." end
- d.Coins-=cost
+ if cash.less(d.Coins,cost) then return cash.format(cash.sub(cost,d.Coins)).." 코인이 더 필요해요." end
+ d.Coins=cash.sub(d.Coins,cost)
  if op=="bagUpgrade" then d.Bag+=1
  else
   if op~="toolEquip" then gear.levels[id]=lv+1 end
   gear.active=id
   if op=="toolBuy" then
    table.insert(gear.slots,id)
-   restoreSlots(gear)
+   restoreSlots(gear,pl)
   end
  end
  sync(pl)
@@ -882,9 +1030,15 @@ function api.BeginDig(pl)
  local remainder=table.clone(d.TerrainRemainder)
  local gains={}
  local unit=oreCatalog.volumePerUnit*255
- local function take(key,ticks)
+ local function take(key,ticks,depth)
   if free==0 then return 0 end
+  local material=key
+  if depth then key=oreCatalog.harvestKey(key,depth) end
   local carry=remainder[key] or 0
+  if depth and remainder[material] then
+   carry+=remainder[material]
+   remainder[material]=nil
+  end
   local removed=if free==math.huge then ticks else math.min(ticks,math.floor((free*unit-carry)/64))
   carry+=removed*64
   local n=math.floor(carry/unit)
@@ -907,11 +1061,12 @@ function api.SellAll(pl,expected)
  if not d then return 0 end
  local payout=oreCatalog.quote(d.Ores)
  if expected~=nil and expected~=payout then return 0 end
- if payout<=0 or not integer(d.Coins+payout) then return 0 end
+ local balance=cash.add(d.Coins,payout)
+ if payout==0 or not cash.valid(balance) then return 0 end
  for key in d.Ores do
   if oreCatalog.goodsByKey[key] then d.Ores[key]=0 end
  end
- d.Coins+=payout
+ d.Coins=balance
  sync(pl)
  return payout
 end
@@ -1168,7 +1323,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
  elseif op=="sellAll" then
   if not currentCounter(pl,counters[pl]) then return end
   local amount=api.SellAll(pl,id)
-  if amount>0 then remote:FireClient(pl,"exchangePaid",amount) end
+  if amount~=0 then remote:FireClient(pl,"exchangePaid",amount) end
  elseif op=="restore" and type(id)=="string" and #id<=32 then
   api.Restore(pl,id)
  elseif op=="focus" then
@@ -1407,6 +1562,7 @@ local function show(m)
  if m=="감정사" or m=="도구 상점" then shopMotion(false) end
 end
 local usedSlots=0
+local cash=require(game.ReplicatedStorage:WaitForChild("ToolCatalog")).cash
 local bagCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
 local function unlimited() return me:GetAttribute("MineAdmin")==true end
 local function capacity() return unlimited() and math.huge or bagCatalog.capacity[tier] end
@@ -1779,14 +1935,79 @@ local function sides()
  gauge(bag,86,46,151,usedSlots/capacity(),full and "FF525A" or palette[2])
 end
 
+local gs=game:GetService("GuiService")
+local upper=obj("ScreenGui",root,{Name="DTCWalletBar",ResetOnSpawn=false,DisplayOrder=ui.DisplayOrder-1,ScreenInsets=Enum.ScreenInsets.None,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+local walletRow=rect(upper,0,0,356,50)
+walletRow.Name="Balances"
+local walletScale=obj("UIScale",walletRow,{Scale=1})
 local function wallet(x,i)
- local a=rect(canvas,x,14,173,50)
+ local a=rect(walletRow,x,0,173,50)
+ a.Name=i==1 and "Personal" or "Shared"
  card(a,14,2,159,46,EDGE)
- picture(a,currency[i],true,-2,-2,54)
- text(a,i==1 and "기본 재화" or "공동 보석",47,10,75,27,14,i==1 and "FFE1A2" or "E0CAFF")
- rect(a,124,14,1,22,EDGE)
- local n=text(a,tostring(i==1 and coins or gems),126,7,41,34,21) obj("UITextSizeConstraint",n,{MaxTextSize=21,MinTextSize=7}) n.Name=i==1 and "Coins" or "Gems" n.TextScaled=true
+ obj("ImageLabel",a,{Name=i==1 and "Coin" or "SharedGem",Position=off(-2,-2),Size=off(54,54),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,Image=imageIds[currency[i][1]]})
+ local title=text(a,i==1 and "기본 재화" or "공동 보석",47,10,75,27,14,i==1 and "FFE1A2" or "E0CAFF")
+ title.Name="Label"
+ rect(a,124,14,1,22,EDGE).Name="Divider"
+ local n=text(a,"0",126,7,41,34,21)
+ obj("UITextSizeConstraint",n,{MaxTextSize=21,MinTextSize=7})
+ n.Name="Balance" n.TextScaled=true
 end
+wallet(0,1)
+wallet(183,2)
+local function positionBalances()
+ local inset=gs.TopbarInset
+ local screen=upper.AbsoluteSize
+ local gap=8
+ local x=inset.Min.X+gap
+ local free=math.min(screen.X,inset.Max.X)-x-gap
+ local height=inset.Height
+ if height<24 or free<120 then
+  local margin=gs:GetGuiInset()
+  x=margin.X+8
+  free=screen.X-x-8
+  height=48
+  walletRow.Position=off(x,margin.Y+4)
+ else
+  walletRow.Position=off(x,math.floor(inset.Min.Y+height/2))
+ end
+ local small=free<258
+ local wide=small and 97 or 173
+ local width=2*wide+10
+ walletRow.Size=off(width,50)
+ walletRow.Shared.Position=off(wide+10,0)
+ for _,pane in {walletRow.Personal,walletRow.Shared} do
+  pane.Label.Visible=not small
+  pane.Divider.Visible=not small
+  pane.Balance.Position=off(small and 50 or 126,7)
+  pane.Balance.Size=off(41,34)
+  for _,child in pane:GetChildren() do
+   if child:IsA("Frame") and child.Size.X.Offset>110 then
+    if not child:GetAttribute("NormalWidth") then child:SetAttribute("NormalWidth",child.Size.X.Offset) end
+   end
+   if child:GetAttribute("NormalWidth") then
+    child.Size=off(child:GetAttribute("NormalWidth")-(small and 76 or 0),child.Size.Y.Offset)
+   end
+  end
+ end
+ local scale=math.min(1,(height-8)/54,math.max(1,free)/width)
+ walletScale.Scale=scale
+ if inset.Height>=24 and math.min(screen.X,inset.Max.X)-inset.Min.X-gap*2>=120 then
+  walletRow.Position=off(x,math.round(inset.Min.Y+(height-50*scale)/2))
+ end
+end
+local function refreshBalances()
+ upper.Enabled=ui.Enabled and modal~="로비"
+ walletRow.Personal.Balance.Text=cash.format(coins)
+ walletRow.Shared.Balance.Text=tostring(gems)
+end
+gs:GetPropertyChangedSignal("TopbarInset"):Connect(positionBalances)
+upper:GetPropertyChangedSignal("AbsoluteSize"):Connect(positionBalances)
+ui:GetPropertyChangedSignal("Enabled"):Connect(refreshBalances)
+ui.Destroying:Connect(function() upper:Destroy() end)
+positionBalances()
+refreshBalances()
+
+
 local function snow(p,x,y)
  for i=0,5 do
   local branch=rect(p,x-16,y-16,32,32,nil,0,i*60)
@@ -2350,7 +2571,7 @@ local function workshopPanel()
  label("도구 상점",24,10,165,44,26,white)
  rect(a,354,15,153,33,ink,13)
  dot(a,363,21,21,"CE810C");dot(a,365,21,17,gold)
- label(coins.." 코인",392,14,110,34,16,white).Name="Balance"
+ label(cash.format(coins).." 코인",392,14,110,34,16,white).Name="Balance"
  local close=btn(a,"Close",521,11,42,40,function()show(nil)end)
  rect(close,0,2,42,40,ink,12);rect(close,2,1,38,36,"FA5366",10)
  for _,r in {-45,45} do rect(close,10,16,22,5,white,2,r) end
@@ -2393,12 +2614,12 @@ local function workshopPanel()
   local speed=math.round(10/shop.interval(id,lv))/10
   local nextSpeed=cost and " → "..math.round(10/shop.interval(id,lv+1))/10 or ""
   label(master and "0.75초마다 64스터드" or "초당 굴착   "..speed..nextSpeed.."회",258,202,276,24,15,"46617F")
-  action("UpgradeTool",master and "고정 성능" or cost and "강화   "..cost.." 코인" or "최대 강화",258,245,278,cost and "toolUpgrade",id,lv,cost)
+  action("UpgradeTool",master and "고정 성능" or cost and "강화   "..cash.format(cost).." 코인" or "최대 강화",258,245,278,cost and "toolUpgrade",id,lv,cost)
   rect(a,20,312,538,82,white,12)
   local price=not unlimited() and shop.bagPrices[tier]
   label(unlimited() and "관리자 무제한 가방" or "가방 용량",40,322,249,26,17)
   label(unlimited() and "용량 제한 없음" or capacity().."칸"..(price and "  →  "..shop.bags[tier+1].."칸" or ""),40,350,228,26,15,teal)
-  action("UpgradeBag",price and "확장   "..price.." 코인" or "최대 용량",309,334,227,price and "bagUpgrade",id,tier,price)
+  action("UpgradeBag",price and "확장   "..cash.format(price).." 코인" or "최대 용량",309,334,227,price and "bagUpgrade",id,tier,price)
   hint="보유 장비를 선택하면 장착되고 강화할 수 있어요."
  elseif workshopTab==2 then
   for row,track in ipairs(shop.tracks) do
@@ -2413,7 +2634,7 @@ local function workshopPanel()
    local stat=if row==1 then "흙 반경 "..item.soil elseif row==4 then "액체 반경 "..item.liquid else "암석 반경 "..item.rock
    local current=gear.levels[track[item.stage-1]] or gear.levels[key] or 1
    label(stat.."스터드   ·   초당 "..math.round(10/shop.interval(key,current))/10 .."회",96,y+33,292,23,13,"486480")
-   action("Select"..key,offer and item.cost.." 코인" or "구매 완료",397,y+13,148,offer and "toolBuy",key,0,item.cost)
+   action("Select"..key,offer and cash.format(item.cost).." 코인" or "구매 완료",397,y+13,148,offer and "toolBuy",key,0,item.cost)
   end
   hint="상위 장비를 구매하면 기존 슬롯과 강화 단계가 유지돼요."
  else
@@ -2470,7 +2691,7 @@ local function workshopPanel()
    end)
    rect(b,0,3,294,39,ink,10)
    rect(b,1,0,292,38,pending and "FFAA55" or gold,10)
-   text(b,(pending and "업그레이드 확정" or "업그레이드").."   "..nextRig.cost.." 코인",0,0,294,38,16,ink)
+   text(b,(pending and "업그레이드 확정" or "업그레이드").."   "..cash.format(nextRig.cost).." 코인",0,0,294,38,16,ink)
   else
    action("UpgradeRig",owner and "최대 단계" or "조회 전용",241,332,294)
   end
@@ -2541,7 +2762,7 @@ local function brightPanel()
    return label
   end
   local left,right=Enum.TextXAlignment.Left,Enum.TextXAlignment.Right
-  if total>0 then
+  if total~=0 then
    rect(a,22,78,442,30,deep,9)
    field(a,"가방 자원",38,78,132,30,14,white,left)
    field(a,"수량",193,78,50,30,14,white)
@@ -2559,14 +2780,14 @@ local function brightPanel()
      mineralIcon(group(row,3,0,.74),item)
      field(row,item.label,46,0,120,40,15,ink,left)
      field(row,tostring(qty),171,0,50,40,16,ink)
-     field(row,tostring(item.price),231,0,74,40,15,"51728A",right)
-     field(row,(qty*item.price).." 코인",315,0,100,40,16,"087760",right)
+     field(row,cash.format(item.price),231,0,74,40,15,"51728A",right)
+     field(row,cash.format(cash.times(item.price,qty)).." 코인",315,0,100,40,16,"087760",right)
      count+=1
     end
    end
    list.CanvasSize=off(0,count*42)
    field(a,"총 "..usedSlots.."개",30,243,154,20,14,deep,left)
-   field(a,total.." 코인",30,263,154,32,23,ink,left).Name="SaleTotal"
+   field(a,cash.format(total).." 코인",30,263,154,32,23,ink,left).Name="SaleTotal"
    action("일괄 판매",191,247,267,function() remote:FireServer("sellAll",total) end,true)
   else
    dot(a,203,92,80,"B0ECDF")
@@ -2837,10 +3058,10 @@ draw=function()
  canvas.Name="FirstPlay"
  obj("UIScale",canvas,{Scale=scale})
 
+ refreshBalances()
  if modal=="로비" then
   flag=nil;popup();return
  end
- wallet(compact and 10 or 18,1);wallet(compact and 191 or 201,2)
  sides();vitals();depthGauge();hotbar()
  prev=nil;update()
  if modal then popup() end
@@ -2907,7 +3128,7 @@ remote.OnClientEvent:Connect(function(msg,value)
   show(msg=="openWorkshop" and "도구 상점" or "감정사")
   return
  elseif msg=="exchangePaid" then
-  if modal=="감정사" then feedback="판매 완료  ·  +"..value.." 코인" draw() shopMotion(true) end
+  if modal=="감정사" then feedback="판매 완료  ·  +"..cash.format(value).." 코인" draw() shopMotion(true) end
   return
  end
  local notice=text(ui,msg,0,0,1,1,16,WHITE)

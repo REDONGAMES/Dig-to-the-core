@@ -513,7 +513,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion)
                         target=math.max(0,old-tools.damage(spec,key)*weight)
                     end
                     local before=math.round(old*255)
-                    local removed=take(key,before-math.round(target*255))
+                    local removed=take(key,before-math.round(target*255),-point.Y)
                     if removed<before then cleared=false end
                     if removed==0 then continue end
                     local left=(before-removed)/255

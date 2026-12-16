@@ -5,7 +5,7 @@ local p=scale.Palette
 local geo=require(game.ServerScriptService.DigServer.Geology)
 local cat=require(rs.OreCatalog)
 local tools=require(rs.ToolCatalog)
-assert(cat.goodsByKey.Terrain_Lava.price==4 and cat.goodsByKey.Terrain_Liquid.price==5)
+assert(cat.goodsByKey.Terrain_Lava.price==9000 and cat.goodsByKey.Terrain_Liquid.price==200000000000)
 assert(tools.damage(tools.tools.Pulse,"Terrain_Lava")==64/255)
 local function sample(seed,d,x,z)
     local base,f=geo.slice(seed,d)
