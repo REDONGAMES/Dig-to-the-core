@@ -3,9 +3,8 @@ assert(game.PlaceId==101836088541822 and not game.RunService:IsRunning())
 local core=workspace.Core52
 local previous=core:FindFirstChild("RigGallery")
 assert(not previous or previous:GetAttribute("DTCGallery")==true)
-local library=game.ServerStorage.DTC_ExcavatorsXL
--- Preview assignments only. The active mining rigs use their own models.
-local variants={"V1_Iron","V2_Iron","V3_Iron","V3_Gold","V4_Gold","V4_Diamond","V5_Gold","V5_Diamond"}
+local mount=require(game.ServerStorage.RigAssembly:Clone())
+local original=core.PlotD.VerticalExcavator1:FindFirstChild("Skid",true)
 local fresh=game.ReplicatedStorage.ToolCatalog:Clone()
 local rigs=require(fresh).rigs
 fresh:Destroy()
@@ -14,7 +13,6 @@ local gallery=Instance.new("Model")
 gallery.Name="RigGallery"
 gallery:SetAttribute("DTCGallery",true)
 local V=Vector3.new
-local scale=.155
 local function block(parent,name,pos,size,hex)
  local p=Instance.new("Part")
  p.Name=name
@@ -43,29 +41,26 @@ for i,spec in ipairs(rigs) do
  exhibit:SetAttribute("Stage",i)
  exhibit:SetAttribute("BoreWidth",spec.width)
  exhibit.Parent=gallery
- local key=variants[i]
- local rig=assert(library:FindFirstChild(key),key):Clone()
- rig:SetAttribute("RigLevel",i)
+ local key=spec.variant
  exhibit:SetAttribute("Variant",key)
- local _,original=rig:GetBoundingBox()
- rig:ScaleTo(rig:GetScale()*(7.6+.49*i)/original.Y)
- local cf,size=rig:GetBoundingBox()
- local pivot=CFrame.new(x,top+size.Y/2+.05,z)
- rig:PivotTo(pivot*cf:Inverse()*rig:GetPivot())
- local body=rig:FindFirstChild(key.."_Body0",true)
- local height=body.Position.Y-body.Size.Y/2-top
- assert(height>0)
- local baseX=x+size.X*.19
- block(exhibit,"Base",V(baseX,top+height/2,z),V(size.X*.53,height,size.Z*.79),"394551")
- block(exhibit,"Lip",V(baseX,top+height-.08,z),V(size.X*.56,.16,size.Z*.83),"B58D5C")
+ local rig=Instance.new("Model")
+ rig.Name="Display"
+ local foot=original:Clone()
+ foot.Parent=rig
+ rig.PrimaryPart=foot
+ mount(core.PlotD,rig,i,spec)
+ local _,size=rig:GetBoundingBox()
+ rig:ScaleTo(math.min(24/size.X,10.5/size.Y,5.8/size.Z))
+ local cf,scaled=rig:GetBoundingBox()
+ rig:PivotTo(CFrame.new(x,top+scaled.Y/2,z)*cf:Inverse()*rig:GetPivot())
  for _,part in rig:GetDescendants() do
   assert(not part:IsA("LuaSourceContainer") and not part:IsA("ProximityPrompt"))
   if part:IsA("BasePart") then
    part.Anchored=true
-   part.CanCollide=true
+   part.CanCollide=part:IsA("MeshPart")
    part.CanTouch=false
    part.CastShadow=false
-   count+=1
+   if part:IsA("MeshPart") then count+=1 end
   end
  end
  rig.Parent=exhibit
@@ -76,7 +71,7 @@ for i,spec in ipairs(rigs) do
  end
  block(exhibit,"Deck",V(x,top-.24,z),V(26,.48,6),"9F7453")
  local sign=block(exhibit,"Fascia",V(x,top-1.52,z),V(25.8,2.08,5.9),"202E39")
- local span=spec.width*scale
+ local span=spec.width*.155
  block(exhibit,"WidthGauge",V(x,top-.55,z-2.99),V(span,.13,.1),accent)
  for _,face in {Enum.NormalId.Front,Enum.NormalId.Back} do
   local ui=Instance.new("SurfaceGui")
