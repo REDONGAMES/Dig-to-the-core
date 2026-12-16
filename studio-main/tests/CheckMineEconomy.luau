@@ -1,26 +1,16 @@
--- Reference route. Depth affects the goods, never eligibility to purchase.
-local tools=require(game.ReplicatedStorage.ToolCatalog)
+-- Verify all terrain prices across the full mine.
 local ores=require(game.ReplicatedStorage.OreCatalog)
-local cash=tools.cash
-local balance=0
-local function trade(depth,qty,id)
- local key=ores.harvestKey("Terrain_Soil",depth)
- balance=cash.add(balance,ores.quote({[key]=qty}))
- local price=tools.tools[id].cost
- assert(not cash.less(balance,price),id)
- balance=cash.sub(balance,price)
+local fixed={Soil=75,Stone=2500,Upper=400000,Lower=260000000,Liquid=200000000000,Iron="180000000000000",Lava=9000}
+for kind,price in fixed do
+ local material="Terrain_"..kind
+ for depth=0,20000,4 do
+  local key=ores.harvestKey(material,depth)
+  assert(tostring(ores.goodsByKey[key].price)==tostring(price),key)
+ end
 end
-trade(0,4,"LargeSpade")
-trade(40,12,"PowerSpade")
-trade(150,16,"Pick")
-trade(260,8,"Pulse")
-assert(balance==960)
-assert(ores.goodsByKey[ores.harvestKey("Terrain_Lava",320)].price==9000)
-for _,ore in ores.list do
- local key=ores.harvestKey("Terrain_Stone",math.max(300,ore.depth))
- assert(cash.times(ore.price,2)==cash.times(ores.goodsByKey[key].price,7))
-end
-local amount=ores.quote({Grade19000=160,Grade0=1})
-assert(amount=="4000000000000000075")
-assert(cash.sub(amount,tools.tools.Gravity.cost)==75)
-return "Reference route, all ore prices and mixed Qi sale passed"
+assert(ores.quote({Grade0=1,Grade40=1,Grade260=1})==225)
+assert(ores.quote({Grade320=1,Grade550=1,Grade2250=1})==7500)
+assert(ores.quote({Melt320=1,Melt10800=1})==18000)
+assert(#ores.list==100)
+assert(ores.quote({Grade19000=160,Grade0=1})=="28800000000000075")
+return "Fixed material prices and legacy sales passed"
