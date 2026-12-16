@@ -1,0 +1,65 @@
+{
+  "groupId": 584250858,
+  "banks": [
+    {
+      "name": "DTC_SFX_20261217_01",
+      "assetId": null,
+      "approved": false,
+      "use": []
+    },
+    {
+      "name": "DTC_SFX_20261217_02",
+      "assetId": null,
+      "approved": false,
+      "use": []
+    },
+    {
+      "name": "DTC_SFX_20261217_03",
+      "assetId": null,
+      "approved": false,
+      "use": []
+    },
+    {
+      "name": "DTC_SFX_20261217_04",
+      "assetId": null,
+      "approved": false,
+      "use": []
+    },
+    {
+      "name": "DTC_SFX_20261217_05",
+      "assetId": null,
+      "approved": false,
+      "use": []
+    },
+    {
+      "name": "DTC_SFX_20261217_06",
+      "assetId": null,
+      "approved": false,
+      "use": []
+    },
+    {
+      "name": "DTC_SFX_20261217_07",
+      "assetId": null,
+      "approved": false,
+      "use": []
+    },
+    {
+      "name": "DTC_SFX_20261217_08",
+      "assetId": null,
+      "approved": false,
+      "use": []
+    },
+    {
+      "name": "DTC_SFX_20261217_09",
+      "assetId": null,
+      "approved": false,
+      "use": []
+    },
+    {
+      "name": "DTC_SFX_20261217_10",
+      "assetId": null,
+      "approved": false,
+      "use": []
+    }
+  ]
+}
