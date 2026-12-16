@@ -1,0 +1,68 @@
+-- Edit only. Build every pet tab with real HUD layout and the installed
+-- ViewportFrame module. Exercise server equip against an isolated profile.
+assert(not game.RunService:IsRunning())
+local hud=game.StarterPlayer.StarterPlayerScripts.FirstHUD.Source
+local server=game.ServerScriptService.HUDData.Source
+local function slice(s,a,b)
+ local i=assert(s:find(a,1,true),a)
+ return s:sub(i,assert(s:find(b,i,true),b)-1)
+end
+local m=Instance.new("ModuleScript")
+m.Source=[===[
+local profile={Pets={pet0=true,pet1=true,pet2=true,pet3=true},Equipped={}}
+local api={}
+local pets=profile.Pets
+local function get() return profile end
+local function sync() end
+]===]..slice(server,"function api.Equip(","function api.GrantReturn")..[===[
+assert(not api.Equip(nil,"pet4"))
+for i=0,2 do assert(api.Equip(nil,"pet"..i)) end
+assert(not api.Equip(nil,"pet3"))
+assert(api.Equip(nil,"pet1") and api.Equip(nil,"pet3"))
+assert(table.concat(profile.Equipped,",")=="pet0,pet2,pet3")
+local DARK="000000"
+local lastClick=0
+local function star() end
+local function emblem() end
+local function group() end
+local function equip() end
+local w,h=1280,720
+local canvas=Instance.new("Frame")
+local portrait,modal,petPage
+local equipped,owned={},{}
+]===]..slice(hud,"local function obj(kind,parent,props)","local function btn(")..slice(hud,"local function btn(", "\nend\n").."\nend\n"..[===[
+]===]..slice(hud,"local pets={","local imageIds=")..slice(hud,"local function previewPet(","local function picture(")..[===[
+local function picture(p,item,known,x,y,d)
+ assert(previewPet(p,item[1],x,y,d))
+end
+]===]..slice(hud,"local function book()","local catalog=bagCatalog")..[===[
+local checks=0
+for _,mobile in {false,true} do
+ portrait=mobile
+ w,h=if mobile then 360 else 1280,720
+ for _,mode in {"펫","펫 장착"} do
+  modal=mode
+  for i,tab in pets do
+   petPage=i
+   owned=if mode=="펫" then {} else {[tab[1][1]]=true}
+   equipped=if mode=="펫" then {} else {tab[1]}
+   book()
+   for j,item in tab do
+    local id=item[1]
+    local view=assert(canvas:FindFirstChild("Preview_"..id,true))
+    assert(view.CurrentCamera and view[id].Body and not view[id].Body.CanCollide)
+    assert((view[id]:FindFirstChild("Aura")~=nil)==(i>=3))
+    assert((canvas:FindFirstChild("Equip_"..id,true)~=nil)==(owned[id]==true))
+    checks+=1
+   end
+   canvas:ClearAllChildren()
+  end
+ end
+end
+canvas:Destroy()
+assert(checks==120)
+return checks
+]===]
+local result=require(m)
+m:Destroy()
+return result

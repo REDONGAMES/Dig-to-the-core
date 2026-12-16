@@ -1910,7 +1910,13 @@ local function fullImage(id,known)
  end
  return data
 end
+local function previewPet(...)
+ local module=game.ReplicatedStorage:FindFirstChild("PetPreview")
+ if not module or not game.ReplicatedStorage:FindFirstChild("PetModels") then return false end
+ return require(module)(...)
+end
 local function picture(p,item,known,x,y,d,fallback)
+ if item[1]:match("^pet%d+$") and previewPet(p,item[1],x,y,d) then return end
  local key=item[1]..(known and "+" or "-")
  local pixels=item[4]:gsub("Z(%d%d)",function(n)return string.rep("!",tonumber(n))end)
  local function at(i)
@@ -2014,9 +2020,16 @@ local function sides()
  end
  local right=rect(canvas,w-(compact and 135 or 181),portrait and 70 or compact and 9 or 16,154,190)
  if compact then obj("UIScale",right,{Scale=.8}) end
- local buff=btn(right,"Pet",0,0,154,61,function()show("펫 효과")end)
+ local buff=btn(right,"Pet",0,0,154,61,function()
+  for rank,items in ipairs(pets) do
+   for _,v in ipairs(items) do
+    if owned[v[1]] then petPage=rank;show("펫 장착");return end
+   end
+  end
+  petPage=1;show("펫 장착")
+ end)
  rect(buff,0,0,154,60,"24305F",13);rect(buff,3,3,148,54,"E4CBFF",10)
- text(buff,"펫 효과",0,1,154,21,14,"522A98")
+ text(buff,"펫  "..#equipped.." / 3",0,1,154,21,14,"522A98")
  for i=1,3 do
   local x=16+43*(i-1)
   dot(buff,x,20,35,"6C43AA")
@@ -2348,7 +2361,7 @@ local function workshop(a,bw,tab,list,ink,accent,paper,shade,white,raised)
 end
 
 local function book()
- local isPet=modal=="펫"
+ local isPet=modal=="펫" or modal=="펫 장착"
  local names=isPet and {"일반","드문","희귀","레어","에픽","전설"} or ranks
  local colors=isPet and {"66C9FF","83EE77","52E9CF","7E9CFF","D494FF","FFCE47"} or {"FFCD67","80E695","51D0FF","CF92FF","FF913E"}
  local tab=isPet and petPage or page
@@ -2386,14 +2399,20 @@ local function book()
  end
  dot(a,14,11,53,ink);dot(a,17,14,47,isPet and "7954DF" or "284466")
  emblem(group(a,18,14,.72),modal)
- title(isPet and "펫 도감" or "유물 도감",65,14,portrait and 101 or 145,portrait and 21 or 29)
+ title(isPet and (modal=="펫 장착" and "펫 장착" or "펫 도감") or "유물 도감",65,14,portrait and 101 or 145,portrait and 21 or 29)
  if isPet then
+  local effectsBtn=btn(a,"PetEffects",portrait and 222 or 575,18,portrait and 76 or 82,36,function()show("펫 효과")end)
+  raised(effectsBtn,0,0,portrait and 76 or 82,34,"8659DF","49338A",10)
+  text(effectsBtn,"펫 효과",0,0,portrait and 76 or 82,34,15,white)
   if not portrait then
    rect(a,225,16,151,42,rim,17)
    for i=1,3 do
     local x=232+(i-1)*48
     dot(a,x,19,36,ink)
-    if equipped[i] then picture(a,equipped[i],true,x-2,17,40)
+    if equipped[i] then
+     local current=equipped[i]
+     picture(a,current,true,x-2,17,40)
+     btn(a,"Remove_"..current[1],x-2,17,40,function()equip(current)end)
     else emblem(group(a,x+7,25,.35),"펫") end
    end
    text(a,feedback or "장착  "..#equipped.." / 3",379,13,193,46,feedback and 14 or 18,ink)
@@ -2454,13 +2473,17 @@ local function book()
    rect(tile,W-29,20,10,4,white,2,44);rect(tile,W-24,17,16,4,white,2,-49)
   end
   rect(tile,5,H-35,W-10,30,white,9)
-  local labelWidth=isPet and known and W-75 or W-18
-  local name=text(tile,known and item[2] or "???",9,H-35,labelWidth,30,known and 15 or 19,known and ink or "627697")
+  local labelWidth=W-75
+  local name=text(tile,item[2],9,H-35,labelWidth,30,15,known and ink or "627697")
+  name.TextScaled=true
+  obj("UITextSizeConstraint",name,{MinTextSize=9,MaxTextSize=16})
+  if not known then
+   rect(tile,W-67,H-33,58,26,"637998",8)
+   text(tile,"미보유",W-67,H-33,58,26,13,white)
+  end
   if known then
-   name.TextScaled=true
-   obj("UITextSizeConstraint",name,{MinTextSize=10,MaxTextSize=16})
    if isPet then
-    local badge=active and "장착 중" or #equipped==3 and "가득 참" or "장착"
+    local badge=active and "해제" or #equipped==3 and "가득 참" or "장착"
     rect(tile,W-67,H-33,58,26,active and "10AD67" or #equipped==3 and "6583AD" or "097BD4",8)
     text(tile,badge,W-67,H-33,58,26,13,white)
     btn(tile,"Equip_"..item[1],0,0,W,H,function()equip(item)end)
@@ -2999,7 +3022,7 @@ local function brightPanel()
     end
    end
   end
-  action(#equipped>0 and "장착 관리" or "펫 도감 열기",116,248,254,function()show("펫")end,true)
+  action(#equipped>0 and "장착 관리" or "펫 도감 열기",116,248,254,function()show(#equipped>0 and "펫 장착" or "펫")end,true)
  elseif shop then
   rect(a,18,75,450,227,"EF9B2B",13)
   rect(a,21,78,444,220,"6931BB",11)
@@ -3046,7 +3069,7 @@ local function popup()
  local p=btn(canvas,"Backdrop",0,0,w,h,function() show(nil) end)
  p.BackgroundTransparency=.4;p.ZIndex=5
  if modal=="도구 상점" then workshopPanel();return end
- if modal=="유물" or modal=="펫" then book();return end
+ if modal=="유물" or modal=="펫" or modal=="펫 장착" then book();return end
  if modal~="진행도" and modal~="깊이" then brightPanel();return end
  local zoom=math.min(1.12,(w-18)/426,(h-18)/264)
  local a=btn(canvas,"Dialog",math.floor((w-426*zoom)/2),math.floor((h-264*zoom)/2),426,264,function()end)
