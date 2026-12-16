@@ -42,12 +42,55 @@ end
 slice(client,"local function line(","local overlay=")..
 slice(client,"local cracks={}","local function fracture("):gsub("local redraw=false","local redraw=true")..[===[
 local point,n=V(-226,-.015625,-226),V(0,1,0)
-local function cut()
-    local mine={x=-225,z=-225,cx=-224,cz=-224,wear={},archive={volume=0}}
-    local _,_,_,_,_,_,_,marks=excavate(mine,{Position=point,Normal=n},nil,tools.tools.Spade,false,nil,0)
-    return marks
+local writes,grants,commits,records=0,0,0,0
+function terrain:WriteVoxelChannels() writes+=1 end
+hud.BeginDig=function()
+    return function(_,amount)
+        grants+=amount
+        return amount
+    end,function() commits+=1 end
 end
-local marks=cut()
+hud.RecordDig=function() records+=1 end
+local function fresh()
+    return {x=-225,z=-225,cx=-224,cz=-224,wear={},archive={volume=0}}
+end
+local function cut(mine,id,level)
+    return excavate(mine,{Position=point,Normal=n},nil,tools.tools[id],false,nil,level)
+end
+local marks
+local cases=0
+for _,id in {"Spade","LargeSpade","PowerSpade"} do
+    for _,level in {1,5} do
+        for _,key in {"Terrain_Soil","Terrain_Stone"} do
+            resourceBySlot[1]=key
+            local mine=fresh()
+            local hits=tools.hits(tools.tools[id],key,2,level)
+            assert(hits>=2)
+            writes,grants,commits,records=0,0,0,0
+            local previous=0
+            for i=1,hits do
+                local volume,_,progress,wet,broken,kind,_,packet=cut(mine,id,level)
+                assert(not wet and kind==key:sub(9) and #packet>0)
+                if i<hits then
+                    assert(not broken and progress>previous and progress<1)
+                    assert(volume==0 and mine.archive.volume==0 and writes+grants+commits+records==0)
+                    for j=4,#packet,4 do assert(packet:byte(j)>0) end
+                    if not marks then marks=packet end
+                else
+                    assert(broken and progress==1 and volume>0 and volume==mine.archive.volume)
+                    assert(writes==1 and commits==1 and records==1 and grants==128*(#packet/4))
+                    for j=4,#packet,4 do assert(packet:byte(j)==0) end
+                    assert(next(mine.wear.shovel)==nil)
+                end
+                previous=progress
+            end
+            cases+=1
+        end
+    end
+end
+resourceBySlot[1]="Terrain_Soil"
+local pickVolume=cut(fresh(),"Pick",1)
+assert(pickVolume>0)
 assert(#marks>4 and #marks%4==0)
 damageArea(point,n,marks)
 local total=0
@@ -59,7 +102,8 @@ assert(total>1,"expected visible wear beyond the centre")
 damageArea(point,n,string.char(128,128,128,0))
 assert(not cracks[V(-226,-2,-226)] and next(cracks))
 liquid=true
-assert(#cut()==0)
+local wetVolume,_,_,wet,_,_,_,wetMarks=cut(fresh(),"Spade",1)
+assert(wet and wetVolume>0 and #wetMarks==0)
 local a,b,c,d=V(0,181,0),V(4,181,0),V(4,182,4),V(0,182,4)
 local e,f=V(8,181,0),V(8,182,4)
 local function check(seed,side)
@@ -93,7 +137,7 @@ cracks[adjacent]={parts={}}
 assert(neighbourMask(center)~=0 and edgeContact())
 eraseCrack(adjacent)
 assert(neighbourMask(center)==0 and not edgeContact())
-return {damaged=total,sharedEdge=true,liquidExcluded=true}
+return {shovelCases=cases,damaged=total,sharedEdge=true,liquidExcluded=true}
 ]===]
 local result=require(m)
 m:Destroy()

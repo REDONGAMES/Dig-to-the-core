@@ -503,6 +503,8 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local changes={}
     local nearest,progress,wet,broken=math.huge,0,false,false
     local wear=m.wear
+    local shovel=marks~=nil and spec.row==1
+    if shovel and not wear.shovel then wear.shovel={} end
     for x,plane in ipairs(occupancy) do
         for y,row in ipairs(plane) do
             for z,amount in ipairs(row) do
@@ -519,6 +521,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                     local before=math.round(old*255)
                     local ticks,carry=before,0
                     local full=if point.Y==-2 and not liquid then 128 else 255
+                    local strikeProgress
                     local distance=offset.Magnitude
                     if rigRegion then
                         -- Integrate the exact square over the voxel grid, including partial
@@ -534,25 +537,49 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                         if weight<=0 then continue end
                         -- The closest voxel is always a centre hit, even at grid corners.
                         if distance<=math.min(radius,math.sqrt(12)) then weight=1 end
-                        ticks,carry=tools.wear(before,full,tools.damage(spec,key,-point.Y,level),weight,wear[point])
+                        local damage=tools.damage(spec,key,-point.Y,level)
+                        if shovel and not liquid then
+                            -- Keep fractional strike progress out of occupancy, inventory and saves.
+                            -- All cells inside the cut get one hit, even on the triangular rim.
+                            strikeProgress=math.min(1,(wear.shovel[point] or 0)+damage)
+                            if strikeProgress>=1-1e-8 then
+                                strikeProgress=1
+                                ticks=before
+                            else
+                                ticks=0
+                            end
+                        else
+                            ticks,carry=tools.wear(before,full,damage,weight,wear[point])
+                        end
                     end
-                    local removed=if ticks>0 then take(key,ticks,-point.Y) else 0
+                    local removed=if ticks>0 then take(key,ticks,-point.Y,strikeProgress~=nil) else 0
+                    if removed>0 and wear.shovel then wear.shovel[point]=nil end
+                    local fraction=strikeProgress or math.clamp(1-(before-removed-carry)/full,0,1)
                     if removed==ticks then
-                        wear[point]=if carry>1e-8 then carry else nil
+                        if strikeProgress and ticks==0 then
+                            wear.shovel[point]=strikeProgress
+                        else
+                            wear[point]=if carry>1e-8 then carry else nil
+                        end
                         if distance<nearest then
                             nearest=distance
-                            progress=math.clamp(1-(before-removed-carry)/full,0,1)
+                            progress=fraction
                             wet=liquid
                             broken=removed==before
                         end
                     end
-                    if marks and not liquid and (removed>0 or (ticks==0 and carry>0)) then
+                    if marks and not liquid and (removed>0 or (ticks==0 and (strikeProgress or carry>0))) then
                         local delta=(point/4):Floor()-grid
-                        local wearStage=if removed==before then 0 else math.clamp(math.ceil((1-(before-removed-carry)/full)*8),1,8)
+                        local wearStage=if removed==before then 0 else math.clamp(math.ceil(fraction*8),1,8)
                         marks[#marks+1]=string.char(delta.X+128,delta.Y+128,delta.Z+128,wearStage)
                     end
                     if removed<ticks then cleared=false end
-                    if removed==0 then continue end
+                    if removed==0 then
+                        if strikeProgress and ticks==0 and distance<(cutDistance or math.huge) then
+                            cutDistance,cutKind,cutPoint=distance,key:sub(9),point
+                        end
+                        continue
+                    end
                     if distance<(cutDistance or math.huge) then
                         cutDistance=distance
                         cutKind=key:sub(9)

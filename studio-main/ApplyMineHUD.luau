@@ -260,7 +260,8 @@ function shop.hits(item,key,depth,level)
    hits=math.min(hits,math.floor(priorSeconds[row]*rates[row][band[2]+1]))
   end
  end
- return math.max(1,math.ceil(hits/boost(level)-1e-9))
+ local minimum=if row==1 and key~="Terrain_Liquid" and key~="Terrain_Lava" then 2 else 1
+ return math.max(minimum,math.ceil(hits/boost(level)-1e-9))
 end
 function shop.damage(item,key,depth,level)
  return 1/shop.hits(item,key,depth,level)
@@ -1101,7 +1102,7 @@ function api.BeginDig(pl)
  local remainder=table.clone(d.TerrainRemainder)
  local gains={}
  local unit=oreCatalog.volumePerUnit*255
- local function take(key,ticks,depth)
+ local function take(key,ticks,depth,wholeCell)
   if free==0 then return 0 end
   local material=key
   if depth then key=oreCatalog.harvestKey(key,depth) end
@@ -1110,7 +1111,7 @@ function api.BeginDig(pl)
    carry+=remainder[material]
    remainder[material]=nil
   end
-  local removed=if free==math.huge then ticks else math.min(ticks,math.floor((free*unit-carry)/64))
+  local removed=if wholeCell or free==math.huge then ticks else math.min(ticks,math.floor((free*unit-carry)/64))
   carry+=removed*64
   local n=math.floor(carry/unit)
   remainder[key]=carry%unit
