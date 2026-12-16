@@ -74,6 +74,26 @@ boundary.OnInvoke=function(point,normal,soil,rock,whole)
  return result
 end
 boundary.Parent=container
+-- Return only local render triangles. The cosmetic skin stays non-queryable.
+local surface=Instance.new("BindableFunction")
+surface.Name="CrackSurface"
+surface.OnInvoke=function(point)
+ local triangles={}
+ for origin,chunk in chunks do
+  if not chunk.faces or (origin+V(16,16,16)-point).Magnitude>37 then continue end
+  for cell,face in chunk.faces do
+   if (cell-point).Magnitude>8 then continue end
+   for i=1,#face,3 do
+    local a,b,c=face[i],face[i+1],face[i+2]
+    if ((a+b+c)/3-point).Magnitude>5.5 then continue end
+    local k=#triangles
+    triangles[k+1],triangles[k+2],triangles[k+3]=a,b,c
+   end
+  end
+ end
+ return triangles
+end
+surface.Parent=container
 local function clear()
  for _,chunk in chunks do chunk.folder:Destroy() end
  table.clear(chunks)

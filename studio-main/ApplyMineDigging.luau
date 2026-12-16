@@ -1803,32 +1803,154 @@ meter.BorderSizePixel=0
 meter.BackgroundColor3=Color3.fromRGB(102,255,225)
 meter.Position=UDim2.new(0,0,1,-3)
 meter.Parent=focus
--- Short-lived surface marks, projected onto the local terrain tangent.
-local function fracture(point,normal,progress,broken,chipTint)
+-- Grow one persistent network per nearby miner, anchored to the visible skin.
+local cracks={}
+local solidRay=RaycastParams.new()
+solidRay.FilterType=Enum.RaycastFilterType.Include
+solidRay.FilterDescendantsInstances={terrain}
+solidRay.IgnoreWater=false
+local function eraseCrack(key)
+    local patch=cracks[key]
+    if not patch then return end
+    cracks[key]=nil
+    patch.folder:Destroy()
+end
+local function surfaceSampler(point,n)
+    local facets=workspace:FindFirstChild("MineFacets")
+    local query=facets and facets:FindFirstChild("CrackSurface")
+    local triangles=query and query:Invoke(point) or {}
+    local planes={}
+    for i=1,#triangles,3 do
+        local a=triangles[i]
+        local u,v=triangles[i+1]-a,triangles[i+2]-a
+        local cross=u:Cross(v)
+        local denom=cross:Dot(n)
+        if math.abs(denom)>.22*cross.Magnitude then
+            table.insert(planes,{a,cross/denom,v:Cross(n)/denom,n:Cross(u)/denom})
+        end
+    end
+    return function(p)
+        local best
+        for _,plane in planes do
+            local delta=p-plane[1]
+            local u,v=delta:Dot(plane[3]),delta:Dot(plane[4])
+            if u>=-.001 and v>=-.001 and u+v<=1.001 then
+                local d=-delta:Dot(plane[2])
+                if math.abs(d)<1.65 and (not best or d>best) then best=d end
+            end
+        end
+        if best then return p+n*(best+.034) end
+        local h=workspace:Raycast(p+n*1.55,-n*3.1,solidRay)
+        if h and h.Material~=Enum.Material.Water and h.Normal:Dot(n)>.28 then
+            return h.Position+n*.04
+        end
+    end
+end
+local function drawCrack(patch)
+    local point,n=patch.point,patch.normal
+    local sample=surfaceSampler(point,n)
+    local count=0
+    local rng=Random.new(patch.seed)
+    local right=patch.right
+    local up=n:Cross(right)
+    local level=patch.level
+    local function link(a,b,width)
+        if not a or not b then return end
+        local length=(b-a).Magnitude
+        if length<.02 or length>.91 then return end
+        count+=1
+        local mark=patch.parts[count]
+        if not mark then
+            mark=line("MineFissure",Color3.fromRGB(31,22,24),width)
+            mark.Material=Enum.Material.SmoothPlastic
+            mark.Parent=patch.folder
+            patch.parts[count]=mark
+        end
+        mark.Size=Vector3.new(width,.028,length+width*.53)
+        mark.CFrame=CFrame.lookAt((a+b)*.5,b,n)
+        mark.Transparency=.31-level*.025
+    end
+    local center=sample(point)
+    local rotation=rng:NextNumber(0,math.pi)
+    local starts={1,4,2,1,5,3}
+    for arm=1,6 do
+        local theta=rotation+arm*math.pi/3+rng:NextNumber(-.34,.34)
+        local dir=right*math.cos(theta)+up*math.sin(theta)
+        local side=n:Cross(dir)
+        local p,last=point,center
+        local start=starts[arm]
+        local reach=rng:NextNumber(.78,1.14)
+        for step=1,6 do
+            local sign=if rng:NextNumber()<.5 then 1 else -1
+            local drift=sign*rng:NextNumber(.079,.225)
+            local length=rng:NextNumber(.24,.415)*reach
+            if step>level-start+2 or level<start then continue end
+            local q=p+dir*length+side*drift
+            local tip=sample(q)
+            local w=(.083+level*.010)*(1-step*.087)
+            link(last,tip,w)
+            if (step==2 or step==4) and level>=step+start then
+                local fork=q+side*(sign*.32*reach)+dir*.09
+                local split=sample(fork)
+                link(tip,split,w*.67)
+                if level>=step+start+2 then
+                    link(split,sample(fork+dir*.255+side*(sign*.135)),w*.49)
+                end
+            end
+            p,last=q,tip
+        end
+    end
+    for i=count+1,#patch.parts do patch.parts[i].Transparency=1 end
+end
+local function strike(key,point,n,progress,broken)
+    if broken then
+        for who,patch in cracks do
+            if who==key or (patch.point-point).Magnitude<2.4 then eraseCrack(who) end
+        end
+        return
+    end
+    local patch=cracks[key]
+    if patch and ((patch.point-point).Magnitude>2.6 or patch.normal:Dot(n)<.76) then
+        eraseCrack(key)
+        patch=nil
+    end
+    if not patch then
+        local total,oldest=0,nil
+        for who,item in cracks do
+            total+=1
+            if not oldest or item.time<cracks[oldest].time then oldest=who end
+        end
+        if total>=6 then eraseCrack(oldest) end
+        local folder=Instance.new("Folder")
+        folder.Name="MiningCracks"
+        folder.Parent=workspace
+        local axis=if math.abs(n.Y)>.92 then Vector3.xAxis else Vector3.yAxis
+        patch={folder=folder,parts={},seed=math.floor(point.X*113+point.Z*577+point.Y*31),
+            right=axis:Cross(n).Unit,normal=n,level=0,point=point}
+        cracks[key]=patch
+    end
+    patch.time=os.clock()
+    patch.level=math.max(patch.level,math.clamp(1+math.floor(progress*8),1,8))
+    -- Preserve the pattern under small aim changes while following the receding face.
+    patch.point+=patch.normal*(point-patch.point):Dot(patch.normal)
+    drawCrack(patch)
+    local stamp=patch.time
+    task.delay(.18,function()
+        if cracks[key]~=patch or patch.time~=stamp then return end
+        drawCrack(patch)
+    end)
+    task.delay(2.25,function()
+        if cracks[key]==patch and patch.time==stamp then eraseCrack(key) end
+    end)
+end
+local function fracture(key,point,normal,progress,broken,chipTint)
+    strike(key,point,normal,progress,broken)
     local axis=if math.abs(normal.Y)>.9 then Vector3.xAxis else Vector3.yAxis
     local right=axis:Cross(normal).Unit
     local up=normal:Cross(right)
-    local origin=point+normal*.09
+    local origin=point+normal*.21
     local phase=math.min(3,math.floor(progress*4))
     local tween=game:GetService("TweenService")
-    local function segment(a,b)
-        local mark=line("MineFissure",Color3.fromRGB(40,27,24),.045+.022*phase)
-        mark.Material=Enum.Material.SmoothPlastic
-        mark.Size=Vector3.new(mark.Size.X,.045,(a-b).Magnitude+.04)
-        mark.CFrame=CFrame.lookAt((a+b)/2,b,normal)
-        mark.Transparency=.32-phase*.07
-        tween:Create(mark,TweenInfo.new(.36,Enum.EasingStyle.Quad,Enum.EasingDirection.In,0,false,.08),{Transparency=1}):Play()
-        game.Debris:AddItem(mark,.48)
-    end
-    if not broken then
-        for i=1,phase+2 do
-            local theta=i*2.4
-            local dir=right*math.cos(theta)+up*math.sin(theta)
-            local mid=origin+dir*(.21+.16*phase)
-            segment(origin,mid)
-            if phase>0 then segment(mid,mid+(dir+.44*normal:Cross(dir))*(.25+.26*phase)) end
-        end
-    end
     for i=1,(if broken then 10 else 2+phase) do
         local a=i*2.4
         local size=(.08+.04*phase)*(1+.18*(i%3))
@@ -1921,10 +2043,12 @@ remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,
         impact(point,normal,kind,broken or id=="Master",if id=="Master" then 2 else 1)
         tint=Color3.fromHex(scale.Palette[kind].hex)
     end
-    if not wet then
-        fracture(point,normal,progress,broken,tint)
+    local miner=ch or player
+    if not wet and kind~="Liquid" and kind~="Lava" then
+        fracture(miner,point,normal,progress,broken,tint)
         return
     end
+    eraseCrack(miner)
     if catalog.tools[id].row==4 then
         local intake=ch and ch:FindFirstChild("Intake",true)
         if not intake then return end
