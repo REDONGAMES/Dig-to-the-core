@@ -121,6 +121,9 @@ local rulesModule = script.Parent:FindFirstChild("PlotRules")
 local rules = rulesModule and require(rulesModule)
 local remote = Instance.new("RemoteEvent")
 remote.Name = "Dig19200"
+local rigImpact=Instance.new("UnreliableRemoteEvent")
+rigImpact.Name="RigImpact"
+rigImpact.Parent=remote
 local mines, timers = {}, {}
 local V = Vector3.new
 local function slab(parent, center, size, template)
@@ -491,6 +494,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local cells=terrain:ReadVoxelChannels(region,4,{"SolidMaterialIndex","SolidOccupancy","LiquidOccupancy"})
     local occupancy=cells.SolidOccupancy
     local volume,deepest = 0,0
+    local cutKind,cutPoint,cutDistance
     local cleared=true
     local changes={}
     local nearest,progress,wet,broken=math.huge,0,false,false
@@ -540,6 +544,11 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                     end
                     if removed<ticks then cleared=false end
                     if removed==0 then continue end
+                    if distance<(cutDistance or math.huge) then
+                        cutDistance=distance
+                        cutKind=key:sub(9)
+                        cutPoint=point
+                    end
                     local left=(before-removed)/255
                     table.insert(changes,{point,before-removed})
                     if left<old then
@@ -573,7 +582,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
         end
         hud.RecordDig(player,deepest)
     end
-    return volume,cleared,progress,wet,broken
+    return volume,cleared,progress,wet,broken,cutKind,cutPoint
 end
 
 -- The rig cuts one grid-aligned layer, using exactly the same inventory,
@@ -649,8 +658,11 @@ local function installRig(m)
         local d=data.rigDepth
         local region=Region3.new(V(x-half,-d-4,z-half),V(x+half,-d,z+half)):ExpandToGrid(4)
         local hit={Position=V(x,-d,z),Normal=Vector3.yAxis}
-        local _,cleared=excavate(m,hit,owner,{soil=8,rock=8,half=half},false,region)
+        local volume,cleared,_,_,_,cutKind,cutPoint=excavate(m,hit,owner,{soil=8,rock=8,half=half},false,region)
         if m.archive~=data or hud.RigLevel(owner)~=level then return end
+        if volume>0 and cutKind then
+            rigImpact:FireAllClients(cutPoint+V(0,2,0),cutKind,level)
+        end
         if cleared then data.rigDepth=d+4 end
         if not cleared or data.rigDepth>=DEPTH then
             running=false
@@ -712,11 +724,11 @@ remote.OnServerEvent:Connect(function(player,target)
     if not player:GetAttribute("HUD16State") then return end
     local whole=id=="Master" and owner==player and hud.IsMineAdmin(player)
     if whole then timers[player]=now+.75 end
-    local volume,_,progress,wet,broken=excavate(m,hit,player,tools.tools[id],whole,nil,level)
+    local volume,_,progress,wet,broken,cutKind=excavate(m,hit,player,tools.tools[id],whole,nil,level)
     if volume>0 or (progress and progress>0) then
         local tint=if hit.Material and hit.Material~=Enum.Material.Water then terrain:GetMaterialColor(hit.Material)
             elseif -hit.Position.Y<scale.LavaEnd then Color3.fromHex(scale.Palette.Lava.hex) else Color3.fromHex(scale.Palette.Liquid.hex)
-        remote:FireAllClients(ch,id,whole and .75 or tools.interval(id,level),hit.Position,hit.Normal,tint,progress,wet,broken)
+        remote:FireAllClients(ch,id,whole and .75 or tools.interval(id,level),hit.Position,hit.Normal,tint,progress,wet,broken,cutKind)
     end
 end)
 Players.PlayerRemoving:Connect(function(player) timers[player]=nil bagNotice[player]=nil end)
@@ -1568,8 +1580,29 @@ local function animateRig(plot)
             for _,p in pipes do p:Destroy() end
             table.clear(pipes)
             skin,head,depth=current,movingHead,nil
+            local tier=rig:GetAttribute("RigLevel") or 1
+            if tier>=5 and not bit:FindFirstChild("CuttingArc") then
+                local ice=tier==6 or tier==8
+                local arc=Instance.new("Trail")
+                arc.Name="CuttingArc"
+                arc.Enabled=false
+                arc.Lifetime=.26
+                arc.LightEmission=.9
+                arc.Transparency=NumberSequence.new(.13,1)
+                arc.Color=ColorSequence.new(Color3.fromHex(if ice then "D5FFFF" else "FFF6BA"),
+                    Color3.fromHex(if ice then "25D7FF" else "FF860D"))
+                for j=0,1 do
+                    local joint=Instance.new("Attachment")
+                    joint.Position=Vector3.new(bit.Size.X*(.42-.042*j),bit.Size.Y*(.19-.08*j),0)
+                    joint.Parent=bit
+                    arc["Attachment"..j]=joint
+                end
+                arc.Parent=bit
+            end
         end
         local moving=rig:GetAttribute("Drilling")
+        local arc=bit:FindFirstChild("CuttingArc")
+        if arc then arc.Enabled=moving or (depth~=nil and goal>depth) end
         if not moving and goal==depth then continue end
         if depth==nil or goal<depth or goal-depth>4.01 then depth=goal end
         depth=math.min(goal,depth+dt*4/(rig:GetAttribute("StepTime") or 2))
@@ -1776,10 +1809,77 @@ local function fracture(point,normal,progress,broken,chipTint)
     end
 end
 
-remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,wet,broken)
+-- A burst uses the actual excavated material, including mixed layers.
+local function impact(point,normal,kind,strong,power)
+    local camera=workspace.CurrentCamera
+    local palette=scale.Palette[kind]
+    if not camera or not palette or (camera.CFrame.Position-point).Magnitude>125 then return end
+    local fluid=kind=="Lava" or kind=="Liquid"
+    local soil=kind=="Soil"
+    local color=Color3.fromHex(palette.hex)
+    local anchor=Instance.new("Attachment")
+    anchor.Name="CutImpact"
+    local tangent=if math.abs(normal.Y)>.95 then Vector3.xAxis else Vector3.yAxis:Cross(normal).Unit
+    anchor.CFrame=CFrame.fromMatrix(point+normal*.16,tangent,normal)
+    anchor.Parent=terrain
+    game.Debris:AddItem(anchor,.92)
+    local function spray(texture,c1,c2,count,size,speed,gravity,emission,alpha)
+        local e=Instance.new("ParticleEmitter")
+        e.Enabled=false
+        e.Rate=0
+        e.Texture="rbxasset://textures/particles/"..texture..".dds"
+        e.Color=ColorSequence.new(c1,c2)
+        e.Size=NumberSequence.new({
+            NumberSequenceKeypoint.new(0,size*power*.55),
+            NumberSequenceKeypoint.new(.32,size*power),
+            NumberSequenceKeypoint.new(1,if gravity==0 then size*power*1.8 else 0)
+        })
+        e.Transparency=NumberSequence.new({
+            NumberSequenceKeypoint.new(0,alpha),NumberSequenceKeypoint.new(.4,alpha+.09),NumberSequenceKeypoint.new(1,1)
+        })
+        e.Speed=NumberRange.new(speed*power*.45,speed*power)
+        e.Lifetime=if gravity==0 then NumberRange.new(.36,.66) else NumberRange.new(.2,.49)
+        e.SpreadAngle=Vector2.new(71,71)
+        e.Acceleration=Vector3.new(0,-gravity*power,0)
+        e.Rotation=NumberRange.new(0,360)
+        e.RotSpeed=NumberRange.new(-115,115)
+        e.LightEmission=emission
+        e.LightInfluence=.3
+        e.Parent=anchor
+        e:Emit(math.ceil(count*(if strong then 1 else .45)*math.min(power,2)))
+    end
+    if fluid then
+        spray("sparkles_main",Color3.fromHex("FFF399"),color,9,.48,10,32,.86,.05)
+        spray("smoke_main",color,Color3.fromHex("873838"),3,1.1,3,0,.38,.69)
+    else
+        spray("smoke_main",color:Lerp(Color3.new(1,1,1),.21),color,if soil then 7 else 4,
+            if soil then 1.4 else .97,4,0,.04,.56)
+        if not soil then
+            spray("sparkles_main",Color3.fromHex("FFF8C0"),Color3.fromHex("FF8638"),
+                if kind=="Iron" then 10 else 5,.34,12,30,.92,.05)
+        end
+    end
+end
+remote:WaitForChild("RigImpact").OnClientEvent:Connect(function(point,kind,tier)
+    local power=1.15+tier*.16
+    impact(point,Vector3.yAxis,kind,true,power)
+    -- Smaller follow-through bursts as the bit advances through a four-stud cut.
+    for i=1,3 do
+        task.delay(i*.34,function()
+            local a=i*2.4
+            local offset=Vector3.new(math.cos(a)*power,-i*.8,math.sin(a)*power)
+            impact(point+offset,Vector3.yAxis,kind,false,power*.77)
+        end)
+    end
+end)
+remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,wet,broken,kind)
     if ch and ch~=player.Character then swing(ch,id,interval) end
     if (workspace.CurrentCamera.CFrame.Position-point).Magnitude>110 then return end
     progress=progress or 0
+    if kind then
+        impact(point,normal,kind,broken or id=="Master",if id=="Master" then 2 else 1)
+        tint=Color3.fromHex(scale.Palette[kind].hex)
+    end
     if not wet then
         fracture(point,normal,progress,broken,tint)
         return

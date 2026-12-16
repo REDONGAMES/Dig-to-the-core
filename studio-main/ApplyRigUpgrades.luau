@@ -109,6 +109,91 @@ return function(plot,model,tier,spec)
     local bit=part("Bit","Auger",data.bit,head)
     local shaft=part("Shaft","Chuck",data.shaft,head)
     head.PrimaryPart=shaft
+    -- The XL series used a side flywheel and a matching drive collar.
+    if tier>=4 then
+        local ice=tier==6 or tier==8
+        local trim=Color3.fromHex(if tier==6 then "BDDFFF" else "F6AA32")
+        local glow=Color3.fromHex(if ice then "5DEEFF" elseif tier==7 then "FF932A" else "FFCF55")
+        local enamel=Color3.fromHex(if ice then "164886" else "542B16")
+        local dark=Color3.fromHex("152437")
+        local metal,neon=Enum.Material.Metal,Enum.Material.Neon
+        local function detail(name,cf,size,color,material,parent,round)
+            local p=Instance.new("Part")
+            p.Name=name
+            p.Anchored=true
+            p.CanCollide=false
+            p.CanTouch=false
+            p.CanQuery=false
+            p.CastShadow=false
+            p.Size=size*s
+            p.CFrame=cf
+            p.Color=color
+            p.Material=material
+            if round then p.Shape=Enum.PartType.Cylinder end
+            p.Parent=parent
+            return p
+        end
+        local function disc(name,cf,width,dia,color,material,parent)
+            return detail(name,cf,V(width,dia,dia),color,material,parent,true)
+        end
+        local function at(x,y,z)
+            return frame*CFrame.new(x*s,y*s,z*s)
+        end
+        local radius=if tier>=7 then .46 elseif tier>=5 then .39 else .305
+        for _,side in {-1,1} do
+            local function hub(d)
+                return at(-.51,1.02,side*d)*CFrame.Angles(0,-side*math.pi/2,0)
+            end
+            disc("Flywheel",hub(.474),.15,radius*2,dark,metal,skin)
+            disc("Rim",hub(.552),.046,radius*1.89,trim,metal,skin)
+            disc("Rotor",hub(.58),.028,radius*1.64,enamel,metal,skin)
+            disc("Flux",hub(.6),.022,radius*1.31,glow,neon,skin)
+            disc("Socket",hub(.615),.022,radius*1.12,dark,metal,skin)
+            detail("Crown",hub(.638)*CFrame.Angles(math.pi/4,0,0),V(.055,.73*radius,.73*radius),trim,metal,skin)
+            detail("Jewel",hub(.673)*CFrame.Angles(math.pi/4,0,0),V(.032,.49*radius,.49*radius),glow,neon,skin)
+            if tier>=5 then
+                for j=1,8 do
+                    local cf=hub(.604)*CFrame.Angles(j*math.pi/4,0,0)*CFrame.new(0,radius*.849*s,0)
+                    detail("Tooth",cf,V(.095,.116,.075),trim,metal,skin)
+                end
+            end
+            if tier>=6 then
+                local start= .8+tier*.105
+                local span=data.bit[1]/s-start-.47
+                local height=1.7+.094*tier
+                detail("PowerLine",at(start+span/2,height-.12,side*.339),V(span,.044,.021),glow,neon,skin)
+                if tier>=7 then
+                    detail("GiltRail",at(start+span/2,height-.224,side*.25),V(span,.069,.21),trim,metal,skin)
+                    for j=1,3 do
+                        local x=start+(data.bit[1]/s-start)*j/4
+                        local socket=at(x,height+.08,side*.38)*CFrame.Angles(0,0,math.pi/4)
+                        detail("Brace",socket,V(.29,.29,.063),trim,metal,skin)
+                        detail("Inlay",socket*CFrame.new(0,0,side*.04*s),V(.18,.18,.037),glow,neon,skin)
+                    end
+                end
+            end
+        end
+        local function collar(y)
+            return CFrame.new(axis+V(0,.05+s*y,0))*CFrame.Angles(0,0,math.pi/2)
+        end
+        local w=.64+tier*.035
+        local top=.94+.035*tier
+        local h=1.7+.094*tier
+        disc("CuttingBand",collar(top-.07),.05,w*.765,glow,neon,head)
+        disc("BitRim",collar(top-.2),.092,w*.775,trim,metal,head)
+        disc("DriveGlow",collar(h-.26),.044,w*1.124,glow,neon,skin)
+        if tier>=6 then
+            disc("DriveRim",collar(h+.2),.094,w*1.134,trim,metal,skin)
+            disc("DriveCap",collar(h+.564),.05,w*.59,glow,neon,skin)
+        end
+        if tier==8 then
+            for j=1,8 do
+                local cf=at(data.bit[1]/s,h,0)*CFrame.Angles(0,j*math.pi/4,0)*CFrame.new(0,0,.536*w*s)*CFrame.Angles(0,0,math.pi/4)
+                detail("Crown",cf,V(.242,.242,.097),trim,metal,skin)
+                detail("Gem",cf*CFrame.new(0,0,.06*s),V(.154,.154,.065),glow,neon,skin)
+            end
+        end
+    end
     -- Solid footing and engine, without a collision hull spanning the open pit.
     local foot=assert(model:FindFirstChild("Skid",true))
     foot.Anchored=true
