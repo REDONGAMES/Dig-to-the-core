@@ -137,7 +137,84 @@ cracks[adjacent]={parts={}}
 assert(neighbourMask(center)~=0 and edgeContact())
 eraseCrack(adjacent)
 assert(neighbourMask(center)==0 and not edgeContact())
-return {shovelCases=cases,damaged=total,sharedEdge=true,liquidExcluded=true}
+-- Keep the written occupancy between swings, so the test can continue
+-- striking the same stone after the adjacent soil has been removed.
+liquid=false
+resourceBySlot[2]="Terrain_Stone"
+local remaining,paid={},{}
+local seam=V(-224,-32,-226)
+local soilCell=V(-226,-34,-226)
+local rockCell=V(-222,-34,-226)
+local function position(region,x,y,z)
+    return region.CFrame.Position-region.Size*.5+V(x-.5,y-.5,z-.5)*4
+end
+function terrain:ReadVoxelChannels(region)
+    local size=region.Size/4
+    local solid,slots,water={},{},{}
+    for x=1,size.X do
+        solid[x],slots[x],water[x]={},{},{}
+        for y=1,size.Y do
+            solid[x][y],slots[x][y],water[x][y]={},{},table.create(size.Z,0)
+            for z=1,size.Z do
+                local pos=position(region,x,y,z)
+                local value=remaining[pos] or 0
+                solid[x][y][z]=value
+                slots[x][y][z]=if value==0 then 0 elseif pos==soilCell then 1 else 2
+            end
+        end
+    end
+    return {SolidOccupancy=solid,SolidMaterialIndex=slots,LiquidOccupancy=water}
+end
+function terrain:WriteVoxelChannels(region,_,data)
+    for x,plane in data.SolidOccupancy do
+        for y,row in plane do
+            for z,value in row do
+                local pos=position(region,x,y,z)
+                if remaining[pos] then remaining[pos]=value end
+            end
+        end
+    end
+end
+hud.BeginDig=function()
+    return function(key,amount)
+        paid[key]=(paid[key] or 0)+amount
+        return amount
+    end,noop
+end
+local mixed=0
+for _,id in {"Spade","LargeSpade","PowerSpade"} do
+    local tool=tools.tools[id]
+    local soilHits=tools.hits(tool,"Terrain_Soil",34,1)
+    local rockHits=tools.hits(tool,"Terrain_Stone",34,1)
+    assert(rockHits>soilHits)
+    for _,startOnSoil in {true,false} do
+        local mine=fresh()
+        remaining={[soilCell]=1,[rockCell]=1}
+        paid={}
+        for i=1,rockHits do
+            local dirt=startOnSoil and i<=soilHits
+            local hit={Position=seam+V(if dirt then -.2 else .2,0,0),Normal=n,
+                Material=if dirt then scale.Palette.Soil.material else scale.Palette.Stone.material}
+            local volume,_,_,_,_,_,_,packet=excavate(mine,hit,nil,tool,false,nil,1)
+            assert(#packet==(if i<=soilHits then 8 else 4))
+            assert(volume==(if i==soilHits or i==rockHits then 64 else 0))
+            assert(remaining[soilCell]==(if i<soilHits then 1 else 0))
+            assert(remaining[rockCell]==(if i<rockHits then 1 else 0))
+            assert((paid.Terrain_Soil or 0)==(if i<soilHits then 0 else 255))
+            assert((paid.Terrain_Stone or 0)==(if i<rockHits then 0 else 255))
+            if i<rockHits then
+                assert(math.abs(mine.wear.shovel[rockCell].progress-i/rockHits)<1e-7)
+            end
+            if i==soilHits then
+                assert(packet:byte(4)==0 and packet:byte(8)>0)
+            end
+        end
+        assert(next(mine.wear.shovel)==nil)
+        mixed+=1
+    end
+end
+assert(total==4)
+return {mixed=mixed,shovelCases=cases,damaged=total,sharedEdge=true,liquidExcluded=true}
 ]===]
 local result=require(m)
 m:Destroy()

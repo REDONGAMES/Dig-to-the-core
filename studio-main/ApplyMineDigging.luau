@@ -504,6 +504,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local nearest,progress,wet,broken=math.huge,0,false,false
     local wear=m.wear
     local shovel=marks~=nil and spec.row==1
+    local footprint=shovel and tools.shovelRadius(spec,hit.Material,scale.Palette.Soil.material)
     if shovel and not wear.shovel then wear.shovel={} end
     for x,plane in ipairs(occupancy) do
         for y,row in ipairs(plane) do
@@ -516,7 +517,8 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                     local key=if liquid then (if -point.Y<scale.LavaEnd then "Terrain_Lava" else "Terrain_Liquid")
                         else resourceBySlot[cells.SolidMaterialIndex[x][y][z]]
                     if not key then cleared=false continue end
-                    local radius=if liquid then spec.liquid or spec.rock elseif key=="Terrain_Soil" then spec.soil else spec.rock
+                    local radius=if liquid then spec.liquid or spec.rock elseif footprint then footprint
+                        elseif key=="Terrain_Soil" then spec.soil else spec.rock
                     local offset=point-center
                     local before=math.round(old*255)
                     local ticks,carry=before,0
@@ -537,11 +539,13 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                         if weight<=0 then continue end
                         -- The closest voxel is always a centre hit, even at grid corners.
                         if distance<=math.min(radius,math.sqrt(12)) then weight=1 end
-                        local damage=tools.damage(spec,key,-point.Y,level)
                         if shovel and not liquid then
-                            -- Keep fractional strike progress out of occupancy, inventory and saves.
-                            -- All cells inside the cut get one hit, even on the triangular rim.
-                            strikeProgress=math.min(1,(wear.shovel[point] or 0)+damage)
+                            -- Store wear by voxel and material. Soil breaking in this
+                            -- swing must not erase, finish or reset an adjacent stone.
+                            local previous=wear.shovel[point]
+                            local prior=if previous and previous.kind==key then previous.progress else 0
+                            local required=tools.hits(spec,key,-point.Y,level)
+                            strikeProgress=math.min(1,prior+1/required)
                             if strikeProgress>=1-1e-8 then
                                 strikeProgress=1
                                 ticks=before
@@ -549,7 +553,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                                 ticks=0
                             end
                         else
-                            ticks,carry=tools.wear(before,full,damage,weight,wear[point])
+                            ticks,carry=tools.wear(before,full,tools.damage(spec,key,-point.Y,level),weight,wear[point])
                         end
                     end
                     local removed=if ticks>0 then take(key,ticks,-point.Y,strikeProgress~=nil) else 0
@@ -557,7 +561,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                     local fraction=strikeProgress or math.clamp(1-(before-removed-carry)/full,0,1)
                     if removed==ticks then
                         if strikeProgress and ticks==0 then
-                            wear.shovel[point]=strikeProgress
+                            wear.shovel[point]={kind=key,progress=strikeProgress}
                         else
                             wear[point]=if carry>1e-8 then carry else nil
                         end
@@ -2287,7 +2291,8 @@ local function trace(hit,spec,whole)
     local facets=workspace:FindFirstChild("MineFacets")
     local query=facets and facets:FindFirstChild("CutEdges")
     if not query then hide() return end
-    local edges=query:Invoke(hit.Position,hit.Normal,spec.soil,spec.rock,whole)
+    local radius=catalog.shovelRadius(spec,hit.Material,scale.Palette.Soil.material)
+    local edges=query:Invoke(hit.Position,hit.Normal,radius or spec.soil,radius or spec.rock,whole,spec.row==1)
     local used=0
     for i=1,#edges,2 do
         local a,b=edges[i],edges[i+1]

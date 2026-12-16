@@ -93,7 +93,7 @@ local shop={
  },
  tools={
   Master={name="마스터 곡괭이",cost=0,soil=4.5,rock=4.5,interval=.4},
-  Spade={name="일반 삽",cost=0,soil=6,rock=3},
+  Spade={name="일반 삽",cost=0,soil=3,rock=2.5},
   LargeSpade={name="큰 삽",cost=300,soil=7,rock=3.4},
   PowerSpade={name="강화 삽",cost=2000,soil=8,rock=4},
   Pick={name="플린트 곡괭이",model=1,cost=8000,soil=3.6,rock=4.2,liquid=3},
@@ -262,6 +262,12 @@ function shop.hits(item,key,depth,level)
  end
  local minimum=if row==1 and key~="Terrain_Liquid" and key~="Terrain_Lava" then 2 else 1
  return math.max(minimum,math.ceil(hits/boost(level)-1e-9))
+end
+-- A shovel swing has one footprint. The material of each affected
+-- voxel determines its own resistance, never eligibility for the swing.
+function shop.shovelRadius(item,material,soil)
+ if item.row~=1 or not material or material==Enum.Material.Water then return nil end
+ return if material==soil then item.soil else item.rock
 end
 function shop.damage(item,key,depth,level)
  return 1/shop.hits(item,key,depth,level)
