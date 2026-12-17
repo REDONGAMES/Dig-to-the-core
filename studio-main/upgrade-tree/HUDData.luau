@@ -279,11 +279,32 @@ function api.ResumePosition(pl,plot,loaded)
  return false
 end
 
+local book=require(script.Parent.RewardBook)
+local function settleLobby(data,join,uid)
+ local direct=join.SourceGameId==10786765218 and join.SourcePlaceId==85006610134536
+ local relay=join.SourceGameId==10785962084 and join.SourcePlaceId==101836088541822
+ if not direct and not relay then return end
+ local transfer=join.TeleportData
+ local r=type(transfer)=="table" and transfer.AurumGift1
+ if type(r)~="table" or r.uid~=uid or not integer(r.days) or r.days>book.day() or type(r.club)~="boolean" then return end
+ local before=data.GiftDays or 0
+ local after=math.max(before,r.days)
+ local club=data.GiftClub or r.club
+ local a,b=book.total(before,data.GiftClub)
+ local c,g=book.total(after,club)
+ if c==a and g==b then return end
+ local balance=cash.add(data.Coins,c-a)
+ local lifetime=cash.add(data.LifetimeCoins or data.Coins,c-a)
+ if not cash.valid(balance) or not integer(data.Gems+g-b) then return end
+ data.Coins=balance data.Gems+=g-b data.LifetimeCoins=lifetime
+ data.GiftDays=after data.GiftClub=club
+end
 local function trackCoins(pl,amount)
  local profile=profiles[pl]
  if not profile or amount==0 then return end
  local home=profile.home
  home.LifetimeCoins=cash.add(home.LifetimeCoins or home.Coins,amount)
+ pl:SetAttribute("LifetimeCoins",home.LifetimeCoins)
 end
 function api.load(pl)
  if closing or profiles[pl] or loading[pl] then return end
@@ -328,7 +349,10 @@ function api.load(pl)
  restoreSlots(data.Tools,pl)
  data.TerrainRemainder=data.TerrainRemainder or {}
  data.BestDepth=data.BestDepth or 0
+ settleLobby(data,pl:GetJoinData(),pl.UserId)
  data.LifetimeCoins=data.LifetimeCoins or data.Coins
+ pl:SetAttribute("LifetimeCoins",data.LifetimeCoins)
+ pl:SetAttribute("RebirthCount",data.Rebirth or data.Rebirths or 0)
  if game:GetService("RunService"):IsStudio() and (not persistent or not session) and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
   for id in pets do data.Pets[id]=true end
   for _,id in relics do data.Relics[id]=true end
