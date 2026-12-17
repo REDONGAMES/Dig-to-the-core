@@ -1908,7 +1908,7 @@ local function setLiquidView(kind)
     waterKind=kind
     if kind then
         waterDefaults=waterDefaults or {terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed}
-        terrain.WaterColor=Color3.fromHex(if kind=="Lava" then "ED4613" else scale.Palette[kind].hex)
+        terrain.WaterColor=Color3.fromHex(if kind=="Lava" then "CC3911" else scale.Palette[kind].hex)
         terrain.WaterTransparency=if kind=="Lava" then 0 else .39
         terrain.WaterReflectance=if kind=="Lava" then 0 else .15
         terrain.WaterWaveSize=if kind=="Lava" then .05 else .20
@@ -1921,12 +1921,13 @@ end
 -- Bright Blender magma follows exposed water. The terrain owns collision and heat.
 do
     local samples={}
-    local width,period=5.8,8
+    local width,period,step=5.8,8,2.4
     -- Radial fade follows the visible window as the tiled image scrolls.
     local fade=NumberSequence.new({
         NumberSequenceKeypoint.new(0,0),
-        NumberSequenceKeypoint.new(.42,0),
-        NumberSequenceKeypoint.new(.76,.53),
+        NumberSequenceKeypoint.new(.28,0),
+        NumberSequenceKeypoint.new(.68,.54),
+        NumberSequenceKeypoint.new(.92,.96),
         NumberSequenceKeypoint.new(1,1),
     })
     local params=RaycastParams.new()
@@ -1950,17 +1951,17 @@ do
         gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
         gui.CanvasSize=Vector2.new(192,192)
         gui.LightInfluence=0
-        gui.Brightness=1.26
+        gui.Brightness=.98
         gui.ClipsDescendants=true
         local tex=Instance.new("ImageLabel",gui)
         tex.BackgroundTransparency=1
         tex.Image="rbxassetid://73926253540505"
         tex.ScaleType=Enum.ScaleType.Tile
-        tex.ImageTransparency=.055
+        tex.ImageTransparency=.08
         tex.Size=UDim2.fromScale(4,4)
         local mask=Instance.new("UIGradient",tex)
         mask.Type=Enum.GradientType.Radial
-        mask.Scale=.169
+        mask.Scale=.173
         mask.Transparency=fade
         return {p=p,tex=tex,mask=mask}
     end
@@ -1968,42 +1969,46 @@ do
         local used=0
         local closest,dist=nil,math.huge
         if root and waterKind=="Lava" then
-            local center=(root.Position/2.8+Vector3.one*.5):Floor()*2.8
+            local center=(root.Position/step+Vector3.one*.5):Floor()*step
             local function scan(n,up,w,h)
                 local right=up:Cross(-n)
                 for i=-w,w do
                     for j=-h,h do
-                        local from=center+(right*i+up*j)*2.8+n*16
+                        local from=center+(right*i+up*j)*step+n*16
                         local hit=workspace:Raycast(from,-n*32,params)
                         if not hit or hit.Material~=Enum.Material.Water then
                             hit=workspace:Raycast(from-n*16,-n*16,params)
                         end
-                        if not hit or hit.Material~=Enum.Material.Water or hit.Normal:Dot(n)<.58
+                        if not hit or hit.Material~=Enum.Material.Water or hit.Normal:Dot(n)<.46
                             or -hit.Position.Y<scale.LavaStart-3 or -hit.Position.Y>scale.LavaEnd+3 then continue end
                         used+=1
                         local s=samples[used] or make()
                         samples[used]=s
                         local pos=hit.Position
                         local normal=hit.Normal
-                        local r=normal:Cross(up).Unit
+                        -- Project a continuous downhill texture coordinate onto each tangent plane.
+                        local vertical=Vector3.yAxis*(2/3)-(if n.Y==1 then Vector3.zAxis else n)
+                        local tangent=vertical-normal*normal:Dot(vertical)
+                        local projected=tangent.Magnitude
+                        local axis=if projected>.35 and tangent:Dot(up)>.08 then tangent.Unit else up
+                        local r=normal:Cross(axis).Unit
                         s.cf=CFrame.fromMatrix(pos,r,r:Cross(normal),-normal)
-                        s.u=pos:Dot(right)
-                        s.v=pos:Dot(up)
+                        local anchor=pos+normal*.39
+                        s.u=anchor:Dot(right)
+                        s.v=anchor:Dot(vertical)
                         local d=(pos-root.Position).Magnitude
                         if d<dist then closest,dist=s,d end
-                        s.flat=n.Y==1
-                        if s.flat then s.v+=pos.Y*(2/3) else s.v-=pos:Dot(n)*1.5 end
-                        s.height=if s.flat then period else 12
-                        local slope=1/math.max(.68,normal:Dot(n))
+                        local slope=1/math.max(.82,normal:Dot(n))
+                        s.height=period/(math.clamp(projected,.64,1.2)*slope)
                         s.p.Size=Vector3.new(width,width*slope,.01)
                         s.tex.TileSize=UDim2.fromOffset(192*period/width,192*s.height/width)
                         s.p.Parent=workspace
                     end
                 end
             end
-            scan(Vector3.yAxis,-Vector3.zAxis,6,6)
+            scan(Vector3.yAxis,-Vector3.zAxis,7,7)
             for _,n in {Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis} do
-                scan(n,Vector3.yAxis,5,4)
+                scan(n,Vector3.yAxis,6,5)
             end
         end
         for i=#samples,used+1,-1 do samples[i].p:Destroy() samples[i]=nil end
@@ -2014,7 +2019,7 @@ do
             emitter.Name="MagmaGlow"
             light.Parent=emitter
             emitter.Position=s.cf:PointToObjectSpace(closest.cf.Position+closest.cf.LookVector*1.8)
-            light.Brightness=3.25
+            light.Brightness=2.95
             light.Color=Color3.fromRGB(255,87,23)
             light.Range=19
         end
@@ -2031,13 +2036,13 @@ do
             rescan=t+(if #samples==0 then .65 else .32)
         end
         for _,s in samples do
-            local flow=t*(if s.flat then .55 else .825)
+            local flow=t*.55
             local wave=math.sin(s.u*.47+(s.v+flow)*.52)
             local u=((-s.u-width/2)%period)/width
-            local v=((-s.v-flow-width/2)%s.height)/width
+            local v=(((-s.v-flow)*s.height/period-width/2)%s.height)/width
             s.tex.Position=UDim2.fromScale(-u,-v)
             s.mask.Offset=Vector2.new((u+.5)/4-.5,(v+.5)/4-.5)
-            s.p.CFrame=s.cf*CFrame.new(0,0,-.34-.025*wave)
+            s.p.CFrame=s.cf*CFrame.new(0,0,-.39-.018*wave)
         end
     end)
 end
