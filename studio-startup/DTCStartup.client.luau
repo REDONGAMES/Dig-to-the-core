@@ -42,17 +42,27 @@ local function label(str,x,y,w,h)
     o.Text = str
     return o
 end
-local assets = {Panorama="rbxassetid://137364254593750",EarthHD="rbxassetid://135097344945749",MinerHD="rbxassetid://86895524024807",Ink4="rbxassetid://129506973180202",Ink1="rbxassetid://89482230953252",Ink0="rbxassetid://107884225442999",Alloy0="rbxassetid://74689593034707",Ink3="rbxassetid://96390656359027",Ink2="rbxassetid://87472206659266",Alloy1="rbxassetid://117570968796424"}
+local assets = {Panorama="rbxassetid://137364254593750",EarthHD="rbxassetid://135097344945749",MinerHD="rbxassetid://86895524024807",Ink4="rbxassetid://129506973180202",Ink0="rbxassetid://107884225442999",Alloy0="rbxassetid://74689593034707",Alloy1="rbxassetid://117570968796424"}
+local studio = game:GetService("RunService"):IsStudio()
+local function preloadImages()
+    local complete = false
+    task.spawn(function()
+        local probes = {}
+        for name,id in assets do
+            if studio or lobby or name=="Panorama" or name=="EarthHD" or name=="MinerHD" then
+                local probe = Instance.new("ImageLabel")
+                probe.Image = id
+                table.insert(probes,probe)
+            end
+        end
+        pcall(function() game.ContentProvider:PreloadAsync(probes) end)
+        for _,probe in probes do probe:Destroy() end
+        complete = true
+    end)
+    local deadline = os.clock()+5
+    while not complete and os.clock()<deadline do step:Wait() end
+end
 local function image(name)
-    if game:GetService("RunService"):IsStudio() then
-        local path = "rbxasset://textures/DTCBoot/"..name..".png"
-        local probe = Instance.new("ImageLabel")
-        probe.Image = path
-        local ready = false
-        pcall(function() game.ContentProvider:PreloadAsync({probe},function(_,status) ready = status==Enum.AssetFetchStatus.Success end) end)
-        probe:Destroy()
-        if ready then return Content.fromUri(path) end
-    end
     return Content.fromUri(assets[name])
 end
 local function paint(content,x,y,w,h)
@@ -63,10 +73,10 @@ end
 local function clamp(x) return math.clamp(x,0,1) end
 local function intro()
     local untilTime = os.clock()+3
-    while player:GetAttribute("DTCFromMine")==nil and os.clock()<untilTime do step:Wait() end
+    while not studio and player:GetAttribute("DTCFromMine")==nil and os.clock()<untilTime do step:Wait() end
     local seen = false
     pcall(function() seen = tp:GetTeleportSetting("DTCWingSeen") end)
-    if player:GetAttribute("DTCFromMine") or seen then return end
+    if not studio and (player:GetAttribute("DTCFromMine") or seen) then return end
     local shield=item("Frame",gui,0,0,1280,720)
     shield.Name="StartBlack"
     shield.ZIndex=99
@@ -206,10 +216,11 @@ local function start()
     end
     gui.Parent = pg
     game:GetService("ReplicatedFirst"):RemoveDefaultLoadingScreen()
+    preloadImages()
     local bg = image("Panorama")
     local titleHD = image("EarthHD")
     local sprites = image("MinerHD")
-    if lobby then intro() end
+    if lobby or studio then intro() end
     local walls = item("ImageLabel",cover,0,0,1280,720)
     walls.ImageContent = bg
     walls.ScaleType = Enum.ScaleType.Stretch
@@ -279,7 +290,8 @@ local function start()
 end
 local ok,err = xpcall(start,debug.traceback)
 if guard then guard:Disconnect() end
-if wasEnabled and not player:GetAttribute("Site") then
+-- FirstHUD owns inventory in the mine.
+if lobby and wasEnabled and not player:GetAttribute("Site") then
     pcall(function() starter:SetCoreGuiEnabled(backpack,true) end)
 end
 gui:Destroy()
