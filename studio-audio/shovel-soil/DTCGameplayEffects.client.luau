@@ -35,10 +35,9 @@ end
 musicService.ChildAdded:Connect(function(s) task.defer(balanceMusic,s) end)
 for _,s in musicService:GetChildren() do balanceMusic(s) end
 
-local shovelSound
-local function isShovelSoil(ch,id,kind)
+local soilSound
+local function isLocalSoil(ch,kind)
  return kind=="Soil" and ch~=nil and ch==players.LocalPlayer.Character
-  and (id=="Spade" or id=="LargeSpade" or id=="PowerSpade")
 end
 local sakId=script:GetAttribute("SakAudioId")
 if game.PlaceId==101836088541822 and (studio or (tonumber(sakId) or 0)>0) then
@@ -46,17 +45,49 @@ if game.PlaceId==101836088541822 and (studio or (tonumber(sakId) or 0)>0) then
  sound.Name="DTC_Sak"
  sound.SoundId=if (tonumber(sakId) or 0)>0 then "rbxassetid://"..sakId else "rbxasset://sounds/DTCEffects/DTC_Sak.ogg"
  sound.Parent=musicService
- shovelSound=sound
- local function impact(ch,id,_,_,_,_,_,_,_,kind)
-  if not isShovelSoil(ch,id,kind) then return end
-  sound.Volume=0.8*(musicService:GetAttribute("MineGainEffects") or 1)
-  sound.TimePosition=0
-  sound:Play()
- end
- game.ReplicatedStorage:WaitForChild("Dig19200").OnClientEvent:Connect(impact)
- script.Destroying:Once(function() sound:Destroy() end)
+ soilSound=sound
 end
-
+local drillId=tonumber(script:GetAttribute("DrillSoilAudioId")) or 0
+local drillPool={}
+local cursor,lastBrush=0,-1
+if game.PlaceId==101836088541822 and (studio or drillId>0) then
+ for i=1,5 do
+  local s=Instance.new("Sound")
+  s.Name="DTC_DrillSoil"..i
+  s.SoundId=if drillId>0 then "rbxassetid://"..drillId else "rbxasset://sounds/DTCEffects/DTC_DrillSoil.ogg"
+  s.Parent=musicService
+  drillPool[i]=s
+ end
+end
+local function soilAudioReady()
+ return drillPool[1] ~= nil and drillPool[1].IsLoaded
+end
+local function impact(ch,id,_,_,_,_,_,_,_,kind)
+ if not isLocalSoil(ch,kind) then return end
+ local gain=musicService:GetAttribute("MineGainEffects") or 1
+ if soilAudioReady() then
+  cursor=cursor%#drillPool+1
+  local sound=drillPool[cursor]
+  local now=os.clock()
+  local brush=now-lastBrush>=.205
+  if brush then lastBrush=now end
+  sound.PlaybackSpeed=.89+math.random()*.18
+  sound.Volume=gain*(brush and .72 or .135)
+  sound:Stop()
+  sound:Play()
+ elseif soilSound then
+  soilSound.Volume=.8*gain
+  soilSound:Stop()
+  soilSound:Play()
+ end
+end
+if soilSound or drillPool[1] then
+ game.ReplicatedStorage:WaitForChild("Dig19200").OnClientEvent:Connect(impact)
+ script.Destroying:Once(function()
+  if soilSound then soilSound:Destroy() end
+  for _,s in drillPool do s:Destroy() end
+ end)
+end
 
 local remoteIds={} -- approved audio IDs by filename stem for published places
 if not studio and not next(remoteIds) then return end
@@ -369,7 +400,7 @@ if mine then
   elseif (progress or 0)<.28 then action,n="Light",3
   elseif (progress or 0)>.76 then action,n="Heavy",3 end
   if kind=="Soil" then
-   if shovelSound and shovelSound.IsLoaded and isShovelSoil(ch,id,kind) then return end
+   if isLocalSoil(ch,kind) and (soilAudioReady() or (soilSound and soilSound.IsLoaded)) then return end
    local soilAction=if broken then "Break" elseif action=="Heavy" then "Heavy" elseif action=="Light" then "Light" else "Hit"
    local count=if soilAction=="Break" then 4 elseif soilAction=="Hit" then 5 else 3
    cue(take("Soil",soilAction,count),broken and .38 or .32,pos,60)
