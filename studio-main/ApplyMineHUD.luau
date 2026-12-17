@@ -2944,7 +2944,7 @@ local function depthGauge()
 end
 local recipes=require(game.ReplicatedStorage:WaitForChild("RelicRecipes"))
 local chosen={}
-local function workshop(a,bw,tab,list,ink,accent,paper,shade,white,raised)
+local function relicWorkshop(a,bw,tab,list,ink,accent,paper,shade,white,raised)
  local count=#list-2
  local first,final=list[count+1],list[count+2]
  local done=seen[final[1]]==true
@@ -3137,7 +3137,7 @@ local function book()
   end
   text(b,name,0,0,W,selected and 39 or 31,portrait and 14 or 17,ink)
  end
- if not isPet then workshop(a,bw,tab,list,ink,accent,paper,shade,white,raised) return end
+ if not isPet then relicWorkshop(a,bw,tab,list,ink,accent,paper,shade,white,raised) return end
  local styles={"Original","Shiny","Golden","Core"}
  local sw=(bw-38)/4
  for i,style in ipairs(styles) do
@@ -3981,7 +3981,6 @@ local function hydrate()
  petLab.data=d
  equipment=d.Tools
  myRigLevel=d.RigLevel or 1
- if equipment then prepareOffers(equipment) end
  local before=ores
  coins=d.Coins gems=d.Gems tier=d.Bag ores=d.Ores seen=d.Relics owned=d.Pets
  usedSlots=0
@@ -4001,6 +4000,7 @@ local function hydrate()
   end
  end
  hydrated=true
+ if equipment then task.defer(prepareOffers,equipment) end
 end
 game:GetService("RunService").Heartbeat:Connect(function()
  if not activeCounter then return end
