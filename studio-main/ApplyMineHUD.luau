@@ -271,12 +271,18 @@ function shop.radius(spec,pl)
  out.rangeBonus=range
  return out
 end
+shop.speedPrices={50000,5000000,500000000,50000000000,5000000000000}
+function shop.speedPercent(tier)
+ return math.clamp(tier or 0,0,#shop.speedPrices)*2
+end
 function shop.interval(id,level,pl)
  local item=shop.tools[id]
  local seconds=item.interval/boost(level)/(if item.row then shop.effects(pl).speed else 1)
- if item.row==1 then return math.max(seconds,1/3) end
- if item.row==2 then return math.max(seconds,1/4) end
- return seconds
+ if not item.row then return seconds end
+ if item.row==1 then seconds=math.max(seconds,1/3) end
+ if item.row==2 then seconds=math.max(seconds,1/4) end
+ local tier=pl and pl.GetAttribute and pl:GetAttribute("MiningSpeedTier")
+ return seconds/(1+shop.speedPercent(if type(tier)=="number" then tier else 0)/100)
 end
 function shop.power(item,level)
  return (item.power or 1)*boost(level)
@@ -1178,6 +1184,7 @@ local function validTools(tools)
  return true
 end
 local function valid(d)
+ if type(d)=="table" and d.SpeedTier~=nil and (not integer(d.SpeedTier) or d.SpeedTier>#shop.speedPrices) then return false end
  if type(d)=="table" then
   if d.CoolerTier~=nil and (not integer(d.CoolerTier) or d.CoolerTier<1 or d.CoolerTier>5) then return false end
   if d.RigRotation~=nil and not integer(d.RigRotation) then return false end
@@ -1220,6 +1227,7 @@ local function sync(pl)
  local active=profiles[s.host or pl]
  local mask=shop.relicMask(Archive,active and active.mine)
  pl:SetAttribute("PlotRelicMask",mask)
+ pl:SetAttribute("MiningSpeedTier",d.SpeedTier or 0)
  d=table.clone(d)
  d.PlotRelicMask=mask
  d.PetOwner=(s.host or pl).UserId
@@ -1527,6 +1535,17 @@ function api.UpgradeRig(pl,expected)
 end
 function api.ToolAction(pl,op,id,expected)
  local d=get(pl)
+ if op=="speedUpgrade" then
+  if not d or api.Host(pl).UserId~=id then return "현재 부지에서 다시 시도해 주세요." end
+  local tier=d.SpeedTier or 0
+  local price=shop.speedPrices[tier+1]
+  if not price or tier~=expected then return "현재 강화 단계를 확인해 주세요." end
+  if cash.less(d.Coins,price) then return cash.format(cash.sub(price,d.Coins)).." 코인이 더 필요해요." end
+  d.Coins=cash.sub(d.Coins,price)
+  d.SpeedTier=tier+1
+  sync(pl)
+  return "전체 장비 타격 속도 +"..shop.speedPercent(d.SpeedTier).."% 강화 완료"
+ end
  if not d or type(id)~="string" or not shop.tools[id] then return end
  if id=="Master" and (not api.IsMineAdmin(pl) or op=="toolUpgrade") then return end
  local gear=d.Tools
@@ -2075,7 +2094,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
   end
   local result=api.UpgradeRig(pl,expected)
   remote:FireClient(pl,"workshopResult",result or "시추기 단계가 바뀌었어요. 다시 확인해 주세요.")
- elseif op=="toolBuy" or op=="toolEquip" or op=="toolUpgrade" or op=="bagUpgrade" then
+ elseif op=="toolBuy" or op=="toolEquip" or op=="toolUpgrade" or op=="bagUpgrade" or op=="speedUpgrade" then
   if not currentCounter(pl,workshops[pl]) then return end
   local message=api.ToolAction(pl,op,id,expected)
   if message then remote:FireClient(pl,"workshopResult",message) end
@@ -3363,7 +3382,7 @@ local function workshopPanel()
  local lv=gear.levels[id]
  local spec=shop.tools[id]
  local ink,white,teal,gold="172E4F","FFFFFF","107D76","FFCC46"
- local W,H=578,449
+ local W,H=578,if workshopTab==1 then 515 else 449
  local z=math.min(1.39,(w-18)/W,(h-18)/H)
  local a=btn(canvas,"Dialog",math.floor((w-W*z)/2),math.floor((h-H*z)/2),W,H,function()end)
  a.ZIndex=6
@@ -3451,7 +3470,12 @@ local function workshopPanel()
   label(unlimited() and "관리자 무제한 가방" or "가방 용량",40,322,249,26,17)
   label(unlimited() and "용량 제한 없음" or capacity().."칸"..(price and "  →  "..shop.capacity(tier+1,me).."칸" or ""),40,350,228,26,15,teal)
   action("UpgradeBag",price and "확장   "..cash.format(price).." 코인" or "최대 용량",309,334,227,price and "bagUpgrade",id,tier,price)
-  hint="보유 장비를 선택하면 장착되고 강화할 수 있어요."
+  local rank=petLab.data.SpeedTier or 0
+  local fee=shop.speedPrices[rank+1]
+  rect(a,20,401,538,58,"DDF6F0",12)
+  label("전체 장비 타격 속도  +"..shop.speedPercent(rank).."%"..(fee and " → +"..shop.speedPercent(rank+1).."%" or ""),40,415,259,28,16,teal)
+  action("UpgradeSpeed",fee and "강화   "..cash.format(fee).." 코인" or "최대 강화",309,410,227,fee and "speedUpgrade",petLab.data.RigOwner,rank,fee)
+  hint="전체 장비 강화는 이 부지에서 내 일반 장비에 적용돼요."
  elseif workshopTab==2 then
   for row,track in ipairs(shop.tracks) do
    local offer=shop.offer(gear.levels,row)
@@ -3534,7 +3558,7 @@ local function workshopPanel()
   end
   hint="이미 파낸 땅과 최대 굴착 기록은 유지돼요."
  end
- local note=text(a,feedback or hint,18,398,542,29,14,feedback and "12588A" or "536E85")
+ local note=text(a,feedback or hint,18,H-51,542,29,14,feedback and "12588A" or "536E85")
  note.Name="WorkshopNotice"
 end
 
