@@ -49,6 +49,37 @@ for _,layer in require(shared.MineScale).Palette do
     variant.ColorMap=""
     variant.Parent=materials
 end
+stage(shared,"ModuleScript","MineSimple14",[===[-- Simple14 PNGs, ordered by depth. Preserve the actual material in mixed seams.
+local bands={
+    {kind="Soil",top=0,image="rbxassetid://82543392294795",name="DTC_Simple14_01"},
+    {kind="Soil",top=150,image="rbxassetid://88207316884030",name="DTC_Simple14_02"},
+    {kind="Stone",top=300,image="rbxassetid://91244385346025",name="DTC_Simple14_03"},
+    {kind="Stone",top=950,image="rbxassetid://82520080275765",name="DTC_Simple14_04"},
+    {kind="Stone",top=2250,image="rbxassetid://90249467380921",name="DTC_Simple14_05"},
+    {kind="Upper",top=2500,image="rbxassetid://123673867576538",name="DTC_Simple14_06"},
+    {kind="Upper",top=5000,image="rbxassetid://119496244347557",name="DTC_Simple14_07"},
+    {kind="Lower",top=7250,image="rbxassetid://139672792967566",name="DTC_Simple14_08"},
+    {kind="Lower",top=9700,image="rbxassetid://107055241106127",name="DTC_Simple14_09"},
+    {kind="Lower",top=11700,image="rbxassetid://106070329436656",name="DTC_Simple14_10"},
+    {kind="Liquid",top=12000,image="rbxassetid://85459899177815",name="DTC_Simple14_11"},
+    {kind="Liquid",top=14900,image="rbxassetid://115221912871198",name="DTC_Simple14_12"},
+    {kind="Iron",top=16000,image="rbxassetid://133342600839333",name="DTC_Simple14_13"},
+    {kind="Iron",top=18200,image="rbxassetid://99806583533965",name="DTC_Simple14_14"},
+}
+return bands]===])
+table.insert(pending,function()
+    local materials=game:GetService("MaterialService")
+    for _,band in require(shared.MineSimple14:Clone()) do
+        local layer=require(shared.MineScale).Palette[band.kind]
+        if layer.liquid then continue end
+        local v=materials:FindFirstChild(band.name) or Instance.new("MaterialVariant")
+        v.Name=band.name
+        v.BaseMaterial=layer.material
+        v.ColorMap=band.image
+        v.StudsPerTile=12
+        v.Parent=materials
+    end
+end)
 -- Already uploaded from assets/tools/DTC_ToolKit.glb. Restore on fresh places
 -- without uploading again. The original per-piece colours are encoded in names.
 local function ensureToolKit()
@@ -183,18 +214,26 @@ end
 
 local deposits = require(script:WaitForChild("DepositLayout"))
 -- Keep the palette local to this mine, without recoloring the surface map.
-local slots={}
+local slots,resourceBySlot={},{}
 local slot=23
-for _,layer in ipairs({scale.Palette.Soil,scale.Palette.Stone,scale.Palette.Upper,scale.Palette.Lower,scale.Palette.Iron}) do
-    if not layer.liquid then
-        while slot<=62 and terrain:GetMaterialSlot(slot) do slot+=1 end
-        assert(slot<=62,"No free terrain material slot")
-        -- Keep material identities for mining. The triangular skin supplies the detail.
-        local variant=game:GetService("MaterialService"):FindFirstChild("MineFlat_"..layer.material.Name)
-        terrain:SetMaterialSlot(slot,layer.material,variant and variant.Name or "",Color3.fromHex(layer.hex))
-        slots[layer]=slot
-        slot+=1
+for _,band in require(game.ReplicatedStorage:WaitForChild("MineSimple14")) do
+    local layer=scale.Palette[band.kind]
+    if layer.liquid then continue end
+    while slot<=62 and terrain:GetMaterialSlot(slot) do slot+=1 end
+    assert(slot<=62,"No free terrain material slot")
+    terrain:SetMaterialSlot(slot,layer.material,band.name,Color3.new(1,1,1))
+    slots[layer]=slots[layer] or {}
+    table.insert(slots[layer],{top=band.top,slot=slot})
+    resourceBySlot[slot]="Terrain_"..band.kind
+    slot+=1
+end
+local function bandSlot(layer,depth)
+    local list=slots[layer]
+    if not list then return 0 end
+    for i=#list,2,-1 do
+        if depth>=list[i].top then return list[i].slot end
     end
+    return list[1].slot
 end
 
 local geology=require(script:WaitForChild("Geology"))
@@ -226,14 +265,14 @@ local function fillSection(m,top,height)
             -- Roblox voxel rows run from the bottom towards the surface.
             local depth=top+height-4*y
             local layer,sample=layers[y],samples[y]
-            local row=table.create(width,slots[layer] or 0)
+            local row=table.create(width,bandSlot(layer,depth+2))
             local density=table.create(width,layer.liquid and 0 or (depth==0 and .5 or 1))
             local liquid=table.create(width,layer.liquid and 1 or 0)
             if sample then
                 local dx=4*x-radius-2
                 for z=1,width do
                     local material=sample(dx,4*z-radius-2)
-                    row[z]=slots[material] or 0
+                    row[z]=bandSlot(material,depth+2)
                     density[z]=material.liquid and 0 or 1
                     liquid[z]=material.liquid and 1 or 0
                 end
@@ -464,10 +503,7 @@ task.spawn(function()
     end
 end)
 
-local resourceBySlot={}
-for kind,layer in scale.Palette do
-    if slots[layer] then resourceBySlot[slots[layer]]="Terrain_"..kind end
-end
+-- All visual sublayers share their original resource key.
 
 local tools=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
 local bagNotice={}
@@ -1902,13 +1938,14 @@ game:GetService("RunService").PreSimulation:Connect(function(dt)
 end)
 
 -- Roblox has one water shader. Keep its map settings outside underground liquid zones.
+local simple14=require(game.ReplicatedStorage:WaitForChild("MineSimple14"))
 local waterDefaults,waterKind
 local function setLiquidView(kind)
     if kind==waterKind then return end
     waterKind=kind
     if kind then
         waterDefaults=waterDefaults or {terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed}
-        terrain.WaterColor=Color3.fromHex(if kind=="Lava" then "CC3911" else scale.Palette[kind].hex)
+        terrain.WaterColor=Color3.fromHex(if kind=="Lava" then "CC3911" elseif kind=="DenseIron" then "CE4623" else scale.Palette[kind].hex)
         terrain.WaterTransparency=if kind=="Lava" then 0 else .39
         terrain.WaterReflectance=if kind=="Lava" then 0 else .15
         terrain.WaterWaveSize=if kind=="Lava" then .05 else .20
@@ -1968,7 +2005,10 @@ do
     local function sample(root)
         local used=0
         local closest,dist=nil,math.huge
-        if root and waterKind=="Lava" then
+        if root and waterKind then
+            local lava=waterKind=="Lava"
+            local top=if lava then scale.LavaStart else scale.Layers[2].bottom-scale.BlendWidth
+            local bottom=if lava then scale.LavaEnd else scale.Layers[3].bottom+scale.BlendWidth
             local center=(root.Position/step+Vector3.one*.5):Floor()*step
             local function scan(n,up,w,h)
                 local right=up:Cross(-n)
@@ -1980,7 +2020,7 @@ do
                             hit=workspace:Raycast(from-n*16,-n*16,params)
                         end
                         if not hit or hit.Material~=Enum.Material.Water or hit.Normal:Dot(n)<.46
-                            or -hit.Position.Y<scale.LavaStart-3 or -hit.Position.Y>scale.LavaEnd+3 then continue end
+                            or -hit.Position.Y<top-3 or -hit.Position.Y>bottom+3 then continue end
                         used+=1
                         local s=samples[used] or make()
                         samples[used]=s
@@ -2002,6 +2042,10 @@ do
                         s.height=period/(math.clamp(projected,.64,1.2)*slope)
                         s.p.Size=Vector3.new(width,width*slope,.01)
                         s.tex.TileSize=UDim2.fromOffset(192*period/width,192*s.height/width)
+                        local iron=if -pos.Y>=simple14[12].top then simple14[12] else simple14[11]
+                        s.tex.Image=if lava then "rbxassetid://73926253540505" else iron.image
+                        s.tex.ImageTransparency=if lava then .08 else .62
+                        s.p.Name=if lava then "MoltenLava" else "MoltenIron"
                         s.p.Parent=workspace
                     end
                 end
@@ -2019,18 +2063,18 @@ do
             emitter.Name="MagmaGlow"
             light.Parent=emitter
             emitter.Position=s.cf:PointToObjectSpace(closest.cf.Position+closest.cf.LookVector*1.8)
-            light.Brightness=2.95
+            light.Brightness=if waterKind=="Lava" then 2.95 else 1.35
             light.Color=Color3.fromRGB(255,87,23)
             light.Range=19
         end
     end
     local frame,rescan=0,0
     game:GetService("RunService").Heartbeat:Connect(function()
-        if waterKind~="Lava" and #samples==0 then return end
+        if not waterKind and #samples==0 then return end
         local t=os.clock()
         if t<frame then return end
         frame=t+.065
-        if t>=rescan or waterKind~="Lava" then
+        if t>=rescan or not waterKind then
             local ch=player.Character
             sample(ch and ch:FindFirstChild("HumanoidRootPart"))
             rescan=t+(if #samples==0 then .65 else .32)
@@ -2853,7 +2897,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
     local water
     if gui.Enabled then
         if depth>=scale.LavaStart-100 and depth<scale.LavaEnd+100 then water="Lava"
-        elseif depth>=scale.Layers[2].bottom-scale.BlendWidth-100 and depth<=scale.Layers[3].bottom+scale.BlendWidth+100 then water="Liquid" end
+        elseif depth>=scale.Layers[2].bottom-scale.BlendWidth-100 and depth<=scale.Layers[3].bottom+scale.BlendWidth+100 then water=if depth>=simple14[12].top then "DenseIron" else "Liquid" end
     end
     setLiquidView(water)
     local finish=ch and ch:GetAttribute("FocusUntil")

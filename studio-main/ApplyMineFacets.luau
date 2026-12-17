@@ -18,7 +18,7 @@ params.FilterType=Enum.RaycastFilterType.Include
 params.FilterDescendantsInstances={terrain}
 params.IgnoreWater=true
 local colors={}
-local slotColors={}
+local slotColors,variants={},{}
 for _,layer in scale.Palette do
  if not layer.liquid then colors[layer.material]=Color3.fromHex(layer.hex) end
 end
@@ -147,6 +147,13 @@ local function triangle(chunk,a,b,c,color)
  r.Size=V(.001,height,math.abs(ac:Dot(back)))
  l.CFrame=CFrame.fromMatrix((a+b)/2,right,up,back)
  r.CFrame=CFrame.fromMatrix((a+c)/2,-right,up,-back)
+ if chunk.variant then
+  l.Material=chunk.base r.Material=chunk.base
+  l.MaterialVariant=chunk.variant r.MaterialVariant=chunk.variant
+ else
+  l.MaterialVariant="" r.MaterialVariant=""
+  l.Material=Enum.Material.Plastic r.Material=Enum.Material.Plastic
+ end
  l.Color=color r.Color=color
 end
 local dirs={V(1,0,0),V(-1,0,0),V(0,1,0),V(0,-1,0),V(0,0,1),V(0,0,-1)}
@@ -261,8 +268,17 @@ local function rebuild(chunk,site,origin,detail)
      local layer=if depth<scale.Layers[1].bottom then palette.Soil elseif depth<scale.MantleSplit then palette.Upper elseif depth<scale.Layers[2].bottom then palette.Lower else palette.Iron
      local slot=data.SolidMaterialIndex[x][y][z]
      if not slotColors[slot] then
-      slotColors[slot]=colors[terrain:GetMaterialSlot(slot)]
+      local base,name=terrain:GetMaterialSlot(slot)
+      if name and name:match("^DTC_Simple14_") then
+       variants[slot]={base,name}
+       slotColors[slot]=Color3.new(1,1,1)
+      else
+       slotColors[slot]=colors[base]
+      end
      end
+     local variant=variants[slot]
+     chunk.base=variant and variant[1]
+     chunk.variant=variant and variant[2]
      local color=slotColors[slot] or Color3.fromHex(layer.hex)
      local face=chunk.faces[center]
      if not face then
