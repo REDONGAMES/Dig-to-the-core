@@ -1910,7 +1910,7 @@ local function setLiquidView(kind)
         waterDefaults=waterDefaults or {terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed}
         terrain.WaterColor=Color3.fromHex(if kind=="Lava" then "ED4613" else scale.Palette[kind].hex)
         terrain.WaterTransparency=if kind=="Lava" then 0 else .39
-        terrain.WaterReflectance=if kind=="Lava" then .035 else .15
+        terrain.WaterReflectance=if kind=="Lava" then 0 else .15
         terrain.WaterWaveSize=if kind=="Lava" then .05 else .20
         terrain.WaterWaveSpeed=if kind=="Lava" then 4 else 18
     elseif waterDefaults then
@@ -1921,6 +1921,14 @@ end
 -- Bright Blender magma follows exposed water. The terrain owns collision and heat.
 do
     local samples={}
+    local width,period=5.8,8
+    -- Radial fade follows the visible window as the tiled image scrolls.
+    local fade=NumberSequence.new({
+        NumberSequenceKeypoint.new(0,0),
+        NumberSequenceKeypoint.new(.42,0),
+        NumberSequenceKeypoint.new(.76,.53),
+        NumberSequenceKeypoint.new(1,1),
+    })
     local params=RaycastParams.new()
     params.FilterType=Enum.RaycastFilterType.Include
     params.FilterDescendantsInstances={terrain}
@@ -1948,10 +1956,17 @@ do
         tex.BackgroundTransparency=1
         tex.Image="rbxassetid://73926253540505"
         tex.ScaleType=Enum.ScaleType.Tile
-        return {p=p,tex=tex}
+        tex.ImageTransparency=.055
+        tex.Size=UDim2.fromScale(4,4)
+        local mask=Instance.new("UIGradient",tex)
+        mask.Type=Enum.GradientType.Radial
+        mask.Scale=.169
+        mask.Transparency=fade
+        return {p=p,tex=tex,mask=mask}
     end
     local function sample(root)
         local used=0
+        local closest,dist=nil,math.huge
         if root and waterKind=="Lava" then
             local center=(root.Position/2.8+Vector3.one*.5):Floor()*2.8
             local function scan(n,up,w,h)
@@ -1969,16 +1984,19 @@ do
                         local s=samples[used] or make()
                         samples[used]=s
                         local pos=hit.Position
-                        local r=hit.Normal:Cross(up).Unit
-                        s.cf=CFrame.fromMatrix(pos,r,r:Cross(hit.Normal),-hit.Normal)
+                        local normal=hit.Normal
+                        local r=normal:Cross(up).Unit
+                        s.cf=CFrame.fromMatrix(pos,r,r:Cross(normal),-normal)
                         s.u=pos:Dot(right)
                         s.v=pos:Dot(up)
+                        local d=(pos-root.Position).Magnitude
+                        if d<dist then closest,dist=s,d end
                         s.flat=n.Y==1
-                        s.height=if s.flat then 16 else 28
-                        local slope=1/math.max(.68,hit.Normal:Dot(n))
-                        s.p.Size=Vector3.new(3.25,3.25*slope,.01)
-                        s.tex.TileSize=UDim2.fromOffset(192*16/3.25,192*s.height/3.25)
-                        s.tex.Size=UDim2.fromScale(7,11)
+                        if s.flat then s.v+=pos.Y*(2/3) else s.v-=pos:Dot(n)*1.5 end
+                        s.height=if s.flat then period else 12
+                        local slope=1/math.max(.68,normal:Dot(n))
+                        s.p.Size=Vector3.new(width,width*slope,.01)
+                        s.tex.TileSize=UDim2.fromOffset(192*period/width,192*s.height/width)
                         s.p.Parent=workspace
                     end
                 end
@@ -1991,10 +2009,14 @@ do
         for i=#samples,used+1,-1 do samples[i].p:Destroy() samples[i]=nil end
         if used>0 then
             local s=samples[1]
-            local light=s.p:FindFirstChildOfClass("PointLight") or Instance.new("PointLight",s.p)
-            light.Brightness=2.2
+            local light=s.p:FindFirstChildWhichIsA("PointLight",true) or Instance.new("PointLight",s.p)
+            local emitter=s.p:FindFirstChild("MagmaGlow") or Instance.new("Attachment",s.p)
+            emitter.Name="MagmaGlow"
+            light.Parent=emitter
+            emitter.Position=s.cf:PointToObjectSpace(closest.cf.Position+closest.cf.LookVector*1.8)
+            light.Brightness=3.25
             light.Color=Color3.fromRGB(255,87,23)
-            light.Range=17
+            light.Range=19
         end
     end
     local frame,rescan=0,0
@@ -2009,10 +2031,13 @@ do
             rescan=t+(if #samples==0 then .65 else .32)
         end
         for _,s in samples do
-            local flow=t*(if s.flat then .69 else 2.1)
+            local flow=t*(if s.flat then .55 else .825)
             local wave=math.sin(s.u*.47+(s.v+flow)*.52)
-            s.tex.Position=UDim2.fromScale(-((-s.u-1.625+.08*wave)%16)/3.25,-((-s.v-flow-1.625)%s.height)/3.25)
-            s.p.CFrame=s.cf*CFrame.new(0,0,-.27-.055*wave)
+            local u=((-s.u-width/2)%period)/width
+            local v=((-s.v-flow-width/2)%s.height)/width
+            s.tex.Position=UDim2.fromScale(-u,-v)
+            s.mask.Offset=Vector2.new((u+.5)/4-.5,(v+.5)/4-.5)
+            s.p.CFrame=s.cf*CFrame.new(0,0,-.34-.025*wave)
         end
     end)
 end
