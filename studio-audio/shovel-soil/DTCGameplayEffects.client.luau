@@ -62,7 +62,40 @@ end
 local function soilAudioReady()
  return drillPool[1] ~= nil and drillPool[1].IsLoaded
 end
+local stones={}
+local nextStone,lastStone=1,-1
+if game.PlaceId==101836088541822 then
+ for i=1,6 do
+  local assetId=tonumber(script:GetAttribute("StoneAudioId"..i)) or 0
+  if studio or assetId>0 then
+   local s=Instance.new("Sound")
+   s.Name=string.format("DTC_Stone_ASMR_%02d",i)
+   s.SoundId=if assetId>0 then "rbxassetid://"..assetId else "rbxasset://sounds/DTCEffects/"..s.Name..".ogg"
+   s.Parent=musicService
+   table.insert(stones,s)
+  end
+ end
+end
+local function readyStone()
+ for offset=0,#stones-1 do
+  local index=(nextStone+offset-1)%#stones+1
+  if stones[index].IsLoaded then return stones[index],index end
+ end
+end
+local function stoneImpact(ch,kind)
+ if kind~="Stone" or not ch or ch~=players.LocalPlayer.Character then return end
+ local s,index=readyStone()
+ if not s then return end
+ nextStone=index%#stones+1
+ local now=os.clock()
+ s.Volume=(musicService:GetAttribute("MineGainEffects") or 1)*(now-lastStone<.14 and .40 or .68)
+ lastStone=now
+ s.PlaybackSpeed=.96+math.random()*.07
+ s:Stop()
+ s:Play()
+end
 local function impact(ch,id,_,_,_,_,_,_,_,kind)
+ if kind=="Stone" then stoneImpact(ch,kind) return end
  if not isLocalSoil(ch,kind) then return end
  local gain=musicService:GetAttribute("MineGainEffects") or 1
  if soilAudioReady() then
@@ -81,9 +114,10 @@ local function impact(ch,id,_,_,_,_,_,_,_,kind)
   soilSound:Play()
  end
 end
-if soilSound or drillPool[1] then
+if soilSound or drillPool[1] or #stones>0 then
  game.ReplicatedStorage:WaitForChild("Dig19200").OnClientEvent:Connect(impact)
  script.Destroying:Once(function()
+  for _,s in stones do s:Destroy() end
   if soilSound then soilSound:Destroy() end
   for _,s in drillPool do s:Destroy() end
  end)
@@ -416,6 +450,7 @@ if mine then
    end
    return
   end
+  if kind=="Stone" and ch==player.Character and readyStone() then return end
   cue(take(kind,action,n),broken and .35 or .28,pos,60)
   if row==1 then cue(({Spade=190,LargeSpade=192,PowerSpade=191})[id],.11,pos)
   elseif row==2 then cue(spec.model and 219+spec.model or 276,.12,pos)

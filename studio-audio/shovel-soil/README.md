@@ -13,3 +13,11 @@
 Roblox에서 체험에 사용 권한이 있는 DTC_DrillSoil 음원의 숫자 ID를 DTCGameplayEffects의 DrillSoilAudioId 속성에 지정한다. 기본 음원이 로드되지 않았을 때 사용할 DTC_Sak 음원의 ID는 SakAudioId 속성에 지정한다. GitHub에 파일을 올려도 Roblox에 음원이 등록되지는 않는다.
 
 DTC_DrillSoil.wav는 공통 타격음 원본이다. DTC_Sak_Soil_ASMR.wav는 대체 음원 DTC_Sak.ogg의 원본이며 DTC_Sak_Soil.wav는 이전 버전이다.
+
+## 돌 타격음
+
+균열암·화강암·심부화강암(Stone)을 직접 타격하면 모든 도구에서 0.25초짜리 소리 6종을 순환 재생한다. 빠른 연타에서는 음량을 낮춘다. 다른 지층의 효과음은 그대로 유지한다.
+
+- Studio에서는 이 폴더의 DTC_Stone_ASMR_01.ogg부터 DTC_Stone_ASMR_06.ogg까지 6개를 기존 흙 효과음과 같은 content/sounds/DTCEffects 폴더에 복사한다. WAV는 편집용 원본이다.
+- 채굴장 StarterPlayer/StarterPlayerScripts/DTCGameplayEffects에 이 폴더의 최신 LocalScript를 반영한다. 기존 스크립트를 중복 설치하지 않는다.
+- 배포 시에는 Roblox에서 체험에 허용된 각 음원의 숫자 ID를 LocalScript의 StoneAudioId1부터 StoneAudioId6까지 순서대로 지정한다.
