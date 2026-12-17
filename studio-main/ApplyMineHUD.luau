@@ -133,8 +133,19 @@ local shop={
   {variant="V5_Gold",width=64,offset=8,cost="2000000000000000"},
   {variant="V5_Diamond",width=72,offset=0,cost="250000000000000000"},
  },
- bags={10,20,40},
- bagPrices={4000,250000},
+ -- Tier indices 1..3 are save-compatible. Each price buys the NEXT tier.
+ -- Coin-only pacing: soil, rock, upper/lower mantle, liquid and iron.
+ bags={10,20,40,55,75,100,130,165,210,260,320,400,500,620,760,920,
+       1100,1300,1520,1760,2020,2300,2600,3000,3500},
+ bagPrices={
+  500,2000,5000,
+  25000,100000,400000,1500000,
+  8000000,30000000,120000000,600000000,
+  3000000000,15000000000,75000000000,350000000000,
+  2000000000000,10000000000000,50000000000000,"250000000000000",
+  "1500000000000000","8000000000000000","40000000000000000",
+  "180000000000000000","800000000000000000",
+ },
 }
 shop.order={"Master"}
 for row,track in ipairs(shop.tracks) do
@@ -821,7 +832,7 @@ local function valid(d)
  if type(d)=="table" and d.RigLevel~=nil and (not integer(d.RigLevel) or not shop.rigs[d.RigLevel]) then return false end
  if type(d)=="table" and d.BestDepth~=nil and not integer(d.BestDepth) then return false end
  if type(d)=="table" and d.Tools~=nil and not validTools(d.Tools) then return false end
- if type(d)~="table" or not cash.valid(d.Coins) or not integer(d.Gems) or not table.find({1,2,3},d.Bag) or type(d.Surface)~="boolean" then return false end
+ if type(d)~="table" or not cash.valid(d.Coins) or not integer(d.Gems) or not integer(d.Bag) or not shop.bags[d.Bag] or type(d.Surface)~="boolean" then return false end
  for _,k in {"Pets","Equipped","Relics","Ores"} do if type(d[k])~="table" then return false end end
  local check={}
  for _,id in ipairs(d.Equipped) do
@@ -1117,7 +1128,7 @@ function api.ToolAction(pl,op,id,expected)
   if api.IsMineAdmin(pl) then return end
   cost=shop.bagPrices[d.Bag]
   if not cost or expected~=d.Bag then return end
-  message="가방이 "..shop.bags[d.Bag+1].."칸으로 늘어났어요."
+  message="가방 Lv."..(d.Bag+1).."  ·  "..shop.bags[d.Bag+1].."칸으로 늘어났어요."
  elseif op=="toolUpgrade" then
   cost=shop.upgrades[lv]
   if not cost or id~=gear.active or expected~=lv then return end
@@ -1164,8 +1175,9 @@ function api.ActiveTool(pl)
 end
 function api.UpgradeBag(pl,tier)
  local d=get(pl)
- if not d or not table.find({2,3},tier) or tier<=d.Bag then return false end
- d.Bag=tier sync(pl) return true
+ if not d or tier~=d.Bag+1 or not shop.bags[tier] then return false end
+ api.ToolAction(pl,"bagUpgrade",d.Tools.active,d.Bag)
+ return d.Bag==tier
 end
 function api.RemoveOre(pl,key,n)
  local d=get(pl)
@@ -1660,6 +1672,15 @@ local packs={
  {"일반 배낭","37CFFF","0869BA","DFF6FF","7FE9FF"},
  {"탐사 배낭","AB77FF","6730BA","F1E5FF","C49CFF"}
 }
+local workshop=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
+-- Capacity counts units. Inventory cards group units by resource type.
+for i=4,#workshop.bags do
+ packs[i]=if i<=8 then {"채굴 배낭","3DD8B2","087D74","E1FBF2","8BF7D5"}
+    elseif i<=12 then {"심층 배낭","FF9862","C44920","FFF0E4","FFD58C"}
+    elseif i<=16 then {"맨틀 배낭","F26A92","A82755","FFE9F0","FFB4BC"}
+    elseif i<=20 then {"외핵 배낭","FFB935","AE5019","FFF4CC","FFE998"}
+    else {"내핵 배낭","76D9FF","39488C","EAF4FF","BCF3FF"}
+end
 local function pouch(p,n)
  if n==1 then
   rect(p,14,5,35,20,DARK,6,-7);rect(p,17,8,29,15,"FF9E22",4,-7)
@@ -1671,14 +1692,14 @@ local function pouch(p,n)
   rect(p,40,20,5,16,"FFDF84",2,-22);rect(p,46,18,5,13,"F6AA34",2,-48)
   rect(p,26,31,15,15,"B85713",3,45);rect(p,29,34,9,9,"FFF7BB",2,45)
  else
-  local leather=n==2 and "1289ED" or "8144EA"
-  local trim=n==2 and "79ECFF" or "E2A4FF"
+  local leather=if n==2 then "1289ED" elseif n==3 then "8144EA" else packs[n][3]
+  local trim=if n==2 then "79ECFF" elseif n==3 then "E2A4FF" else packs[n][5]
   rect(p,20,2,24,15,DARK,6);rect(p,25,6,14,9,trim,4)
   rect(p,2,25,60,32,DARK,7);rect(p,5,28,54,25,trim,5)
   rect(p,8,9,48,53,DARK,10);rect(p,11,12,42,46,leather,7)
   rect(p,11,13,42,17,trim,5);rect(p,16,36,32,18,DARK,5)
   rect(p,18,38,28,13,trim,3);rect(p,28,23,8,12,GOLD,2)
-  if n==3 then rect(p,26,38,12,12,DARK,3,45);rect(p,29,41,6,6,CYAN,1,45) end
+  if n>=3 then rect(p,26,38,12,12,DARK,3,45);rect(p,29,41,6,6,CYAN,1,45) end
  end
 end
 local function heart(p,x,y,s,c)
@@ -2112,7 +2133,7 @@ local function sides()
  rect(bag,46,18,202,49,palette[4],9)
  pouch(group(bag,0,1,1.2),tier)
  text(bag,full and "가득 참" or (unlimited() and "무제한 가방" or palette[1]),77,19,91,25,16,full and "B01B40" or "18335C")
- text(bag,usedSlots.." / "..limitText(),165,19,77,25,16,"18335C").TextScaled=unlimited()
+ text(bag,usedSlots.." / "..limitText(),165,19,77,25,16,"18335C").TextScaled=unlimited() or capacity()>=100
  gauge(bag,86,46,151,usedSlots/capacity(),full and "FF525A" or palette[2])
 end
 
@@ -2635,7 +2656,6 @@ local function showPickup(ore,amount)
 end
 
 local equipment
-local workshop=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
 -- A tool can appear twice when the selected family is fully purchased.
 -- Reuse its two viewports across inventory refreshes instead of reloading meshes.
 local previewCache={}
@@ -2959,7 +2979,7 @@ local function brightPanel()
  if bag then pouch(group(a,20,16,.67),tier)
  else emblem(group(a,20,16,.67),petsOpen and "펫" or (shop or exchange) and "상점" or "로비") end
  if bag then
-  local heading=text(a,title,112,11,262,48,26,white)
+  local heading=text(a,unlimited() and "무제한 가방" or (title.."  Lv."..tier),92,11,302,48,26,white)
   heading.Name="BagHeading"
   obj("UIStroke",heading,{ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,Color=color(ink),Thickness=1.65,LineJoinMode=Enum.LineJoinMode.Round})
  else
@@ -3019,7 +3039,7 @@ local function brightPanel()
   for _,ore in catalog.goods do
    if (ores[ore.key] or 0)>0 then table.insert(items,ore) end
   end
-  local slots=unlimited() and math.max(12,math.ceil(#items/6)*6) or cap
+  local slots=math.min(math.max(cap,#items),math.max(12,math.ceil(#items/6)*6))
   local rows=math.ceil(slots/6)
   local grid=obj("ScrollingFrame",a,{Name="BagOres",Position=off(25,80),Size=off(438,111),
    CanvasSize=off(0,rows*57-3),BackgroundTransparency=1,BorderSizePixel=0,
@@ -3035,11 +3055,11 @@ local function brightPanel()
    if ore then
     mineralIcon(cell,ore)
     local wide=ores[ore.key]>=10
-    local q=unlimited() and 62 or (wide and 33 or 26)
+    local q=(unlimited() or ores[ore.key]>=100) and 62 or (wide and 33 or 26)
     rect(cell,65-q,3,q,18,ink,6)
     local qty=text(cell,"X"..ores[ore.key],65-q,3,q,18,12,white)
     qty.Name="Quantity"
-    qty.TextScaled=unlimited()
+    qty.TextScaled=unlimited() or ores[ore.key]>=100
     local tag=rect(cell,1,32,66,20,ink,5)
     local l=text(tag,ore.label,2,0,62,20,12,white)
     l.TextScaled=true
@@ -3062,11 +3082,14 @@ local function brightPanel()
     if grid.Parent then bagOffset=grid.CanvasPosition.Y end
    end)
   end)
-  text(a,"부지 옆 광물 감정사에게 자원을 판매하세요.",24,247,438,42,15,ink)
+  local price=not unlimited() and workshop.bagPrices[tier]
+  local hint=if price then "도구 상점에서 "..workshop.bags[tier+1].."칸으로 확장  ·  "..cash.format(price).." 코인"
+      else "부지 옆 광물 감정사에게 자원을 판매하세요."
+  text(a,hint,24,247,438,42,15,ink)
   rect(a,28,198,429,42,white,12)
   local amountLabel=text(a,usedSlots.." / "..limitText(),30,198,102,42,20,full and "D53048" or deep)
   amountLabel.Name="Capacity"
-  amountLabel.TextScaled=unlimited()
+  amountLabel.TextScaled=unlimited() or cap>=100
   rect(a,132,209,314,20,ink,9)
   rect(a,135,212,308,14,paper,6)
   local width=math.round(308*math.clamp(usedSlots/cap,0,1))
