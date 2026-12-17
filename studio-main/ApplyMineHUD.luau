@@ -1229,6 +1229,7 @@ local function sync(pl)
  pl:SetAttribute("PlotRelicMask",mask)
  pl:SetAttribute("MiningSpeedTier",d.SpeedTier or 0)
  d=table.clone(d)
+ d.ReturnSpot=nil
  d.PlotRelicMask=mask
  d.PetOwner=(s.host or pl).UserId
  d.RigOwner=active and (s.host or pl).UserId
@@ -1248,6 +1249,112 @@ function api.RefreshRelics(owner,id)
   end
  end
 end
+-- The save is private to the owner. Guest wallets live on the host's profile.
+local function loseBag(pl,s,ch)
+ if s.dead==ch or s.closing or not pl:GetAttribute("Site") then return end
+ s.dead=ch
+ local d=s.d
+ local lost=0
+ for key,n in d.Ores do lost+=n d.Ores[key]=0 end
+ d.TerrainRemainder={}
+ if not s.host then s.home.ReturnSpot=nil end
+ sync(pl)
+ if lost>0 and typeof(pl)=="Instance" and pl.Parent==P then
+  game.ReplicatedStorage.HUD16Action:FireClient(pl,"사망으로 가방 속 자원 "..lost.."개를 잃었어요.")
+ end
+end
+
+function api.TrackPosition(pl,ch)
+ local s=profiles[pl]
+ if not s or s.closing or not ch or ch~=pl.Character or s.dead==ch then return end
+ local hum=ch:FindFirstChildOfClass("Humanoid")
+ if not hum then return end
+ if hum.Health<=0 then loseBag(pl,s,ch) return end
+ if not s.placed or s.host or not pl:GetAttribute("MineReady") then return end
+ local root=ch:FindFirstChild("HumanoidRootPart")
+ local plot=workspace.Core52:FindFirstChild(pl:GetAttribute("Site") or "")
+ if not root or not plot or not root:IsDescendantOf(workspace) then return end
+ local pos=root.Position
+ local pad=plot.DigSite.Position
+ local delta=pos-Vector3.new(math.round(pad.X/4)*4,0,math.round(pad.Z/4)*4)
+ local mode="world"
+ local cf=root.CFrame
+ if math.abs(delta.X)<=76 and math.abs(delta.Z)<=76 then
+  -- Terrain coordinates do not rotate when moving between plots.
+  cf=cf+(delta-pos)
+  mode="mine"
+ elseif math.abs(pos.X-pad.X)<=126 and math.abs(pos.Z-pad.Z)<=126 then
+  cf=plot.Owner.CFrame:ToObjectSpace(cf)
+  mode="yard"
+ elseif pos.Y< -12 then return end
+ local _,yaw=cf:ToOrientation()
+ local p=cf.Position
+ if p.X==p.X and p.Y==p.Y and p.Z==p.Z and yaw==yaw and p.Magnitude<21000 then
+  s.home.ReturnSpot={mode,p.X,p.Y,p.Z,yaw}
+ end
+end
+
+local function openSpot(ch,pos)
+ local params=RaycastParams.new()
+ params.FilterType=Enum.RaycastFilterType.Exclude
+ params.FilterDescendantsInstances={ch}
+ params.RespectCanCollide=true
+ params.IgnoreWater=true
+ local up=Vector3.yAxis
+ local half=Vector3.one*2
+ local region=Region3.new(pos-half,pos+half):ExpandToGrid(4)
+ local solid=workspace.Terrain:ReadVoxelChannels(region,4,{"SolidOccupancy"}).SolidOccupancy
+ local d=((pos-region.CFrame.Position+region.Size/2)/4):Floor()+Vector3.one
+ if solid[d.X][d.Y][d.Z]>.7 then return false end
+ if workspace:Raycast(pos-up*1.35,up*3.4,params) then return false end
+ local box=OverlapParams.new()
+ box.FilterType=Enum.RaycastFilterType.Exclude
+ box.FilterDescendantsInstances={ch}
+ box.RespectCanCollide=true
+ for _,part in workspace:GetPartBoundsInBox(CFrame.new(pos),Vector3.new(1.45,3.2,1.45),box) do
+  if part.CanCollide and not part.Parent:FindFirstChildOfClass("Humanoid") then return false end
+ end
+ return true
+end
+
+function api.ResumePosition(pl,plot,loaded)
+ local s=profiles[pl]
+ if not s or s.closing or s.host or s.placed or pl:GetAttribute("Site")~=plot.Name then return false end
+ s.placed=true
+ local spot=s.home.ReturnSpot
+ s.home.ReturnSpot=nil
+ if type(spot)~="table" then return false end
+ local ch=pl.Character
+ local root=ch and ch:FindFirstChild("HumanoidRootPart")
+ local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+ if not root or not hum or hum.Health<=0 or s.dead==ch then return false end
+ for i=2,5 do if type(spot[i])~="number" or not (math.abs(spot[i])<21000) then return false end end
+ local target=CFrame.new(spot[2],spot[3],spot[4])*CFrame.Angles(0,spot[5],0)
+ local pad=plot.DigSite.Position
+ if spot[1]=="mine" then
+  if math.abs(spot[2])>76 or math.abs(spot[4])>76 or spot[3]< -loaded then return false end
+  target+=Vector3.new(math.round(pad.X/4)*4,0,math.round(pad.Z/4)*4)
+ elseif spot[1]=="yard" then
+  target=plot.Owner.CFrame*target
+  if target.Y< -12 then return false end
+ elseif spot[1]~="world" or target.Y< -12 then return false end
+ if math.abs(target.X)>750 or math.abs(target.Z)>750 or target.Y>250 then return false end
+ for _,other in workspace.Core52:GetChildren() do
+  local site=other:FindFirstChild("DigSite")
+  if site and other~=plot and math.abs(site.Position.X-target.X)<=125 and math.abs(site.Position.Z-target.Z)<=125 then return false end
+ end
+ for _,rise in {0,1,2,4} do
+  local candidate=target+Vector3.yAxis*rise
+  if openSpot(ch,candidate.Position) then
+   ch:PivotTo(candidate*root.CFrame:ToObjectSpace(ch:GetPivot()))
+   root.AssemblyLinearVelocity=Vector3.zero
+   root.AssemblyAngularVelocity=Vector3.zero
+   return true
+  end
+ end
+ return false
+end
+
 function api.load(pl)
  if closing or profiles[pl] or loading[pl] then return end
  loading[pl]=true
@@ -1306,6 +1413,7 @@ function api.load(pl)
 end
 function api.save(pl,release)
  local s=profiles[pl]
+ if s and s.placed then api.TrackPosition(pl,pl.Character) end
  if not s then return false end
  if release then
   if s.host and not closing and not s.closing then task.spawn(api.save,s.host,false) end
@@ -1379,6 +1487,7 @@ function api.Visit(pl,host)
  d.Tools=d.Tools or startingTools()
  restoreSlots(d.Tools,pl)
  d.TerrainRemainder=d.TerrainRemainder or {}
+ api.TrackPosition(pl,pl.Character)
  s.host,s.d=host,d
  show(pl,owner)
  return true
@@ -1722,9 +1831,11 @@ end
 
 function api.BeginDig(pl)
  local d=get(pl)
+ if pl.Character and profiles[pl] and profiles[pl].dead==pl.Character then return end
  if not d or available(d,pl)==0 then return nil end
  local free=available(d,pl)
- local remainder=table.clone(d.TerrainRemainder)
+ local original=d.TerrainRemainder
+ local remainder=table.clone(original)
  local gains={}
  local unit=oreCatalog.volumePerUnit*255
  local function take(key,ticks,depth,wholeCell)
@@ -1747,6 +1858,7 @@ function api.BeginDig(pl)
   return removed
  end
  local function commit()
+  if d.TerrainRemainder~=original then return end
   d.TerrainRemainder=remainder
   for key,n in gains do d.Ores[key]=(d.Ores[key] or 0)+n end
   if next(gains) then sync(pl) end
@@ -1770,6 +1882,7 @@ end
 local function collect(pl,entry,batch)
  local d=get(pl)
  if not d or entry.collected then return false end
+ if pl.Character and profiles[pl].dead==pl.Character then return false end
  if entry.name=="SharedGem" then
   -- ChangeCurrency routes gems to the host and syncs all current guests.
   entry.collected=true
@@ -2147,8 +2260,19 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
   if (host~=pl and not api.save(host,false)) or not api.save(pl,false) or not pcall(function() Teleport:TeleportAsync(config.LobbyPlaceId,{pl}) end) then fail(pl) end
  end
 end)
-Players.PlayerAdded:Connect(api.load)
-for _,pl in Players:GetPlayers() do task.spawn(api.load,pl) end
+local function startProfile(pl)
+ local function watch(ch)
+  local hum=ch:WaitForChild("Humanoid",10)
+  if not hum or ch~=pl.Character then return end
+  hum.Died:Once(function() api.TrackPosition(pl,ch) end)
+ end
+ pl.CharacterAdded:Connect(watch)
+ pl.CharacterRemoving:Connect(function(ch) api.TrackPosition(pl,ch) end)
+ if pl.Character then task.spawn(watch,pl.Character) end
+ api.load(pl)
+end
+Players.PlayerAdded:Connect(startProfile)
+for _,pl in Players:GetPlayers() do task.spawn(startProfile,pl) end
 Players.PlayerRemoving:Connect(function(pl)
  nextSwitch[pl]=nil workshops[pl]=nil counters[pl]=nil states[pl]=nil limits[pl]=nil travelling[pl]=nil api.save(pl,true)
 end)
@@ -2163,6 +2287,7 @@ local elapsed=0
   local step=elapsed;elapsed=0
   for _,pl in ipairs(Players:GetPlayers()) do
    if pl:GetAttribute("Site") then
+    api.TrackPosition(pl,pl.Character)
     local s=get(pl)
     local hum=s.char and s.char:FindFirstChildOfClass("Humanoid")
     if hum and hum.Health>0 then

@@ -1,0 +1,97 @@
+-- Run in Studio Edit. Isolated player profiles and an in-memory save adapter.
+assert(not game.RunService:IsRunning())
+local server=game.ServerScriptService
+local function loadModule(source)
+ local module=Instance.new("ModuleScript")
+ module.Source=source
+ local value=require(module)
+ module:Destroy()
+ return value
+end
+local data=server.HUDData.Source
+data=data:gsub('WaitForChild%("ToolCatalog"%)','WaitForChild("ToolCatalog"):Clone()')
+local first=assert(data:find("local Config=",1,true))
+local last=assert(data:find("local profiles,loading",first,true))
+local fake=[==[
+local Config={MineAdmins={}}
+local Archive=require(game.ServerScriptService.MineArchive:Clone())
+local studio,persistent=true,true
+local store={}
+function store:UpdateAsync(k,fn)
+ local v=fn(self[k])
+ if v then self[k]=v end
+ return v
+end
+]==]
+local api=loadModule(data:sub(1,first-1)..fake..data:sub(last))
+local function player(id)
+ local p={UserId=id,Parent=game.Players,Name="Test"..id,Site="PlotA",MineReady=true}
+ function p:GetAttribute(k)return self[k]end
+ function p:SetAttribute(k,v)self[k]=v end
+ function p:Kick(msg)error(msg)end
+ api.load(p)
+ return p
+end
+local function state(p)return game.HttpService:JSONDecode(p.HUD16State)end
+local a=workspace.Core52.PlotA
+local b=workspace.Core52.PlotB
+local model=Instance.new("Model")
+model.Name="ReturnSpotTest"
+local root=Instance.new("Part",model)
+root.Name="HumanoidRootPart"
+root.Anchored=true
+root.CanCollide=false
+root.Transparency=1
+model.PrimaryPart=root
+local hum=Instance.new("Humanoid",model)
+hum.RequiresNeck=false
+hum.BreakJointsOnDeath=false
+local function run()
+ local uid=-712891
+ local p=player(uid)
+ p.Character=model
+ local src=CFrame.new(-228,-135,-216)*CFrame.Angles(0,.61,0)
+ root.CFrame=src
+ model.Parent=workspace
+ assert(not api.ResumePosition(p,a,192))
+ api.ChangeCurrency(p,"Coins",450)
+ api.ChangeCurrency(p,"Gems",33)
+ assert(api.Collect(p,{name="Iron"}))
+ local take,commit=api.BeginDig(p)
+ take("Terrain_Soil",255*17,2) commit()
+ api.TrackPosition(p,model)
+ assert(api.save(p,true))
+ p=player(uid)
+ p.Site="PlotB" p.Character=model
+ root.CFrame=CFrame.new(0,30,0)
+ assert(api.ResumePosition(p,b,192),"no return")
+ assert((root.Position-Vector3.new(220,-135,-216)).Magnitude<.01 and root.CFrame.LookVector:Dot(src.LookVector)>.999)
+ assert(not api.ResumePosition(p,b,192))
+ assert(state(p).Ores.Iron==1 and not state(p).ReturnSpot)
+ local t2,c2=api.BeginDig(p)
+ t2("Terrain_Soil",255*17,2)
+ hum.Health=0
+ api.TrackPosition(p,model)
+ c2()
+ local d=state(p)
+ for _,n in d.Ores do assert(n==0) end
+ assert(next(d.TerrainRemainder)==nil and d.Coins==450 and d.Gems==33)
+ assert(api.save(p,true))
+ p=player(uid)
+ assert(not api.ResumePosition(p,a,192))
+ assert(state(p).Ores.Iron==0)
+ local guest=player(-712892)
+ assert(api.Collect(guest,{name="Iron"}))
+ assert(api.Visit(guest,p))
+ assert(api.Collect(guest,{name="Iron"}))
+ guest.Character=model
+ api.TrackPosition(guest,model)
+ assert(state(guest).Ores.Iron==0)
+ api.ReturnHome(guest)
+ assert(state(guest).Ores.Iron==1)
+ return "OK: resume, death, late reward, guest separation"
+end
+local ok,result=pcall(run)
+model:Destroy()
+assert(ok,result)
+return result

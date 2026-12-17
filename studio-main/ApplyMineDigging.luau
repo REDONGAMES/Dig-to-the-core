@@ -404,6 +404,8 @@ local function restoreMine(m,player,data)
         extend(m,m.loaded)
         if m.loaded<limit and m.loaded%(STEP*4)==0 then task.wait() end
     end
+    local ok,err=pcall(hud.ResumePosition,player,m.plot,m.loaded)
+    if not ok then warn("Mine return failed",err) end
     m.ready=true
     player:SetAttribute("MineReady",true)
 end
