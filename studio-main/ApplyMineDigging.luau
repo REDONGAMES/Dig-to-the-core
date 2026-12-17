@@ -96,7 +96,7 @@ local function createPickaxe()
     tool.CanBeDropped=false
     tool.RequiresHandle=true
     tool.ManualActivationOnly=true
-    tool.ToolTip="좌클릭 굴착  ·  F 발밑 파기  ·  R 지상 복귀"
+    tool.ToolTip="마스터 곡괭이 · 누르는 동안 채굴"
     tool:SetAttribute("MasterDig",true)
     local grip=Instance.new("Part")
     grip.Name="Handle"
@@ -860,7 +860,7 @@ remote.OnServerEvent:Connect(function(player,target)
     if not hit or hit.Instance~=terrain then return end
     if not player:GetAttribute("HUD16State") then return end
     local whole=id=="Master" and owner==player and hud.IsMineAdmin(player)
-    timers[player]=if whole then now+.75 else math.max(due,now-slack)+period
+    timers[player]=math.max(due,now)+(if whole then .75 else period)
     local volume,_,progress,wet,broken,cutKind,_,marks=excavate(m,hit,player,tools.tools[id],whole,nil,level)
     if volume>0 or (progress and progress>0) then
         local tint=if hit.Material and hit.Material~=Enum.Material.Water then terrain:GetMaterialColor(hit.Material)
@@ -908,9 +908,10 @@ local function dress(tool,id,level,admin)
     tool:SetAttribute("GearId",id)
     tool:SetAttribute("GearLevel",level)
     tool.Name=tools.tools[id].name
-    tool.ToolTip=tool.Name.." Lv."..level.." · 좌클릭 굴착 · F 발밑 파기"
+    local control=if tools.tools[id].row==3 then "클릭 또는 탭으로 켜기/끄기" else "누르는 동안 채굴"
+    tool.ToolTip=tool.Name.." Lv."..level.." · "..control
     if admin and id=="Master" then
-        tool.ToolTip="관리자 · 내 부지 전체 64스터드 채굴 · 좌클릭 또는 F"
+        tool.ToolTip="관리자 · 내 부지 전체 64스터드 채굴 · "..control
     end
     tool:SetAttribute("SwingInterval",tools.interval(id,level))
     local previous=tool.Handle:FindFirstChild("Intake")
@@ -940,7 +941,7 @@ local function dress(tool,id,level,admin)
             intake.Parent=handle
         end
         if old then old:Destroy() end
-        tool.ToolTip=spec.name.." Lv."..level..(spec.row==2 and " · 클릭 채굴" or " · 누르는 동안 채굴")
+        tool.ToolTip=spec.name.." Lv."..level.." · "..control
         model.Parent=tool
         return
     end
@@ -2646,8 +2647,9 @@ local function strike(ch,tool,target,whole,repeated)
     if not whole and interval and catalog.tools[id] then interval=catalog.interval(id,tool:GetAttribute("GearLevel"),player) end
     local now=os.clock()
     if not interval or not catalog.tools[id] or now<nextStrike then return end
-    local continuous=(catalog.tools[id].row or 0)>=3
-    nextStrike=(if continuous then math.max(nextStrike,now-math.min(interval*.35,1/60)) else now)+interval
+    -- Keep the same deadline across releases, toggles and equipment changes.
+    local base=if repeated and nextStrike>0 then math.max(nextStrike,now-math.min(interval*.25,1/60)) else now
+    nextStrike=base+interval
     -- One accepted strike schedules one impact.
     local token=press
     swing(ch,id,interval)
@@ -2679,15 +2681,14 @@ local function activate(mode,point,touch)
     local id=tool:GetAttribute("GearId")
     local spec=catalog.tools[id]
     if not spec then return end
-    local continuous=spec.row==3 or spec.row==4
-    -- Continuous tools use touch down/up. Manual tools use completed taps.
-    if mode=="touch" and continuous~=(touch~=nil) then return end
-    if autoTool then return end
-    if continuous then
-        autoTool,autoId,autoMode,autoPoint=tool,id,mode,touch
+    if autoTool and (autoTool~=tool or autoId~=id) then reset() end
+    if autoTool then
+        if spec.row==3 then reset() end
+        return
     end
+    autoTool,autoId,autoMode,autoPoint=tool,id,mode,touch
     local target=aimAt(root,mode,point)
-    if target then strike(ch,tool,target,targetAt(ch,root,target,tool)) end
+    if target then strike(ch,tool,target,targetAt(ch,root,target,tool),spec.row==3) end
 end
 input.InputBegan:Connect(function(key,used)
     if used then return end
@@ -2696,12 +2697,14 @@ input.InputBegan:Connect(function(key,used)
     elseif key.UserInputType==Enum.UserInputType.Touch then activate("touch",key.Position,key) end
 end)
 input.InputEnded:Connect(function(key)
+    if autoId and catalog.tools[autoId].row==3 then
+        -- Keep a stable screen coordinate after the finger leaves the glass.
+        if key==autoPoint then autoPoint={Position=key.Position} end
+        return
+    end
     if (autoMode=="mouse" and key.UserInputType==Enum.UserInputType.MouseButton1)
         or (autoMode=="down" and key.KeyCode==Enum.KeyCode.F)
         or (autoMode=="touch" and key==autoPoint) then reset() end
-end)
-input.TouchTapInWorld:Connect(function(point,used)
-    if not used then activate("touch",point) end
 end)
 game:GetService("RunService").Heartbeat:Connect(function()
     local ch = player.Character
