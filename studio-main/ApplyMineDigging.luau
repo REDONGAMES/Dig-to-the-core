@@ -507,6 +507,8 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
         extend(m,math.max(0,-center.Y))
     end
     local cut=triangleCut(hit.Normal)
+    local bonus=tools.effects(if whole or rigRegion or not spec.row then nil else player)
+    if not whole and not rigRegion then spec=tools.radius(spec,player) end
     local reach=math.max(spec.soil,spec.rock,spec.liquid or 0)*1.86+4
     local delta = V(reach,reach,reach)
     local region = if rigRegion then rigRegion elseif whole then Region3.new(V(m.cx-76,-bottom,m.cz-76),V(m.cx+76,-top,m.cz+76))
@@ -571,7 +573,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                         if shovel and not liquid then
                             -- Keep the solid intact until the final shovel hit.
                             -- Occupancy already includes damage removed by other tools.
-                            carry=pending+full/tools.hits(spec,key,-point.Y,level)
+                            carry=pending+full*bonus.power/tools.hits(spec,key,-point.Y,level)
                             if carry>=before-1e-8 then
                                 carry=0
                                 ticks=before
@@ -580,7 +582,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                             end
                             strikeProgress=1-(before-ticks-carry)/full
                         else
-                            ticks,carry=tools.wear(before,full,tools.damage(spec,key,-point.Y,level),weight,pending)
+                            ticks,carry=tools.wear(before,full,tools.damage(spec,key,-point.Y,level)*bonus.power*(if liquid then bonus.liquid else 1),weight,pending)
                         end
                     end
                     local removed=if ticks>0 then take(key,ticks,-point.Y,strikeProgress~=nil) else 0
@@ -807,7 +809,7 @@ remote.OnServerEvent:Connect(function(player,target)
     local id,level=hud.ActiveTool(player)
     if not id then return end
     -- Absorb arrival jitter without granting extra sustained strikes.
-    local period=tools.interval(id,level)
+    local period=tools.interval(id,level,player)
     local slack=math.min(.025,period*.4)
     if now<due-slack then return end
     local m = mines[player:GetAttribute("Site")]
@@ -843,7 +845,7 @@ remote.OnServerEvent:Connect(function(player,target)
     if volume>0 or (progress and progress>0) then
         local tint=if hit.Material and hit.Material~=Enum.Material.Water then terrain:GetMaterialColor(hit.Material)
             elseif -hit.Position.Y<scale.LavaEnd then Color3.fromHex(scale.Palette.Lava.hex) else Color3.fromHex(scale.Palette.Liquid.hex)
-        remote:FireAllClients(ch,id,whole and .75 or tools.interval(id,level),hit.Position,hit.Normal,tint,progress,wet,broken,cutKind,marks)
+        remote:FireAllClients(ch,id,whole and .75 or period,hit.Position,hit.Normal,tint,progress,wet,broken,cutKind,marks)
     end
 end)
 Players.PlayerRemoving:Connect(function(player) timers[player]=nil bagNotice[player]=nil end)
@@ -1645,7 +1647,7 @@ local function offer(m,e,index)
         award(m,e,index,player)
         if e.collected then
             exhibit(m,e.artifact,true)
-            game.ReplicatedStorage.HUD16Action:FireClient(player,e.label.." 유물을 회수했어요!")
+            hud.RefreshRelics(m.owner,e.artifact)
         end
     end)
     local socket=Instance.new("Attachment")
@@ -2453,6 +2455,7 @@ local function trace(hit,spec,whole)
     local facets=workspace:FindFirstChild("MineFacets")
     local query=facets and facets:FindFirstChild("CutEdges")
     if not query then hide() return end
+    spec=catalog.radius(spec,player)
     local radius=catalog.shovelRadius(spec,hit.Material,scale.Palette.Soil.material)
     local edges=query:Invoke(hit.Position,hit.Normal,radius or spec.soil,radius or spec.rock,whole,spec.row==1,catalog.cutLimit(spec))
     local used=0
@@ -2533,6 +2536,7 @@ local function strike(ch,tool,target,whole,repeated)
     if whole==nil then return end
     local id=tool:GetAttribute("GearId")
     local interval=whole and .75 or tool:GetAttribute("SwingInterval")
+    if not whole and interval and catalog.tools[id] then interval=catalog.interval(id,tool:GetAttribute("GearLevel"),player) end
     local now=os.clock()
     if not interval or not catalog.tools[id] or now<nextStrike then return end
     local continuous=(catalog.tools[id].row or 0)>=3

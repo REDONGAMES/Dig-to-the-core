@@ -215,9 +215,65 @@ end
 local function boost(level)
  return 1+.05*((level or 1)-1)
 end
-function shop.interval(id,level)
+-- Effects are plot-scoped. Only a manual recovery (state 3) unlocks a pedestal.
+shop.relics={
+ {"DieselCar",2000,"디젤 자동차","이동 속도 +10%","move",1.10},
+ {"PharaohTomb",4000,"파라오의 무덤","판매 금액 +10%","sale",10},
+ {"DavyJonesShip",6000,"데비존스의 함선","가방 용량 +20%","bag",1.20},
+ {"PoseidonTrident",8000,"포세이돈의 삼지창","액체 채굴력 +20%","liquid",1.20},
+ {"TrojanHorse",10000,"트로이 목마","도구 위력 +15%","power",1.15},
+ {"NoahsArk",12000,"노아의 방주","열기 상승 −15%","heat",.85},
+ {"Tyrannosaurus",14000,"티라노사우루스","채굴 반경 +10%","range",1.10},
+ {"Megalodon",16000,"메갈로돈","시추 수익 +20%","rig",20},
+ {"UFO",18000,"UFO","정신집중 시간 −20%","focus",.8},
+ {"TimeMachine",19000,"타임머신","타격 속도 +10%","speed",1.10},
+}
+function shop.relicMask(archive,mine)
+ local mask=0
+ if mine then
+  for i,r in ipairs(shop.relics) do
+   if archive.status(mine,math.floor(r[2]/64),399)==3 then mask+=2^(i-1) end
+  end
+ end
+ return mask
+end
+local cached={}
+function shop.effects(pl)
+ local mask=pl and pl.GetAttribute and pl:GetAttribute("PlotRelicMask") or 0
+ if type(mask)~="number" then mask=0 end
+ if cached[mask] then return cached[mask] end
+ local b={mask=mask,count=0,move=1,sale=0,bag=1,liquid=1,power=1,heat=1,range=1,rig=0,focus=1,speed=1}
+ for i,r in ipairs(shop.relics) do
+  if bit32.btest(mask,2^(i-1)) then b[r[5]]=r[6] b.count+=1 end
+ end
+ cached[mask]=table.freeze(b)
+ return cached[mask]
+end
+function shop.capacity(tier,pl)
+ return math.floor(shop.bags[tier]*shop.effects(pl).bag+.5)
+end
+function shop.saleValue(total,pl,rig)
+ local b=shop.effects(pl)
+ local percent=b.sale+(if rig then b.rig else 0)
+ if percent==0 then return total end
+ -- Round down once per sale in the same decimal format as the wallet.
+ local scaled=digits(cash.times(total,percent))
+ return cash.add(total,pack(scaled:sub(1,-3)))
+end
+function shop.radius(spec,pl)
+ if not spec.row then return spec end
+ local range=shop.effects(pl).range
+ if range==1 then return spec end
+ local out=table.clone(spec)
+ out.soil*=range
+ out.rock*=range
+ if out.liquid then out.liquid*=range end
+ out.rangeBonus=range
+ return out
+end
+function shop.interval(id,level,pl)
  local item=shop.tools[id]
- local seconds=item.interval/boost(level)
+ local seconds=item.interval/boost(level)/(if item.row then shop.effects(pl).speed else 1)
  if item.row==1 then return math.max(seconds,1/3) end
  if item.row==2 then return math.max(seconds,1/4) end
  return seconds
@@ -284,7 +340,7 @@ end
 -- sqrt(12) studs from the aim point, even in the nearest cell.
 function shop.cutLimit(item)
  if item.row and item.row~=1 and item.stage and item.stage<=2 then
-  return if item.stage==1 then 3.5 else 3.9
+  return (if item.stage==1 then 3.5 else 3.9)*(item.rangeBonus or 1)
  end
 end
 function shop.damage(item,key,depth,level)
@@ -867,8 +923,25 @@ local function sync(pl)
   d=table.clone(d)
   d.Gems=profiles[s.host].home.Gems
  end
+ local active=profiles[s.host or pl]
+ local mask=shop.relicMask(Archive,active and active.mine)
+ pl:SetAttribute("PlotRelicMask",mask)
+ d=table.clone(d)
+ d.PlotRelicMask=mask
  pl:SetAttribute("BagVisualTier",if api.IsMineAdmin(pl) then #shop.bags else d.Bag)
  pl:SetAttribute("HUD16State",H:JSONEncode(d))
+end
+function api.RefreshRelics(owner,id)
+ local message
+ for _,r in ipairs(shop.relics) do
+  if r[1]==id then message=r[3].." 회수  ·  "..r[4] break end
+ end
+ for member,s in profiles do
+  if (member==owner or s.host==owner) and not s.closing then
+   sync(member)
+   if message and member.Parent==P then game.ReplicatedStorage.HUD16Action:FireClient(member,message) end
+  end
+ end
 end
 function api.load(pl)
  if closing or profiles[pl] or loading[pl] then return end
@@ -1137,7 +1210,7 @@ function api.ToolAction(pl,op,id,expected)
   if api.IsMineAdmin(pl) then return end
   cost=shop.bagPrices[d.Bag]
   if not cost or expected~=d.Bag then return end
-  message="가방 Lv."..(d.Bag+1).."  ·  "..shop.bags[d.Bag+1].."칸으로 늘어났어요."
+  message="가방 Lv."..(d.Bag+1).."  ·  "..shop.capacity(d.Bag+1,pl).."칸으로 늘어났어요."
  elseif op=="toolUpgrade" then
   cost=shop.upgrades[lv]
   if not cost or id~=gear.active or expected~=lv then return end
@@ -1204,7 +1277,7 @@ function api.Restore(pl,id)
 end
 local function available(d,pl)
  if api.IsMineAdmin(pl) then return math.huge end
- local free=oreCatalog.capacity[d.Bag]
+ local free=shop.capacity(d.Bag,pl)
  for _,n in d.Ores do free-=n end
  return math.max(0,free)
 end
@@ -1276,7 +1349,7 @@ function api.BeginRig(owner,site)
   if done then return end
   done=true
   d.RigRemainder=remainder
-  local total=oreCatalog.quote(gains)
+  local total=shop.saleValue(oreCatalog.quote(gains),owner,true)
   local share,extra=splitCoins(total,#party)
   local first=d.RigRotation or 0
   d.RigRotation=(first+extra)%#party
@@ -1333,7 +1406,7 @@ end
 function api.SellAll(pl,expected)
  local d=get(pl)
  if not d then return 0 end
- local payout=oreCatalog.quote(d.Ores)
+ local payout=shop.saleValue(oreCatalog.quote(d.Ores),pl)
  if expected~=nil and expected~=payout then return 0 end
  local balance=cash.add(d.Coins,payout)
  if payout==0 or not cash.valid(balance) then return 0 end
@@ -1454,6 +1527,7 @@ local function get(pl)
  s.equipped=api.Equipped(pl)
  local _,percent=api.Cooler(pl)
  s.cooling=percent
+ s.ark=require(game.ReplicatedStorage.ToolCatalog).effects(pl).heat
  return s
 end
 local function measure(pl)
@@ -1553,7 +1627,7 @@ local function tickHeat(s,d,dt,contact)
  local rate=if d<=0 then -18*(1+cool/100)
   else (.35+2.15*fraction+(contactHeat[contact] or 0))*math.max(0,1-slow/100)
  local factor=1-(s.cooling or 0)/100
- if d>0 then rate*=factor end
+ if d>0 then rate*=factor*(s.ark or 1) end
  local before=s.heat
  s.heat=math.clamp(before+rate*dt,0,100)
  if s.heat<100 then return 0 end
@@ -1679,6 +1753,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
     and state~=Enum.HumanoidStateType.Swimming and state~=Enum.HumanoidStateType.Climbing) then return end
   local feet=root.Position.Y-root.Size.Y/2-hum.HipHeight-(hum.RigType==Enum.HumanoidRigType.R6 and 2 or 0)
   local seconds=1+8*math.clamp((.25-feet)/require(game.ReplicatedStorage.MineScale).Studs,0,1)
+  seconds*=require(game.ReplicatedStorage.ToolCatalog).effects(pl).focus
   limits[pl]=os.clock()+seconds
   root.Anchored=true
   ch:SetAttribute("FocusDuration",seconds)
@@ -1909,6 +1984,7 @@ local function shopMotion(success)
  end
 end
 local function show(m)
+ ui:SetAttribute("EffectsOpen",false)
  if m~="감정사" and m~="도구 상점" then releaseCounter() end
  bagOffset=0;feedback=nil;modal=m;ui:SetAttribute("Modal",m);draw()
  if m=="감정사" or m=="도구 상점" then shopMotion(false) end
@@ -1917,7 +1993,7 @@ local usedSlots=0
 local cash=require(game.ReplicatedStorage:WaitForChild("ToolCatalog")).cash
 local bagCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
 local function unlimited() return me:GetAttribute("MineAdmin")==true end
-local function capacity() return unlimited() and math.huge or bagCatalog.capacity[tier] end
+local function capacity() return unlimited() and math.huge or workshop.capacity(tier,me) end
 local function limitText() return unlimited() and "∞" or tostring(capacity()) end
 local function gauge(a,x,y,width,value,c)
  rect(a,x,y,width,14,DARK,6)
@@ -3003,19 +3079,19 @@ local function workshopPanel()
   local master=id=="Master" and unlimited()
   local cost=not master and shop.upgrades[lv]
   label(master and "관리자 전용  ·  전체 굴착" or "장착 중   Lv."..lv..(cost and "  →  Lv."..(lv+1) or ""),258,172,269,24,15,teal)
-  local speed=math.round(10/shop.interval(id,lv))/10
-  local nextSpeed=cost and " → "..math.round(10/shop.interval(id,lv+1))/10 or ""
+  local speed=math.round(10/shop.interval(id,lv,me))/10
+  local nextSpeed=cost and " → "..math.round(10/shop.interval(id,lv+1,me))/10 or ""
   label(master and "0.75초마다 64스터드" or "초당 타격   "..speed..nextSpeed.."회",258,196,276,22,15,"46617F")
   if not master then
-   local power=math.round(shop.power(spec,lv)*100)/100
-   local after=cost and " → "..math.round(shop.power(spec,lv+1)*100)/100 or ""
+   local power=math.round(shop.power(spec,lv)*shop.effects(me).power*100)/100
+   local after=cost and " → "..math.round(shop.power(spec,lv+1)*shop.effects(me).power*100)/100 or ""
    label("타격 위력   ×"..power..after,258,218,276,21,14,teal)
   end
   action("UpgradeTool",master and "고정 성능" or cost and "강화   "..cash.format(cost).." 코인" or "최대 강화",258,245,278,cost and "toolUpgrade",id,lv,cost)
   rect(a,20,312,538,82,white,12)
   local price=not unlimited() and shop.bagPrices[tier]
   label(unlimited() and "관리자 무제한 가방" or "가방 용량",40,322,249,26,17)
-  label(unlimited() and "용량 제한 없음" or capacity().."칸"..(price and "  →  "..shop.bags[tier+1].."칸" or ""),40,350,228,26,15,teal)
+  label(unlimited() and "용량 제한 없음" or capacity().."칸"..(price and "  →  "..shop.capacity(tier+1,me).."칸" or ""),40,350,228,26,15,teal)
   action("UpgradeBag",price and "확장   "..cash.format(price).." 코인" or "최대 용량",309,334,227,price and "bagUpgrade",id,tier,price)
   hint="보유 장비를 선택하면 장착되고 강화할 수 있어요."
  elseif workshopTab==2 then
@@ -3030,7 +3106,7 @@ local function workshopPanel()
    label(item.stage.."단계",321,y+6,68,26,14,teal)
    local stat=if row==1 then "흙 반경 "..item.soil elseif row==4 then "액체 반경 "..item.liquid else "암석 반경 "..item.rock
    local current=gear.levels[track[item.stage-1]] or gear.levels[key] or 1
-   label(stat.."스터드   ·   초당 "..math.round(10/shop.interval(key,current))/10 .."회   ·   ×"..math.round(shop.power(item,current)*100)/100,96,y+33,292,23,13,"486480")
+   label(stat.."스터드   ·   초당 "..math.round(10/shop.interval(key,current,me))/10 .."회   ·   ×"..math.round(shop.power(item,current)*shop.effects(me).power*100)/100,96,y+33,292,23,13,"486480")
    action("Select"..key,offer and cash.format(item.cost).." 코인" or "구매 완료",397,y+13,148,offer and "toolBuy",key,0,item.cost)
   end
   hint="상위 장비를 구매하면 기존 슬롯과 강화 단계가 유지돼요."
@@ -3144,7 +3220,7 @@ local function brightPanel()
  if bag then pouch(group(a,20,16,.67),tier)
  else emblem(group(a,20,16,.67),petsOpen and "펫" or (shop or exchange) and "상점" or "로비") end
  if bag then
-  local heading=text(a,unlimited() and "무제한 가방" or (title.."  Lv."..tier),92,11,302,48,26,white)
+  local heading=text(a,unlimited() and "무제한 가방" or (title.."  Lv."..tier),80,11,full and 245 or 315,48,24,white)
   heading.Name="BagHeading"
   obj("UIStroke",heading,{ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,Color=color(ink),Thickness=1.65,LineJoinMode=Enum.LineJoinMode.Round})
  else
@@ -3154,7 +3230,7 @@ local function brightPanel()
  raised(close,0,0,45,43,"FF5968","C12651")
  for _,r in ipairs({45,-45}) do rect(close,10,18,25,6,white,3,r) end
  if exchange then
-  local total=catalog.quote(ores)
+  local total=workshop.saleValue(catalog.quote(ores),me)
   local function field(parent,str,x,y,bw,bh,size,fg,align)
    local label=text(parent,str,x,y,bw,bh,size,fg)
    label.TextXAlignment=align or Enum.TextXAlignment.Center
@@ -3248,9 +3324,34 @@ local function brightPanel()
    end)
   end)
   local price=not unlimited() and workshop.bagPrices[tier]
-  local hint=if price then "도구 상점에서 "..workshop.bags[tier+1].."칸으로 확장  ·  "..cash.format(price).." 코인"
+  local hint=if price then "도구 상점에서 "..workshop.capacity(tier+1,me).."칸으로 확장  ·  "..cash.format(price).." 코인"
       else "부지 옆 광물 감정사에게 자원을 판매하세요."
-  text(a,hint,24,247,438,42,15,ink)
+  local effects=workshop.effects(me)
+  text(a,hint,24,241,438,25,14,ink)
+  local function drawEffects()
+   local panel=a:FindFirstChild("PlotEffects")
+   if panel then panel:Destroy() end
+   if not ui:GetAttribute("EffectsOpen") then return end
+   panel=rect(a,20,76,446,190,paper,10)
+   panel.Name="PlotEffects"
+   for i,r in ipairs(workshop.relics) do
+    local active=bit32.btest(effects.mask,2^(i-1))
+    local x,y=5+((i-1)%2)*220,4+math.floor((i-1)/2)*37
+    rect(panel,x,y,216,34,active and white or trim,7)
+    text(panel,active and r[3] or (r[2].."스터드  ·  미회수"),x+2,y,212,16,12,ink)
+    text(panel,r[4],x+2,y+15,212,18,13,active and "06765D" or "536080")
+   end
+   for _,child in panel:GetDescendants() do if child:IsA("GuiObject") then child.ZIndex+=10 end end
+   panel.ZIndex+=10
+   panel.Active=true
+  end
+  local toggle=btn(a,"RelicEffects",94,269,298,31,function()
+   ui:SetAttribute("EffectsOpen",not ui:GetAttribute("EffectsOpen"))
+   drawEffects()
+  end)
+  drawEffects()
+  rect(toggle,0,0,298,31,deep,9)
+  text(toggle,"부지 유물 효과   "..effects.count.." / 10   ·   보기 / 닫기",0,0,298,31,14,white)
   rect(a,28,198,429,42,white,12)
   local amountLabel=text(a,usedSlots.." / "..limitText(),30,198,102,42,20,full and "D53048" or deep)
   amountLabel.Name="Capacity"

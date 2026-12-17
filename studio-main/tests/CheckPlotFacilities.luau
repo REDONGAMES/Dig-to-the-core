@@ -11,7 +11,8 @@ local m=Instance.new("ModuleScript")
 m.Source=[==[return function()
 local P=game.Players
 local oreCatalog=require(game.ReplicatedStorage.OreCatalog:Clone())
-local cash=require(game.ReplicatedStorage.ToolCatalog:Clone()).cash
+local shop=require(game.ReplicatedStorage.ToolCatalog:Clone())
+local cash=shop.cash
 local api,profiles={},{}
 local function sync() end
 local function get(p) return profiles[p].d end
