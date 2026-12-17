@@ -622,6 +622,298 @@ stage(shared, "ModuleScript", "RelicRecipes", [===[return {
 }
 ]===])
 stage(shared, "RemoteEvent", "HUD16Action")
+stage(shared, "RemoteEvent", "PetStationAction")
+stage(shared, "ModuleScript", "PetProgression", [===[-- Tier numbers are gameplay grades. Skins never change the grade or the count.
+local M={}
+M.names={"일반","희귀","초희귀","영웅","신화","전설"}
+M.values={5,8,10,12,15,20}
+M.first={0,8,13,18,23,27,30}
+M.machines={
+ {name="새싹",price=500,weights={7000,2200,600,160,35,5},color="1B966A"},
+ {name="수정",price=75000,weights={1500,3500,3000,1500,450,50},color="1672C1"},
+ {name="왕관",price=5000000,weights={0,0,3500,4000,2000,500},color="8349D2"},
+}
+local native={}
+for rank=1,6 do
+ for i=M.first[rank],M.first[rank+1]-1 do native["pet"..i]=rank end
+end
+M.native=native
+function M.valid(d)
+ if d.PetRevision~=nil and (type(d.PetRevision)~="number" or d.PetRevision%1~=0 or d.PetRevision<0) then return false end
+ if d.PetStacks==nil then return true end
+ if type(d.PetStacks)~="table" then return false end
+ for id,row in d.PetStacks do
+  if not native[id] or not d.Pets[id] or type(row)~="table" then return false end
+  local total=0
+  for k,count in row do
+   local r=type(k)=="string" and tonumber(k)
+   if not r or r%1~=0 or tostring(r)~=k or r<native[id] or r>6 then return false end
+   if type(count)~="number" or count<1 or count%1~=0 or count>9007199254740991 then return false end
+   total+=count
+  end
+  if total==0 then return false end
+ end
+ return true
+end
+function M.count(d,id,rank)
+ local row=d.PetStacks and d.PetStacks[id]
+ if row then return row[tostring(rank)] or 0 end
+ return if d.Pets[id] and native[id]==rank then 1 else 0
+end
+function M.best(d,id)
+ for rank=6,1,-1 do
+  if M.count(d,id,rank)>0 then
+   return rank,M.values[rank]-(if rank>native[id] then 1 else 0)
+  end
+ end
+ return 0,0
+end
+function M.add(d,id)
+ local rank=native[id]
+ if not rank then return false end
+ local n=M.count(d,id,rank)
+ d.PetStacks=d.PetStacks or {}
+ local row=d.PetStacks[id] or {}
+ row[tostring(rank)]=n+1
+ d.PetStacks[id]=row
+ d.Pets[id]=true
+ d.PetRevision=(d.PetRevision or 0)+1
+ return true
+end
+function M.fuse(d,id,rank)
+ if not native[id] or type(rank)~="number" or rank%1~=0 or rank<native[id] or rank>=6 then return false end
+ local n=M.count(d,id,rank)
+ if n<5 then return false end
+ local row=d.PetStacks[id]
+ row[tostring(rank)]=if n==5 then nil else n-5
+ row[tostring(rank+1)]=(row[tostring(rank+1)] or 0)+1
+ d.PetRevision=(d.PetRevision or 0)+1
+ return true
+end
+function M.draw(d,station,rng,cash)
+ local machine=M.machines[station]
+ if not machine or cash.less(d.Coins,machine.price) then return end
+ local roll=rng:NextInteger(1,10000)
+ for rank,weight in ipairs(machine.weights) do
+  roll-=weight
+  if roll<=0 then
+   local id="pet"..rng:NextInteger(M.first[rank],M.first[rank+1]-1)
+   d.Coins=cash.sub(d.Coins,machine.price)
+   M.add(d,id)
+   return id,rank
+  end
+ end
+end
+return M]===])
+stage(shared, "ModuleScript", "PetPanel", [===[local rs=game:GetService("ReplicatedStorage")
+local lab=require(rs:WaitForChild("PetProgression"))
+local remote=rs:WaitForChild("PetStationAction")
+local cash=require(rs.ToolCatalog).cash
+local me=game.Players.LocalPlayer
+local panel={data={Pets={}},names=lab.names}
+local station,point,selected,grade,award,message,untilTime
+local last=0
+local white,ink="FFFFFF","142F55"
+local shades={"71CCF5","80E7AB","40D7DB","93A7FF","DA98FF","FFC642"}
+local function firstGrade(id)
+ local fallback=0
+ for i=1,6 do
+  local n=lab.count(panel.data,id,i)
+  if n>=5 and i<6 then return i end
+  if n>0 then fallback=i end
+ end
+ return fallback
+end
+function panel.pick(id,show)
+ selected=id
+ grade=firstGrade(id)
+ if grade==0 then return end
+ award=nil message=nil
+ show("펫 합성")
+end
+function panel.summary(id)
+ local best,value=lab.best(panel.data,id)
+ local total=0
+ for i=1,6 do total+=lab.count(panel.data,id,i) end
+ return total,best,value
+end
+function panel.bind(show,draw,current)
+ remote.OnClientEvent:Connect(function(op,id,rank,reason,kind)
+  if op=="open" then
+   if current() and current()~="펫 뽑기" then return end
+   station,point=id,rank
+   selected,award,message=nil,nil,nil
+   show("펫 뽑기")
+  elseif op=="close" then
+   if current()=="펫 뽑기" or current()=="펫 합성" then show(nil) end
+  elseif op=="result" and current()==(kind=="draw" and "펫 뽑기" or "펫 합성") then
+   if kind=="fuse" and id and id~=selected then return end
+   if id then
+    award={id,rank}
+    untilTime=os.clock()+.48
+    if kind=="fuse" then grade=rank end
+   end
+   message=reason
+   draw()
+  end
+ end)
+ game:GetService("RunService").Heartbeat:Connect(function()
+  if current()~="펫 뽑기" then return end
+  local root=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+  if not root or not point or (root.Position-point).Magnitude>14 then show(nil) end
+ end)
+end
+function panel.draw(mode,canvas,w,h,show,draw,btn,rect,text,obj,picture,items,styles)
+ local data=panel.data
+ local drawing=mode=="펫 뽑기"
+ local spec=drawing and lab.machines[station]
+ local tone=spec and spec.color or "7144CA"
+ local id=drawing and (award and award[1]) or selected
+ local item
+ for _,tab in ipairs(items) do for _,entry in ipairs(tab) do if entry[1]==id then item=entry end end end
+ local width,height=494,394
+ local z=math.min(1.15,(w-14)/width,(h-14)/height)
+ local a=btn(canvas,"Dialog",(w-width*z)/2,(h-height*z)/2,width,height,function() end)
+ a.ZIndex=6
+ obj("UIScale",a,{Scale=z})
+ rect(a,0,0,width,height,ink,20)
+ rect(a,4,4,width-8,height-9,tone,18)
+ rect(a,12,58,470,319,"EAF4FF",14)
+ local function label(s,x,y,bw,bh,sz,c)
+  local l=text(a,s,x,y,bw,bh,sz,c or ink)
+  l.TextScaled=true
+  obj("UITextSizeConstraint",l,{MaxTextSize=sz})
+ end
+ local function button(name,s,x,y,bw,bh,fill,fn)
+  local b=btn(a,name,x,y,bw,bh,fn)
+  rect(b,0,3,bw,bh,ink,10)
+  rect(b,1,0,bw-2,bh-1,fill,9)
+  local title=text(b,s,4,0,bw-8,bh,17,white)
+  title.TextScaled=true
+  obj("UITextSizeConstraint",title,{MaxTextSize=17})
+ end
+ local function send(op,key,r)
+  if os.clock()-last<.45 then return end
+  last=os.clock()
+  remote:FireServer(op,key,r,data.PetRevision or 0,data.PetOwner)
+ end
+ label(spec and spec.name.." 펫 뽑기" or "펫 합성",16,8,168,44,24,white)
+ label(cash.format(data.Coins).." 코인",210,10,206,39,18,white)
+ button("Close","×",437,10,40,35,"DE415C",function()show(if drawing then nil else "펫 장착")end)
+ rect(a,23,71,190,194,white,14)
+ local face=rect(a,53,83,130,130)
+ if item then
+  picture(face,item,true,0,0,130,nil,styles[id] or "Original")
+  local shown=drawing and award[2] or grade
+  label(item[2].."  ·  "..lab.names[shown],26,209,184,26,17)
+  label((drawing and "획득  " or "").."보유 "..lab.count(data,id,shown).."마리",27,235,182,22,14,tone)
+  if untilTime and untilTime>os.clock() then
+   local scale=obj("UIScale",face,{Scale=.65})
+   game:GetService("TweenService"):Create(scale,TweenInfo.new(.36,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}):Play()
+   untilTime=nil
+  end
+ else
+  rect(face,12,13,106,106,tone,53)
+  rect(face,19,20,92,92,"BAEAFF",46)
+  rect(face,12,63,106,11,ink,5)
+  rect(face,47,48,36,36,ink,18)
+  rect(face,53,54,24,24,"FFCA48",12)
+  label("어떤 펫이 나올까?",24,213,188,31,17)
+ end
+ if drawing then
+  label("등급",221,70,78,26,14)
+  label("등급 확률",302,70,83,26,14)
+  label("종류별 확률",383,70,91,26,14)
+  for i,weight in ipairs(spec.weights) do
+   local y=98+(i-1)*28
+   rect(a,224,y,245,25,white,7)
+   rect(a,225,y,73,25,shades[i],7)
+   label(lab.names[i],225,y,73,25,14)
+   label(string.format("%g%%",weight/100),300,y,85,25,14)
+   label(string.format("%.4g%%",weight/100/(lab.first[i+1]-lab.first[i])),385,y,83,25,14)
+  end
+  label(message or "같은 등급의 각 동물은 같은 확률로 등장해요.",22,270,450,37,16,message and "BF2546" or ink)
+  button("Inventory","펫 관리",24,316,146,44,"426597",function()show("펫 장착")end)
+  button("DrawPet","1회 뽑기   ·   "..cash.format(spec.price).." 코인",179,316,290,44,tone,function()send("draw",station,0)end)
+ else
+  label("재료 등급 선택",224,70,242,26,16)
+  for i=1,6 do
+   local n=lab.count(data,id,i)
+   local x,y=224+((i-1)%2)*125,101+math.floor((i-1)/2)*48
+   button("Grade"..i,lab.names[i].."  ×"..n,x,y,119,39,grade==i and tone or n>0 and "377AA8" or "889CB5",function()
+    if n>0 then grade=i message=nil award=nil draw() end
+   end)
+  end
+  local count=lab.count(data,id,grade)
+  local textInfo=grade==6 and "전설은 최고 등급이에요." or ("5마리 → "..lab.names[grade+1].." 1마리  ·  효과 "..(lab.values[grade+1]-1).."%")
+  label(message or (award and "합성 성공!  "..item[2].."  ·  "..lab.names[grade] or textInfo),20,245+20,454,30,16,message and "BF2546" or ink)
+  label("합성 펫은 기본 효과보다 1%p 낮아요. 가장 높은 등급이 장착돼요.",22,292,450,20,13)
+  button("Back","장착 관리",24,318,146,42,"426597",function()show("펫 장착")end)
+  local ok=grade<6 and count>=5
+  button("FusePet",grade==6 and "최고 등급" or ("5마리 합성   ·   "..count.." / 5"),179,318,290,42,ok and tone or "8194B1",function()
+   if ok then send("fuse",id,grade) end
+  end)
+ end
+end
+return panel]===])
+stage(game.ServerScriptService, "Script", "PetStations", [===[local rs=game:GetService("ReplicatedStorage")
+local api=require(script.Parent.HUDData)
+local lab=require(rs:WaitForChild("PetProgression"))
+local remote=rs:WaitForChild("PetStationAction")
+local core=workspace:WaitForChild("Core52")
+local plaza=core:WaitForChild("Plaza"):WaitForChild("Open Pet Gacha")
+local stations,session,limits={},{},{}
+local function ready(pl)
+ local host=api.Host(pl)
+ local key=pl:GetAttribute("Site")
+ local plot=key and core:FindFirstChild(key)
+ local ch=pl.Character
+ local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+ local root=ch and ch:FindFirstChild("HumanoidRootPart")
+ if plot and plot:GetAttribute("Occupant")==host.Name and host:GetAttribute("MineReady")
+    and host:GetAttribute("Site")==key and api.Host(host)==host and api.Mine(host)
+    and hum and hum.Health>0 and root then return root,host end
+end
+for _,cabinet in plaza:GetChildren() do
+ local i=tonumber(cabinet.Name:sub(1,2))
+ local spec=lab.machines[i]
+ local part=cabinet:FindFirstChild("Cabinet collider")
+ if not part or not spec then continue end
+ local point=Instance.new("Attachment")
+ point.Name="PetKiosk"
+ point.Parent=part
+ point.Position=Vector3.new(0,-part.Size.Y*.23,part.Size.Z/2+.25)
+ stations[i]=point
+ local prompt=Instance.new("ProximityPrompt")
+ prompt.Name="OpenPets"
+ prompt.ActionText="가격과 확률 보기"
+ prompt.ObjectText=spec.name.." 펫 뽑기"
+ prompt.MaxActivationDistance=12
+ prompt.RequiresLineOfSight=false
+ prompt.Parent=point
+ prompt.Triggered:Connect(function(pl)
+  local root,host=ready(pl)
+  if not root or (root.Position-point.WorldPosition).Magnitude>14 then return end
+  session[pl]={id=i,host=host}
+  remote:FireClient(pl,"open",i,point.WorldPosition)
+ end)
+end
+remote.OnServerEvent:Connect(function(pl,op,slot,rank,rev,ownerId)
+ local now=os.clock()
+ if now<(limits[pl] or 0) then return end
+ limits[pl]=now+.3
+ local root,host=ready(pl)
+ if not root or ownerId~=host.UserId then remote:FireClient(pl,"close") return end
+ if op=="draw" then
+  local s=session[pl]
+  if not s or s.id~=slot or s.host~=host or (root.Position-stations[s.id].WorldPosition).Magnitude>14 then
+   remote:FireClient(pl,"close") return
+  end
+ elseif op~="fuse" or type(slot)~="string" or #slot>5 then return end
+ local id,grade,reason=api.PetAction(pl,op,slot,rank,rev)
+ remote:FireClient(pl,"result",id,grade,reason,op)
+end)
+game.Players.PlayerRemoving:Connect(function(pl) limits[pl]=nil session[pl]=nil end)]===])
 
 stage(game.ServerScriptService, "ModuleScript", "HUDConfig", [===[return {LobbyPlaceId=85006610134536,Store="DTC_Mine_HUD16_v1",StudioPersistence=true,MasterUserId=4652385659,MineAdmins={[4652385659]=true,[12177246024]=true,[12103154648]=true}}
 ]===])
@@ -858,6 +1150,7 @@ assert(#relics==21)
 local buriedRelics={DieselCar=true,PharaohTomb=true,DavyJonesShip=true,PoseidonTrident=true,TrojanHorse=true,NoahsArk=true,Tyrannosaurus=true,Megalodon=true,UFO=true,TimeMachine=true}
 
 local oreCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
+local petLab=require(game.ReplicatedStorage:WaitForChild("PetProgression"))
 local function empty()
  return {BestDepth=0,Coins=0,Gems=0,Pets={},Equipped={},Relics={},Ores={Iron=0,Lapis=0,Emerald=0,Diamond=0},Bag=1,Surface=false}
 end
@@ -898,6 +1191,7 @@ local function valid(d)
  if type(d)=="table" and d.Tools~=nil and not validTools(d.Tools) then return false end
  if type(d)~="table" or not cash.valid(d.Coins) or not integer(d.Gems) or not integer(d.Bag) or not shop.bags[d.Bag] or type(d.Surface)~="boolean" then return false end
  for _,k in {"Pets","Equipped","Relics","Ores"} do if type(d[k])~="table" then return false end end
+ if (d.PetStacks~=nil or d.PetRevision~=nil) and not petLab.valid(d) then return false end
  local check={}
  for _,id in ipairs(d.Equipped) do
   if not pets[id] or not d.Pets[id] or check[id] then return false end
@@ -928,6 +1222,7 @@ local function sync(pl)
  pl:SetAttribute("PlotRelicMask",mask)
  d=table.clone(d)
  d.PlotRelicMask=mask
+ d.PetOwner=(s.host or pl).UserId
  pl:SetAttribute("BagVisualTier",if api.IsMineAdmin(pl) then #shop.bags else d.Bag)
  pl:SetAttribute("HUD16State",H:JSONEncode(d))
 end
@@ -1155,10 +1450,36 @@ function api.ChangeCurrency(pl,key,amount)
  end
  return true
 end
+local randomPet=Random.new()
+function api.PetAction(pl,op,slot,rank,rev)
+ local d=get(pl)
+ if not d or rev~=(d.PetRevision or 0) then return nil,nil,"보유 수량을 다시 확인해 주세요." end
+ local id,grade
+ if op=="draw" then
+  id,grade=petLab.draw(d,slot,randomPet,cash)
+  if not id then return nil,nil,"코인이 부족해요." end
+ elseif op=="fuse" then
+  if not petLab.fuse(d,slot,rank) then return nil,nil,"같은 등급의 같은 펫 5마리가 필요해요." end
+  id,grade=slot,rank+1
+ else return end
+ sync(pl)
+ return id,grade
+end
+function api.PetPower(pl)
+ local d=get(pl)
+ local values={}
+ if d then
+  for _,id in ipairs(d.Equipped) do
+   local _,power=petLab.best(d,id)
+   values[id]=power
+  end
+ end
+ return values
+end
 function api.GrantPet(pl,id)
  local d=get(pl)
  if not d or not pets[id] then return false end
- d.Pets[id]=true sync(pl) return true
+ petLab.add(d,id) sync(pl) return true
 end
 function api.Equip(pl,id,style)
  local d=get(pl)
@@ -1525,6 +1846,7 @@ local function get(pl)
   pl:SetAttribute("Heat",0)
  end
  s.equipped=api.Equipped(pl)
+ s.petPower=api.PetPower(pl)
  local _,percent=api.Cooler(pl)
  s.cooling=percent
  s.ark=require(game.ReplicatedStorage.ToolCatalog).effects(pl).heat
@@ -1619,9 +1941,10 @@ local function tickHeat(s,d,dt,contact)
  local slow,cool,resist=0,0,0
  for _,id in ipairs(s.equipped) do
   local stat=pets[id]
-  if stat[1]==1 then slow+=stat[2]
-  elseif stat[1]==2 then cool+=stat[2]
-  elseif stat[1]==3 then resist+=stat[2] end
+  local power=(s.petPower and s.petPower[id]) or stat[2]
+  if stat[1]==1 then slow+=power
+  elseif stat[1]==2 then cool+=power
+  elseif stat[1]==3 then resist+=power end
  end
  local fraction=math.clamp(d/mineScale.Studs,0,1)
  local rate=if d<=0 then -18*(1+cool/100)
@@ -2310,9 +2633,10 @@ local currency={{"Coin","Coin","fefbc7f9f0abfdf190fbeb8bf8e68ffae57ff4dc84feef52
 {"SharedGem","SharedGem","ffffffe3e9e9eae1edd1e1dee6dde7e4dbe6dedbe3e2d9e5e1d9e4e1d8e6e1d8e4e1d7e4e0d7e3dacfe8d2c1e8c9e1dec9dfddccc6e2ccbce5c6b6e5c4b3e5c2b2e0addfd3b0c8d48bc2bf71b9b6c4b0e3c0b0e0bcaae7b2a6e9af9eeaa09cdbb293e4a696e3a595e39f92dd8c7bd77491b23695997366ce526a98695aca5a54a14e559235507b5643b542427d3949743a417a3341702c3e6b2a32670000d7000100000000",[[Z73+Z59+&Z58+$$Z564+*$&Z29$6Z244/*.$$Z26$$/<Z2400),.&&Z24$$/57Z230/0*,,.&$Z21&$$'4=6Z230/0,,,,.'$&Z18&$&'.774Z23400-,,,,.)$)Z16$$))&3=706Z22040.,,,,,.)$&Z13$$$)'&.77706Z210/44.*,,,,,.,$&Z11$$')''&3=7757Z210044.),,,,,,,.$'Z09$$''''&.777776Z214044.),,,,,,,+.$&Z06$$$)''''&3=77774Z210444/*,,,,,,,,.'$>Z04+"')''''&-77777705Z190/444/*,,,,,,,.'/>CZ04/$''''''&0=7777706Z1940444/*,,,,,,.'/@@@Z045$'''''&-777777757Z1944444/*,,,,,.'/@C@@Z04>''''''&3=77777777Z19/4444/*,,,,.'/@CC@CZ04>/&''''+57777777=5Z184/44440*,,,.'/@CCC@CZ04?0&'''&3=7777777706Z16J0044440*,,.'/CCCCC@CZ04>6'''')577777777746Z13MMMJ0444440,,.'/CCCCCC@CZ04>>.&'&3=77777777757Z11LMMMPG0444440,.'3CCCCCCC@CZ04>>/&')5777777777=7=Z10LLLMMPA0544444.&3CCCCCCCC@CZ04>>4&&/=77777777===5Z10MLMLMM70000000)3CCCCCCCCC@DZ046>6''577777777====4<Z05TT!!MJLLMMFEEB>=754CCCCCCCCCC@CZ046>>-/=77777=======5=!!!TTST!!J;MMMPMKKIIFFFECCCCCCCCCD@C!!!>6>?005555557777===6<!TTSTTT!!J8GMMPRLIIIFFFFCCCCCCCCCC@D!!!>5?>@FEEEAAC??>=====?MTTTTTT!!M9:MMRRPKKIIFFFECCCCCCCCD@C!!!>6?>FKKKKKKKKKKKKKKKLPTTTTST!!J98GMPRRMKIIIFFFCCCCCCCDD@C!!!>6>>FIIIIIIKKKKOOOOLJPTTTTST!!J988GMPRRLKIIFFFDCDDDCDDD@C!!!?>>?IIIIIIKKKKKOOOL:JRTTTTST!!MG888JMRRROKIIFFECDDDDDDD@C!!!>>>CIIIIIKKKKOOOOOG8JRTTTTST!!!MG888JMMPROKIIFFDDDDDDDD@D!!!>>>EKIIIKKKKOOOOOM98JSTTTTSZ05MG8882%%9POKIIFECDDDDDD@D!!!?>>FKIIIKKKOOOOOM:88JSTTTQZ07M;1%%%%%:POKIIFDDEDEEE@D!!!?>>FKIKKKKOOOOMJ:88:NRTSQZ09M9%%%%%%JPKKIFEDEEEEE@D!!!?>?IKKKKKOE399G:88:TPQQQZ119#%%%%2MUMKIIFEEEEEEA:!!!?>CKKKKKOA%%%%188;TPQQQZ12%#%%%%2MUSLKIFEEEE;;;;;!!@>EKKKKOI%%%%%%8;TPQQQZ14%#%%%9NPRSOIIFEG;;;;;;;;C>FKKKKOI%%%%%%:UPQQQZ16%2%9::JMRROIG;;;::;;;;;GAIKKOOOI%%%%%%:TQQQZ18JM;88:JMRM;;;:8119:;;;;;JOOOOMJ2%22%#GTQQZ20UJ888:JPJ;:8112112:;;;HNOOOMM:82###GTQQZ22PJ888:MJ:2112111119;;HTROMJ:888GJJSQQZ24PG888:G:12111112%:;;HTUPJ:888JUTTQQZ26PG888::11111112%:H;HTUJ8888JUPQNQZ28MG88::11111112%:H;HTN8888JTPQQQZ30MG8::111111121:H;HH:888JTPSQQZ32M::;%1211112%:H;HH:88NSPQQQZ34MG;:1%2122%2;H;HH::NSPSQQZ36MG;;9%1%1:HHH;H;:NSQSQQZ38M;;H:2:HHHHHHH;NTQQQQZ40M;;HHHHHHHH;;SUQQQZ43M;;HHHTHH;;TTQQQZ45M::NUUH:;TTQQQZ46SJ:NUU;;TSQQQZ48RJNUTHTSQQQZ50PMUTRRNQQZ52MSSPQQZ55SRZ92]]}}
 local equipped,owned,petPage={}, {},1
 feedback=nil
+local petLab=require(game.ReplicatedStorage:WaitForChild("PetPanel"))
 local function effects(item)
- if item[5]==3 then return "과열 피해 −"..item[6].."%" end
- return ({"온도 상승 속도 −","지상 냉각 속도 +"})[item[5]]..item[6].."%"
+ local _,_,value=petLab.summary(item[1])
+ return ({"온도 상승 속도 −","지상 냉각 속도 +","과열 피해 −"})[item[5]]..(value>0 and value or item[6]).."%"
 end
 local function equip(item,style)
  local id=item[1]
@@ -2691,7 +3015,7 @@ end
 
 local function book()
  local isPet=modal=="펫" or modal=="펫 장착"
- local names=isPet and {"일반","드문","희귀","레어","에픽","전설"} or ranks
+ local names=isPet and petLab.names or ranks
  local colors=isPet and {"66C9FF","83EE77","52E9CF","7E9CFF","D494FF","FFCE47"} or {"FFCD67","80E695","51D0FF","CF92FF","FF913E"}
  local tab=isPet and petPage or page
  local list=isPet and pets[tab] or rows[tab]
@@ -2831,7 +3155,14 @@ local function book()
     local badge=active and "해제" or worn and "변경" or #equipped==3 and "가득 참" or "장착"
     rect(tile,W-67,H-33,58,26,active and "10AD67" or worn and "8659DF" or #equipped==3 and "6583AD" or "097BD4",8)
     text(tile,badge,W-67,H-33,58,26,13,white)
-    btn(tile,"Equip_"..item[1],0,0,W,H,function()equip(item,petStyle)end)
+    local total,best=petLab.summary(item[1])
+    local chip=math.min(W-46,104)
+    rect(tile,6,6,chip,24,"653DBC",8)
+    local caption=text(tile,petLab.names[best].." · 합성 ×"..total,9,6,chip-6,24,13,white)
+    caption.TextScaled=true
+    obj("UITextSizeConstraint",caption,{MaxTextSize=13})
+    btn(tile,"Fuse_"..item[1],0,0,W,H-36,function()petLab.pick(item[1],show)end)
+    btn(tile,"Equip_"..item[1],0,H-36,W,36,function()equip(item,petStyle)end)
    end
   end
  end
@@ -3441,6 +3772,7 @@ local function popup()
  local p=btn(canvas,"Backdrop",0,0,w,h,function() show(nil) end)
  p.BackgroundTransparency=.4;p.ZIndex=5
  if modal=="도구 상점" then workshopPanel();return end
+ if modal=="펫 뽑기" or modal=="펫 합성" then petLab.draw(modal,canvas,w,h,show,draw,btn,rect,text,obj,picture,pets,petStyles) return end
  if modal=="유물" or modal=="펫" or modal=="펫 장착" then book();return end
  if modal~="진행도" and modal~="깊이" then brightPanel();return end
  local zoom=math.min(1.12,(w-18)/426,(h-18)/264)
@@ -3586,10 +3918,13 @@ local function sync()
  if ui.Enabled and ui.AbsoluteSize.X>0 and ui.AbsoluteSize.Y>0 then draw() end
 end
 
+petLab.bind(show,draw,function()return modal end)
 local function hydrate()
  local raw=me:GetAttribute("HUD16State")
  if not raw then return end
  local d=game.HttpService:JSONDecode(raw)
+ if petLab.data.PetOwner~=d.PetOwner and (modal=="펫 뽑기" or modal=="펫 합성") then modal=nil ui:SetAttribute("Modal",nil) end
+ petLab.data=d
  equipment=d.Tools
  myRigLevel=d.RigLevel or 1
  if equipment then prepareOffers(equipment) end

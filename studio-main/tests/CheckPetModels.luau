@@ -38,6 +38,7 @@ local w,h=1280,720
 local canvas=Instance.new("Frame")
 local portrait,modal,petPage
 local equipped,owned={},{}
+local petLab=require(game.ReplicatedStorage.PetPanel:Clone())
 ]===]..slice(hud,"local function obj(kind,parent,props)","local function btn(")..slice(hud,"local function btn(", "\nend\n").."\nend\n"..[===[
 ]===]..slice(hud,"local pets={","local imageIds=")..slice(hud,"local petStyle,petStyles="," local key=item[1]..")..[===[
  error("missing 3D pet preview")
@@ -57,6 +58,7 @@ for _,mobile in {false,true} do
    owned={}
    if mode=="펫 장착" then for _,v in tab do owned[v[1]]=true end end
    equipped=if mode=="펫" then {} else {tab[1]}
+   petLab.data={Pets=owned}
    book()
    for j,item in tab do
     local id=item[1]
@@ -68,6 +70,7 @@ for _,mobile in {false,true} do
     assert(view.CurrentCamera and view[id].Body and not view[id].Body.CanCollide)
     assert((view[id]:FindFirstChild("Aura")~=nil)==(i>=2 or style~="Original"))
     assert((canvas:FindFirstChild("Equip_"..id,true)~=nil)==(owned[id]==true))
+    assert((canvas:FindFirstChild("Fuse_"..id,true)~=nil)==(owned[id]==true))
     assert(view:GetAttribute("Style")==style)
     local known=owned[id]==true
     assert(view.ImageColor3==(if known then Color3.new(1,1,1) else Color3.new()))
