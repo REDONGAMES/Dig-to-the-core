@@ -141,6 +141,26 @@ local data={
 }
 local neon={Solar=true,Flux=true,Magma=true,Plasma=true}
 local metal={Steel=true,Platinum=true,Gold=true,Brass=true,Copper=true}
+-- Keep registered mesh IDs. Separate material shells from the same tier by a few thousandths of a stud.
+local layer={}
+local function finishPart(p,tier,size,center,material)
+ local index=layer[tier] or 0
+ layer[tier]=index+1
+ local delta=index*.0016
+ p.Size=size* (1+delta*.55)
+ p.CFrame=CFrame.new(center+V(0,0,delta))*CFrame.Angles(0,math.pi,0)
+ p.RenderFidelity=Enum.RenderFidelity.Precise
+ p.CastShadow=index==0
+ if material=="Hide" or material=="Oak" then
+  p.Material=Enum.Material.Leather
+ elseif material=="Canvas" then
+  p.Material=Enum.Material.Fabric
+ elseif material=="Gunmetal" then
+  p.Material=Enum.Material.Metal
+ elseif material=="Rubber" then
+  p.Material=Enum.Material.Rubber
+ end
+end
 local count=0
 for _,row in data do
  local key,id,tier,center,size,hex,material=table.unpack(row)
@@ -168,6 +188,7 @@ for _,row in data do
  p.CFrame=CFrame.new(center)*CFrame.Angles(0,math.pi,0)
  p.Color=Color3.fromHex(hex)
  p.Material=if neon[material] then Enum.Material.Neon elseif metal[material] then Enum.Material.Metal else Enum.Material.SmoothPlastic
+ finishPart(p,tier,size,center,material)
  p.Parent=model
  count+=1
 end
@@ -208,6 +229,9 @@ function display.icon(parent,tier)
   end end end
  end
  camera.CFrame=CFrame.lookAt(target+eye*distance,target)
+ for _,prior in parent:GetChildren() do
+  if prior.Name=="BagPreview" and prior:IsA("ViewportFrame") then prior:Destroy() end
+ end
  view.Parent=parent
  return true
 end
@@ -224,6 +248,7 @@ function display.wear(torso,tier)
  bag:PivotTo(torso.CFrame*CFrame.new(0,-.13*scale,torso.Size.Z/2+.35*scale))
  for _,part in bag:GetChildren() do
   part.Anchored=false
+  part.RootPriority=-127
   local joint=Instance.new("WeldConstraint")
   joint.Part0=torso
   joint.Part1=part

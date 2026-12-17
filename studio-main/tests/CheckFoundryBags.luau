@@ -7,6 +7,7 @@ torso.CFrame=CFrame.new(1,4,6)*CFrame.Angles(0,.62,0)
 local parts=0
 for i=1,25 do
  assert(render.icon(parent,i))
+ assert(render.icon(parent,i) and #parent:GetChildren()==1)
  local v=parent.BagPreview
  assert(v.CurrentCamera and v:FindFirstChild(tostring(i)))
  for _,p in v[tostring(i)]:GetChildren() do
@@ -22,6 +23,7 @@ for i=1,25 do
  for _,p in bag:GetChildren() do
   assert(not p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch and p.Massless)
   assert(p.WeldConstraint.Part0==torso and p.WeldConstraint.Part1==p)
+  assert(p.RenderFidelity==Enum.RenderFidelity.Precise)
   parts+=1
  end
 end
