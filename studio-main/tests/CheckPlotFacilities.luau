@@ -18,7 +18,7 @@ local function sync() end
 local function get(p) return profiles[p].d end
 function api.Host(p) return profiles[p].host or p end
 local function user(id,host,site)
- local p={UserId=id,Parent=P,GetAttribute=function()return site or "PlotA" end}
+ local p={UserId=id,Parent=P,GetAttribute=function(self,key) if key=="PlotRelicMask" then return self.mask or 0 end return site or "PlotA" end}
  profiles[p]={host=host,d={Coins=0,Bag=1,Ores={Iron=10},Gems=0}}
  return p
 end
@@ -44,6 +44,18 @@ for _,p in {owner,a,b} do
  earned+=w.Coins
 end
 assert(earned==total and get(other).Coins==0 and get(away).Coins==0)
+-- Only the guest has the 20% rig bonus. Preserve both other shares.
+local before={get(owner).Coins,get(a).Coins,get(b).Coins}
+a.mask=128
+take,commit,sell=api.BeginRig(owner,"PlotA")
+assert(sell({name="Quartz",units=300}))
+local base=oreCatalog.quote({Quartz=300})/3
+local paid,members=commit()
+assert(members==3 and not commit())
+assert(get(owner).Coins-before[1]==base and get(b).Coins-before[3]==base)
+assert(get(a).Coins-before[2]==base+math.floor(base/5))
+assert(paid==3*base+math.floor(base/5))
+a.mask=0
 local big="987654321012345678901"
 local q,r=splitCoins(big,3)
 assert(cash.add(cash.times(q,3),r)==big)

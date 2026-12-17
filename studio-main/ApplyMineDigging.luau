@@ -711,7 +711,8 @@ local function installRig(m)
     local blocked
     local function show(depth)
         local rate=if running then hud.RigRate(m.rigIncome or 0) else "0"
-        prompt.ObjectText=level.."단계 · "..depth.."스터드 · "..rate.." 코인/초"
+        local status=if running then "총 "..rate.." 코인/초" else "접속 중에만 작동"
+        prompt.ObjectText=level.."단계 · "..depth.."스터드 · "..status
         model:SetAttribute("CoinsPerSecond",rate)
         model:SetAttribute("RigMembers",if running then m.rigMembers or 1 else 0)
         prompt.ActionText=if blocked then "유물 회수 필요" elseif running then "시추 정지" else "시추 시작"
@@ -737,6 +738,8 @@ local function installRig(m)
         end
         blocked=nil
         running=not running
+        -- A new session or a manual restart must earn a full step before cutting.
+        if running then nextStep=os.clock()+stepTime end
         m.rigIncome,m.rigMembers=0,nil
         show(active.rigDepth)
     end)

@@ -26,7 +26,7 @@ local running,blocked,level,nextStep,stepTime=true,nil,8,0,2
 local shown,cuts=0,0
 local function allowed(p) return p==owner end
 local function show(d) shown=d end
-local function configure() error("unexpected upgrade") end
+local function configure(tier) level=tier end
 local function excavate() cuts+=1 return 0,true end
 local prompt={MaxActivationDistance=15}
 local mount={WorldPosition=V(0,0,0)}
@@ -57,10 +57,23 @@ e.collected=true
 tickRig()
 assert(not running and not blocked and cuts==0)
 toggle(owner)
+tickRig()
+assert(running and nextStep>os.clock() and cuts==0)
 nextStep=0
 tickRig()
 assert(running and cuts==1 and active.rigDepth==1996)
-return "OK: rotated contact, no cut, party notice once, lock and manual restart"
+-- Release the plot, then restore the same saved depth without any offline tick.
+m.owner=nil
+tickRig()
+assert(not running and not active and cuts==1)
+m.owner=owner
+nextStep=-99999
+tickRig()
+assert(not running and active.rigDepth==1996 and cuts==1)
+toggle(owner)
+tickRig()
+assert(running and cuts==1 and nextStep>os.clock())
+return "OK: contact, manual restart, offline stop, restore without catch-up"
 ]===]
 local result=require(test)
 test:Destroy()

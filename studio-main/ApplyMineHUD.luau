@@ -1670,12 +1670,15 @@ function api.BeginRig(owner,site)
   if done then return end
   done=true
   d.RigRemainder=remainder
-  local total=shop.saleValue(oreCatalog.quote(gains),owner,true)
-  local share,extra=splitCoins(total,#party)
+  -- Divide the base sale first. Bonuses are independent of the other wallets.
+  local share,extra=splitCoins(oreCatalog.quote(gains),#party)
+  local total=0
   local first=d.RigRotation or 0
   d.RigRotation=(first+extra)%#party
   for i,pl in party do
-   local value=if (i-1-first)%#party<extra then cash.add(share,1) else share
+   local base=if (i-1-first)%#party<extra then cash.add(share,1) else share
+   local value=shop.saleValue(base,pl,true)
+   total=cash.add(total,value)
    if value~=0 then
     local wallet=profiles[pl].d
     wallet.Coins=cash.add(wallet.Coins,value)
