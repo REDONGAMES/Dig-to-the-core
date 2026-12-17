@@ -22,6 +22,18 @@ local function stage(parent, class, name, source)
 end
 assert(shared:FindFirstChild("OreCatalog") and shared:FindFirstChild("MineScale") and server:FindFirstChild("HUDData"), "Run ApplyMineHUD first")
 assert(core:FindFirstChild("Foundation") and core:FindFirstChild("Plaza"), "Missing mine geometry")
+-- Rebuild the shared gem template on clean copies of the place.
+if not game.ServerStorage:FindFirstChild("SharedGem_Brilliant") then
+    local gem=game:GetService("AssetService"):CreateMeshPartAsync(Content.fromUri("rbxassetid://138032670712163"))
+    gem.Name="SharedGem_Brilliant"
+    gem.TextureID="rbxassetid://85904971252882"
+    gem.Color=Color3.new(1,1,1)
+    gem.Anchored=true
+    gem.CanCollide=false
+    gem.CanTouch=false
+    gem.CanQuery=false
+    gem.Parent=game.ServerStorage
+end
 for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
     local plot = core:FindFirstChild(id)
     assert(plot and plot:FindFirstChild("DigSite") and (plot:FindFirstChild("Dune sand") or plot:FindFirstChild("Gravel")), id)
@@ -1305,6 +1317,45 @@ local function placeRelic(m,index,entries)
     if math.floor(-e.pos.Y/64)==index then table.insert(entries,e) end
 end
 
+-- Independent stream and unused save cells. Ore layouts and the relic's
+-- reserved 399 slot must be identical to saves from before shared gems.
+local function addSharedGems(m,index,entries,count,oreHeight)
+    local target=math.round(4*oreHeight/64)
+    if target==0 then return end
+    local occupied={}
+    for _,entry in entries do occupied[entry.cell]=true end
+    local relic=nearbyRelic(m,index)
+    local rng=Random.new(m.seed*512+index+2000000000000)
+    local choices={}
+    for cell=0,math.min(count,400-RELICS)-1 do
+        if not occupied[cell] then table.insert(choices,cell) end
+    end
+    rng:Shuffle(choices)
+    local function free(pos)
+        if relic then
+            local gap=relic.box:PointToObjectSpace(pos):Abs()-relic.half
+            if math.max(gap.X,gap.Y,gap.Z)<3 then return false end
+        end
+        for _,other in entries do
+            if not other.template and (pos-other.pos).Magnitude<8 then return false end
+        end
+        return true
+    end
+    for _,cell in choices do
+        local d=index*64+math.floor(cell/100)*16+8+rng:NextNumber(-3,3)
+        if d<MIN_ORE_DEPTH then continue end
+        local pos=V(m.x+(cell%10-4.5)*15+rng:NextNumber(-3,3),-d,
+            m.z+(math.floor(cell/10)%10-4.5)*15+rng:NextNumber(-3,3))
+        if not free(pos) then continue end
+        local entry={name="SharedGem",pos=pos,cell=cell,scale=rng:NextNumber(.9,1.1),angle=rng:NextNumber(0,2*math.pi)}
+        -- Consumers expect a section's relic, if present, to be last.
+        local last=entries[#entries]
+        table.insert(entries,if last and last.template then #entries else #entries+1,entry)
+        target-=1
+        if target==0 then break end
+    end
+end
+
 local function placeMesh(parent,ore,cf,scale)
     local folder=storage:FindFirstChild("CrystalCabinet100")
     local template=folder and folder:FindFirstChild(ore.mesh,true)
@@ -1364,6 +1415,31 @@ function M.reset(m)
     updateGallery(m)
     m.deposits:ClearAllChildren()
     m.layouts={}
+end
+
+local archive=require(game.ServerScriptService.MineArchive)
+local geology=require(game.ServerScriptService.DigServer.Geology)
+local soil=require(game.ReplicatedStorage.MineScale).Palette.Soil
+local function voxelCenter(x)
+    return math.floor(x/4)*4+2
+end
+
+-- Thin the original candidates only after size and spacing decisions.
+-- Keep previously exposed and collected cells on their original save keys.
+local function thinSharedGems(m,index,entries)
+    local rng=Random.new(m.seed*512+index+6000000000000)
+    local cx=m.cx or math.round(m.x/4)*4
+    local cz=m.cz or math.round(m.z/4)*4
+    for i=#entries,1,-1 do
+        local e=entries[i]
+        if e.name~="SharedGem" then continue end
+        local roll=rng:NextInteger(1,100)
+        if m.archive and archive.status(m.archive,index,e.cell)~=0 then continue end
+        local layer,sample=geology.slice(m.seed,-voxelCenter(e.pos.Y))
+        if sample then layer=sample(voxelCenter(e.pos.X)-cx,voxelCenter(e.pos.Z)-cz) end
+        local chance=if layer==soil then 1 else 40
+        if roll>chance then table.remove(entries,i) end
+    end
 end
 
 -- Keep the original 160 draws and all saved cell IDs. Fill vacant cells
@@ -1468,7 +1544,9 @@ function M.generate(m,index,height)
         if ores==oreCount then break end
     end
     placeRelic(m,index,entries)
+    addSharedGems(m,index,entries,count,oreHeight)
     addExtraOres(m,index,entries,count,oreHeight)
+    thinSharedGems(m,index,entries)
     m.layouts[index]=entries
     return entries
 end
@@ -1510,7 +1588,24 @@ local function render(m,e,index)
     end
     local zero=V(0,0,0)
     local gold=rgb(242,174,51)
-    if e.name=="Relic" then
+    if e.name=="SharedGem" then
+        object:SetAttribute("Kind","SharedGem")
+        object:SetAttribute("DisplayName","공동 보석")
+        local source=storage:FindFirstChild("SharedGem_Brilliant")
+        local part=source and (if source:IsA("MeshPart") then source else source:FindFirstChildWhichIsA("MeshPart",true))
+        if part then
+            local gem=part:Clone()
+            gem.Anchored=true
+            gem.CanCollide=false
+            gem.CanTouch=false
+            gem.CanQuery=false
+            gem.Size*=3.6*e.scale/math.max(gem.Size.X,gem.Size.Y,gem.Size.Z)
+            gem.CFrame=base
+            gem.Parent=object
+        else
+            piece("Violet",V(2.45,2.45,2.45),zero,CFrame.Angles(0,0,math.pi/4),rgb(148,84,255),Enum.Material.SmoothPlastic)
+        end
+    elseif e.name=="Relic" then
         local side=CFrame.Angles(0,math.pi/2,0)
         piece("Seal",V(.72,3.4,3.4),zero,side,gold,Enum.Material.Metal,Enum.PartType.Cylinder)
         piece("Inlay",V(.84,2.8,2.8),zero,side,rgb(26,53,65),Enum.Material.Slate,Enum.PartType.Cylinder)
@@ -1543,7 +1638,6 @@ local function render(m,e,index)
 end
 
 local discovery=game.ReplicatedStorage:WaitForChild("MineDiscovery")
-local archive=require(game.ServerScriptService.MineArchive)
 function M.restore(m,list,index)
     for _,e in list do
         local state=archive.status(m.archive,index,e.cell)
@@ -1600,6 +1694,7 @@ local function uncovered(e,origin)
 end
 
 local function award(m,e,index,player,fromDig,sell)
+    if e.name=="SharedGem" and (not m.owner or hud.Host(player)~=m.owner or hud.Mine(m.owner)~=m.archive) then return end
     if e.previouslyGranted then
         e.collected=true
     elseif sell and e.name~="SharedGem" then
@@ -1608,6 +1703,7 @@ local function award(m,e,index,player,fromDig,sell)
         return
     end
     if m.archive then archive.mark(m.archive,index,e.cell,true,e.template~=nil) end
+    if e.name=="SharedGem" then game.ReplicatedStorage.HUD16Action:FireClient(player,"공동 보석 +1") end
     if e.model then e.model:Destroy() e.model=nil end
     discovery:FireClient(player,e.name,e.pos)
 end
@@ -1713,12 +1809,15 @@ function M.sweep(m,top,bottom,player)
         end
     end
     hud.CollectLayer(player,batch)
+    local gems=0
     for _,e in batch do
         if e.collected then
+            if e.name=="SharedGem" then gems+=1 end
             archive.mark(m.archive,math.floor(-e.pos.Y/64),e.cell,true)
             if e.model then e.model:Destroy() e.model=nil end
         end
     end
+    if gems>0 then game.ReplicatedStorage.HUD16Action:FireClient(player,"공동 보석 +"..gems) end
 end
 
 function M.reveal(m,center,player,rigHalf,fromDig,sell)

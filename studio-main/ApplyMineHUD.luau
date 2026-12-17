@@ -124,14 +124,14 @@ local shop={
  upgrades={500,50000,50000000,50000000000},
  -- Price to enter each tier. Offset is measured along each axis from plot centre.
  rigs={
-  {variant="V1_Iron",width=16,offset=56,stepTime=2.0,maxDepth=1000,cost=0},
-  {variant="V2_Iron",width=24,offset=48,stepTime=1.8,maxDepth=2500,cost=500000},
-  {variant="V3_Iron",width=32,offset=40,stepTime=1.6,maxDepth=4800,cost=75000000},
-  {variant="V3_Gold",width=40,offset=32,stepTime=1.4,maxDepth=7248,cost=5000000000},
-  {variant="V4_Gold",width=48,offset=24,stepTime=1.2,maxDepth=9600,cost=800000000000},
-  {variant="V4_Diamond",width=56,offset=16,stepTime=1.0,maxDepth=12000,cost="100000000000000"},
-  {variant="V5_Gold",width=64,offset=8,stepTime=0.8,maxDepth=16000,cost="2000000000000000"},
-  {variant="V5_Diamond",width=72,offset=0,stepTime=0.6,maxDepth=20000,cost="250000000000000000"},
+  {variant="V1_Iron",width=16,offset=56,stepTime=2.0,maxDepth=1000,gemCost=0},
+  {variant="V2_Iron",width=24,offset=48,stepTime=1.8,maxDepth=2500,gemCost=5},
+  {variant="V3_Iron",width=32,offset=40,stepTime=1.6,maxDepth=4800,gemCost=10},
+  {variant="V3_Gold",width=40,offset=32,stepTime=1.4,maxDepth=7248,gemCost=20},
+  {variant="V4_Gold",width=48,offset=24,stepTime=1.2,maxDepth=9600,gemCost=35},
+  {variant="V4_Diamond",width=56,offset=16,stepTime=1.0,maxDepth=12000,gemCost=55},
+  {variant="V5_Gold",width=64,offset=8,stepTime=0.8,maxDepth=16000,gemCost=80},
+  {variant="V5_Diamond",width=72,offset=0,stepTime=0.6,maxDepth=20000,gemCost=120},
  },
  -- Tier indices 1..3 are save-compatible. Each price buys the NEXT tier.
  -- Coin-only pacing: soil, rock, upper/lower mantle, liquid and iron.
@@ -1223,6 +1223,8 @@ local function sync(pl)
  d=table.clone(d)
  d.PlotRelicMask=mask
  d.PetOwner=(s.host or pl).UserId
+ d.RigOwner=active and (s.host or pl).UserId
+ d.RigLevel=active and active.home.RigLevel or 1
  pl:SetAttribute("BagVisualTier",if api.IsMineAdmin(pl) then #shop.bags else d.Bag)
  pl:SetAttribute("HUD16State",H:JSONEncode(d))
 end
@@ -1431,6 +1433,10 @@ function api.CanReturn(pl)
  local d=get(pl)
  return d and d.Surface==true
 end
+local function syncSharedBalance(pl)
+ sync(pl)
+ for member,s in profiles do if s.host==pl then sync(member) end end
+end
 function api.ChangeCurrency(pl,key,amount)
  if key=="Gems" then pl=api.Host(pl) end
  local d=get(pl)
@@ -1444,10 +1450,7 @@ function api.ChangeCurrency(pl,key,amount)
   if not integer(d.Gems+amount) then return false end
   d.Gems+=amount
  end
- sync(pl)
- if key=="Gems" then
-  for member,s in profiles do if s.host==pl then sync(member) end end
- end
+ if key=="Gems" then syncSharedBalance(pl) else sync(pl) end
  return true
 end
 local randomPet=Random.new()
@@ -1503,21 +1506,23 @@ function api.GrantReturn(pl)
  d.Surface=true sync(pl) return true
 end
 function api.RigLevel(pl)
- local d=get(pl)
+ local d=get(api.Host(pl))
  return d and d.RigLevel or 1
 end
 function api.UpgradeRig(pl,expected)
- local d=get(pl)
- local mine=api.Mine(pl)
- if not d or not mine or api.Host(pl)~=pl then return "부지 주인만 시추기를 업그레이드할 수 있어요." end
- local level=api.RigLevel(pl)
+ local host=api.Host(pl)
+ local d=get(host)
+ local mine=api.Mine(host)
+ if closing or not get(pl) or not d or not mine or api.Host(host)~=host then return end
+ local level=api.RigLevel(host)
  local nextRig=shop.rigs[level+1]
  if expected~=level or not nextRig then return end
- if cash.less(d.Coins,nextRig.cost) then return cash.format(cash.sub(nextRig.cost,d.Coins)).." 코인이 더 필요해요." end
- d.Coins=cash.sub(d.Coins,nextRig.cost)
+ local cost=nextRig.gemCost
+ if d.Gems<cost then return "공동 보석이 "..(cost-d.Gems).."개 더 필요해요." end
+ d.Gems-=cost
  d.RigLevel=level+1
  mine.rigDepth=0
- sync(pl)
+ syncSharedBalance(host)
  return "시추기 "..d.RigLevel.."단계 업그레이드 완료 · 시추기 옆에서 다시 시작하세요."
 end
 function api.ToolAction(pl,op,id,expected)
@@ -1746,6 +1751,13 @@ end
 local function collect(pl,entry,batch)
  local d=get(pl)
  if not d or entry.collected then return false end
+ if entry.name=="SharedGem" then
+  -- ChangeCurrency routes gems to the host and syncs all current guests.
+  entry.collected=true
+  if api.ChangeCurrency(pl,"Gems",1) then return true end
+  entry.collected=false
+  return false
+ end
  if entry.name=="Relic" then
   if not buriedRelics[entry.artifact] and not table.find(relics,entry.artifact) then entry.artifact=relics[math.random(#relics)] end
   d.Relics[entry.artifact]=true
@@ -2053,11 +2065,16 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
  if op=="equip" and type(id)=="string" and #id<=8 then
   api.Equip(pl,id,expected)
  elseif op=="rigUpgrade" then
-  if not currentCounter(pl,workshops[pl]) or not pl:GetAttribute("MineReady") then return end
-  local site=workspace.Core52:FindFirstChild(pl:GetAttribute("Site"))
-  if not site or site:GetAttribute("Occupant")~=pl.Name or not site:FindFirstChild("VerticalExcavator1") then return end
+  local host=api.Host(pl)
+  local site=workspace.Core52:FindFirstChild(pl:GetAttribute("Site") or "")
+  if not currentCounter(pl,workshops[pl]) or not site or host.UserId~=id
+    or host.Parent~=Players or host:GetAttribute("Site")~=site.Name or not host:GetAttribute("MineReady")
+    or site:GetAttribute("Occupant")~=host.Name or not site:FindFirstChild("VerticalExcavator1") then
+   remote:FireClient(pl,"workshopResult","현재 부지의 도구 상점을 다시 열어 주세요.")
+   return
+  end
   local result=api.UpgradeRig(pl,expected)
-  if result then remote:FireClient(pl,"workshopResult",result) end
+  remote:FireClient(pl,"workshopResult",result or "시추기 단계가 바뀌었어요. 다시 확인해 주세요.")
  elseif op=="toolBuy" or op=="toolEquip" or op=="toolUpgrade" or op=="bagUpgrade" then
   if not currentCounter(pl,workshops[pl]) then return end
   local message=api.ToolAction(pl,op,id,expected)
@@ -3374,8 +3391,13 @@ local function workshopPanel()
  end
  label("도구 상점",24,10,165,44,26,white)
  rect(a,354,15,153,33,ink,13)
- dot(a,363,21,21,"CE810C");dot(a,365,21,17,gold)
- label(cash.format(coins).." 코인",392,14,110,34,16,white).Name="Balance"
+ if workshopTab==3 then
+  obj("ImageLabel",a,{Name="SharedGem",Position=off(356,14),Size=off(35,35),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,Image=imageIds[currency[2][1]]})
+  label("공동 보석 "..gems,390,14,116,34,15,"E0CAFF").Name="Balance"
+ else
+  dot(a,363,21,21,"CE810C");dot(a,365,21,17,gold)
+  label(cash.format(coins).." 코인",392,14,110,34,16,white).Name="Balance"
+ end
  local close=btn(a,"Close",521,11,42,40,function()show(nil)end)
  rect(close,0,2,42,40,ink,12);rect(close,2,1,38,36,"FA5366",10)
  for _,r in {-45,45} do rect(close,10,16,22,5,white,2,r) end
@@ -3449,7 +3471,7 @@ local function workshopPanel()
  else
   local plot=workspace.Core52:FindFirstChild(me:GetAttribute("Site") or "")
   local rig=plot and plot:FindFirstChild("VerticalExcavator1")
-  local owner=rig and plot:GetAttribute("Occupant")==me.Name
+  local owner=rig and petLab.data.RigOwner~=nil
   local level=owner and myRigLevel or (rig and rig:GetAttribute("RigLevel") or 1)
   local current,nextRig=shop.rigs[level],shop.rigs[level+1]
   local nextLevel=nextRig and level+1 or level
@@ -3492,12 +3514,12 @@ local function workshopPanel()
   label("시추 깊이",241,266,86,24,15,"46617F")
   label((rig and rig:GetAttribute("RigDepth") or 0).."스터드",330,266,210,24,16,teal).Name="RigDepthLabel"
   local pending=confirmRig==level
-  label(not owner and "부지 주인만 업그레이드할 수 있어요." or nextRig and "업그레이드하면 지표면부터 다시 시추해요." or "부지 중앙에 도달했어요.",241,292,295,28,14,"AD5523")
+  label(not owner and "현재 부지를 다시 확인해 주세요." or nextRig and "업그레이드하면 지표면부터 다시 시추해요." or "부지 중앙에 도달했어요.",241,292,295,28,14,"AD5523")
   if owner and nextRig then
    local b=btn(a,"UpgradeRig",241,332,294,42,function()
     if pending then
      confirmRig=nil
-     remote:FireServer("rigUpgrade","Rig",level)
+     remote:FireServer("rigUpgrade",petLab.data.RigOwner,level)
     else
      feedback=nil
      confirmRig=level
@@ -3506,7 +3528,7 @@ local function workshopPanel()
    end)
    rect(b,0,3,294,39,ink,10)
    rect(b,1,0,292,38,pending and "FFAA55" or gold,10)
-   text(b,(pending and "업그레이드 확정" or "업그레이드").."   "..cash.format(nextRig.cost).." 코인",0,0,294,38,16,ink)
+   text(b,(pending and "업그레이드 확정" or "업그레이드").."   ".."공동 보석 "..nextRig.gemCost.."개",0,0,294,38,16,ink)
   else
    action("UpgradeRig",owner and "최대 단계" or "조회 전용",241,332,294)
   end
@@ -3931,6 +3953,7 @@ local function hydrate()
  if not raw then return end
  local d=game.HttpService:JSONDecode(raw)
  if petLab.data.PetOwner~=d.PetOwner and (modal=="펫 뽑기" or modal=="펫 합성") then modal=nil ui:SetAttribute("Modal",nil) end
+ if petLab.data.RigOwner~=d.RigOwner or myRigLevel~=(d.RigLevel or 1) then confirmRig=nil end
  petLab.data=d
  equipment=d.Tools
  myRigLevel=d.RigLevel or 1

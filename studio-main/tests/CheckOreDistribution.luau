@@ -8,14 +8,25 @@ local order={"DieselCar","PharaohTomb","DavyJonesShip","PoseidonTrident","Trojan
 local previous={}
 for seed=1,4 do
  local m={seed=seed*53421,x=225,z=225,layouts={}}
- local number=0
+ local number,gemTotal=0,0
  for i=0,312 do
   local list=d.generate(m,i,i==312 and 32 or 64)
   local expectedOres=if i<4 then 0 elseif i==4 then 75 elseif i==312 then 120 else 240
-  local relics=0
+  local relics,gems=0,0
+  local cells={}
 
   for _,entry in ipairs(list) do
-   if entry.name=="Relic" then
+   assert(not cells[entry.cell])
+   cells[entry.cell]=true
+   if entry.name=="SharedGem" then
+    assert(not entry.units)
+    gems+=1
+    assert(-entry.pos.Y>=300 and -entry.pos.Y<20000)
+    for _,other in list do
+     if other~=entry and not other.template then assert((other.pos-entry.pos).Magnitude>=8) end
+    end
+   elseif entry.name=="Relic" then
+    assert(not entry.units)
     relics+=1
     number+=1
     assert(entry.artifact==order[number] and -entry.pos.Y==math.min(2000*number,19000))
@@ -39,10 +50,12 @@ for seed=1,4 do
     total+=1
    end
   end
-  assert(relics<=1 and #list==expectedOres+relics)
+  assert(gems<=(if i<4 then 0 elseif i==4 then 1 elseif i==312 then 2 else 4))
+  gemTotal+=gems
+  assert(relics<=1 and #list==expectedOres+relics+gems)
   m.layouts[i]=nil
  end
- assert(number==10)
+ assert(number==10 and gemTotal>360 and gemTotal<600)
 end
 for _,ore in ipairs(cat.list) do assert(seen[ore.key],ore.key) end
 assert(total==295500 and #cat.list==100)

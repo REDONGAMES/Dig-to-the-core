@@ -113,8 +113,10 @@ for i=2,#catalog.rigs do
  assert(stage.offset<prev.offset and stage.width>prev.width)
  assert(stage.offset+stage.width/2<75 and stage.width%8==0)
  mine.rigDepth=128
- assert(api.UpgradeRig(p,i-1))
- balance=cash.sub(balance,stage.cost)
+ assert(api.ChangeCurrency(p,"Gems",stage.gemCost-1))
+ assert(api.UpgradeRig(p,i-1):find("공동 보석") and mine.rigDepth==128)
+ assert(api.ChangeCurrency(p,"Gems",1))
+ assert(api.UpgradeRig(p,i-1):find("완료") and state().Gems==0 and state().Coins==balance)
  assert(api.RigLevel(p)==i and state().RigLevel==i and mine.rigDepth==0)
  assert(not api.UpgradeRig(p,i-1) and state().Coins==balance)
 end
