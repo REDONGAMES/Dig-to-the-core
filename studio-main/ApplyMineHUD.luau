@@ -859,6 +859,7 @@ local function sync(pl)
   d=table.clone(d)
   d.Gems=profiles[s.host].home.Gems
  end
+ pl:SetAttribute("BagVisualTier",if api.IsMineAdmin(pl) then #shop.bags else d.Bag)
  pl:SetAttribute("HUD16State",H:JSONEncode(d))
 end
 function api.load(pl)
@@ -1682,6 +1683,9 @@ for i=4,#workshop.bags do
     else {"내핵 배낭","76D9FF","39488C","EAF4FF","BCF3FF"}
 end
 local function pouch(p,n)
+ local kit=game.ReplicatedStorage:FindFirstChild("FoundryBags")
+ local display=kit and kit:FindFirstChild("Display")
+ if display and require(display).icon(p,me:GetAttribute("MineAdmin") and #workshop.bags or n) then return end
  if n==1 then
   rect(p,14,5,35,20,DARK,6,-7);rect(p,17,8,29,15,"FF9E22",4,-7)
   rect(p,24,6,9,14,"FFF18B",2,-18)
