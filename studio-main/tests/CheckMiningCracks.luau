@@ -80,7 +80,7 @@ for _,id in {"Spade","LargeSpade","PowerSpade"} do
                     assert(broken and progress==1 and volume>0 and volume==mine.archive.volume)
                     assert(writes==1 and commits==1 and records==1 and grants==128*(#packet/4))
                     for j=4,#packet,4 do assert(packet:byte(j)==0) end
-                    assert(next(mine.wear.shovel)==nil)
+                    assert(next(mine.archive.damage)==nil)
                 end
                 previous=progress
             end
@@ -203,13 +203,13 @@ for _,id in {"Spade","LargeSpade","PowerSpade"} do
             assert((paid.Terrain_Soil or 0)==(if i<soilHits then 0 else 255))
             assert((paid.Terrain_Stone or 0)==(if i<rockHits then 0 else 255))
             if i<rockHits then
-                assert(math.abs(mine.wear.shovel[rockCell].progress-i/rockHits)<1e-7)
+                assert(math.abs(mine.archive.damage[(8*38+19)*38+18]/255-i/rockHits)<1e-7)
             end
             if i==soilHits then
                 assert(packet:byte(4)==0 and packet:byte(8)>0)
             end
         end
-        assert(next(mine.wear.shovel)==nil)
+        assert(next(mine.archive.damage)==nil)
         mixed+=1
     end
 end
@@ -257,6 +257,26 @@ for _,track in tools.tracks do
         end
     end
 end
+-- Shared damage survives archive round trips and transfers in both directions.
+local A=require(game.ServerScriptService.MineArchive:Clone())
+local mine=fresh()
+mine.archive=A.new(89)
+remaining={[soilCell]=1}
+paid={}
+local function hitAs(id,who)
+    local hit={Position=soilCell+n*2,Normal=n,Material=scale.Palette.Soil.material}
+    local _,_,progress=excavate(mine,hit,who,tools.tools[id],false,nil,1)
+    return progress
+end
+local owner,guest={},{}
+hitAs("Spade",owner)
+assert(math.abs(hitAs("Spade",guest)-2/3)<1e-7 and remaining[soilCell]==1)
+local http=game:GetService("HttpService")
+mine.archive=A.open(http:JSONDecode(http:JSONEncode(A.pack(mine.archive))))
+mine.wear={}
+assert(math.abs(hitAs("Pick",guest)-(2/3+1/5))<1e-7)
+assert(hitAs("Spade",owner)==1 and remaining[soilCell]==0)
+assert(paid.Terrain_Soil==255 and next(mine.archive.damage)==nil)
 assert(total==4)
 return {oreCases=trials,mixed=mixed,shovelCases=cases,damaged=total,sharedEdge=true,liquidExcluded=true}
 ]===]

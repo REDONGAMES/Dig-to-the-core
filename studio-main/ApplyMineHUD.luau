@@ -581,7 +581,7 @@ local function section(a,i)
  return b
 end
 function A.new(seed)
- return {seed=seed,volume=0,rigDepth=0,blocks={},dirty={},packed={},pages={},last=0}
+ return {seed=seed,volume=0,rigDepth=0,damage={},blocks={},dirty={},packed={},pages={},last=0}
 end
 function A.write(a,x,y,z,left)
  local i=math.floor(y/16)
@@ -652,15 +652,33 @@ function A.pack(a)
   pages[page]=pages[page] or {}
   pages[page][k]=v
  end
+ -- Sparse deferred damage uses plot-local indices, never world coordinates.
+ -- Eight sections per page keep even a completely damaged page under 3 MB.
+ local groups={}
+ for index in a.damage do
+  local id="d"..math.floor(index/(cells*8))
+  groups[id]=groups[id] or {}
+  table.insert(groups[id],index)
+ end
+ for id,indices in groups do
+  table.sort(indices)
+  local b=buffer.create(#indices*12)
+  for i,index in indices do
+   buffer.writeu32(b,(i-1)*12,index)
+   buffer.writef64(b,(i-1)*12+4,a.damage[index])
+  end
+  pages[id]={damage=buffer.tostring(codec:Base64Encode(codec:CompressBuffer(b,algo,3)))}
+ end
  return {version=1,seed=a.seed,volume=a.volume,rigDepth=a.rigDepth,pages=pages}
 end
 -- Keep typical saves atomic in the profile. Each overflow page is under 2.1 MB
 -- even for incompressible data. Publish references only after successful writes.
 function A.stage(a,snapshot,store,userId)
+ local inline=0
  for id,page in snapshot.pages do
   local size=0
   for _,v in page do size+=#v end
-  if size>600000 then
+  if inline+size>600000 then
    local cached=a.pages[id]
    if cached and cached.data==http:JSONEncode(page) then
     snapshot.pages[id]=cached.key
@@ -670,6 +688,8 @@ function A.stage(a,snapshot,store,userId)
     a.pages[id]={key=key,data=http:JSONEncode(page)}
     snapshot.pages[id]=key
    end
+  else
+   inline+=size
   end
  end
 end
@@ -687,6 +707,20 @@ function A.open(saved,store,userId)
    assert(key:sub(1,#tostring(userId)+2)=="m"..userId.."_")
    page=assert(store:GetAsync(key))
    a.pages[id]={key=key,data=http:JSONEncode(page)}
+  end
+  if id:sub(1,1)=="d" then
+   local compressed=codec:Base64Decode(buffer.fromstring(page.damage))
+   local size=codec:GetDecompressedBufferSize(compressed,algo)
+   assert(size%12==0 and size<=cells*8*12)
+   local b=codec:DecompressBuffer(compressed,algo)
+   for offset=0,size-1,12 do
+    local index=buffer.readu32(b,offset)
+    local amount=buffer.readf64(b,offset+4)
+    assert(index<38*38*5000 and id=="d"..math.floor(index/(cells*8)))
+    assert(amount>0 and amount<255)
+    a.damage[index]=amount
+   end
+   continue
   end
   for k,v in page do
    local i=tonumber(k)

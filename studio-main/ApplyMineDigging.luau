@@ -521,7 +521,8 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local shovel=marks~=nil and spec.row==1
     local limit=marks and tools.cutLimit(spec)
     local footprint=shovel and tools.shovelRadius(spec,hit.Material,scale.Palette.Soil.material)
-    if shovel and not wear.shovel then wear.shovel={} end
+    local damage=m.archive.damage or {}
+    m.archive.damage=damage
     for x,plane in ipairs(occupancy) do
         for y,row in ipairs(plane) do
             for z,amount in ipairs(row) do
@@ -539,6 +540,8 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                     local before=math.round(old*255)
                     local ticks,carry=before,0
                     local full=if point.Y==-2 and not liquid then 128 else 255
+                    local index=(((-point.Y-2)/4)*38+(point.X-m.cx+74)/4)*38+(point.Z-m.cz+74)/4
+                    local pending=if liquid then wear[point] or 0 else damage[index] or 0
                     local strikeProgress
                     local distance=offset.Magnitude
                     if rigRegion then
@@ -560,31 +563,31 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                         -- The closest voxel is always a centre hit, even at grid corners.
                         if distance<=math.min(radius,math.sqrt(12)) then weight=1 end
                         if shovel and not liquid then
-                            -- Store wear by voxel and material. Soil breaking in this
-                            -- swing must not erase, finish or reset an adjacent stone.
-                            local previous=wear.shovel[point]
-                            local prior=if previous and previous.kind==key then previous.progress else 0
-                            local required=tools.hits(spec,key,-point.Y,level)
-                            strikeProgress=math.min(1,prior+1/required)
-                            if strikeProgress>=1-1e-8 then
-                                strikeProgress=1
+                            -- Keep the solid intact until the final shovel hit.
+                            -- Occupancy already includes damage removed by other tools.
+                            carry=pending+full/tools.hits(spec,key,-point.Y,level)
+                            if carry>=before-1e-8 then
+                                carry=0
                                 ticks=before
                             else
                                 ticks=0
                             end
+                            strikeProgress=1-(before-ticks-carry)/full
                         else
-                            ticks,carry=tools.wear(before,full,tools.damage(spec,key,-point.Y,level),weight,wear[point])
+                            ticks,carry=tools.wear(before,full,tools.damage(spec,key,-point.Y,level),weight,pending)
                         end
                     end
                     local removed=if ticks>0 then take(key,ticks,-point.Y,strikeProgress~=nil) else 0
-                    if removed>0 and wear.shovel then wear.shovel[point]=nil end
-                    local fraction=strikeProgress or math.clamp(1-(before-removed-carry)/full,0,1)
                     if removed==ticks then
-                        if strikeProgress and ticks==0 then
-                            wear.shovel[point]={kind=key,progress=strikeProgress}
-                        else
+                        if rigRegion and removed<before then carry=math.min(pending,before-removed) end
+                        if liquid then
                             wear[point]=if carry>1e-8 then carry else nil
+                        else
+                            damage[index]=if carry>1e-8 then carry else nil
                         end
+                    end
+                    local fraction=math.clamp(1-(before-removed-carry)/full,0,1)
+                    if removed==ticks then
                         if distance<nearest then
                             nearest=distance
                             progress=fraction
@@ -796,7 +799,6 @@ remote.OnServerEvent:Connect(function(player,target)
     local period=tools.interval(id,level)
     local slack=math.min(.025,period*.4)
     if now<due-slack then return end
-    timers[player]=math.max(due,now-slack)+period
     local m = mines[player:GetAttribute("Site")]
     local owner=hud.Host(player)
     if not m or not m.ready or m.owner~=owner or m.plot:GetAttribute("Occupant")~=owner.Name then return end
@@ -825,7 +827,7 @@ remote.OnServerEvent:Connect(function(player,target)
     if not hit or hit.Instance~=terrain then return end
     if not player:GetAttribute("HUD16State") then return end
     local whole=id=="Master" and owner==player and hud.IsMineAdmin(player)
-    if whole then timers[player]=now+.75 end
+    timers[player]=if whole then now+.75 else math.max(due,now-slack)+period
     local volume,_,progress,wet,broken,cutKind,_,marks=excavate(m,hit,player,tools.tools[id],whole,nil,level)
     if volume>0 or (progress and progress>0) then
         local tint=if hit.Material and hit.Material~=Enum.Material.Water then terrain:GetMaterialColor(hit.Material)
@@ -1078,7 +1080,6 @@ function Flow:flush(changed)
    self.archive.flow(m.archive,p.X,p.Y,p.Z,amount)
    local point=V(m.cx-74+p.X*4,-2-p.Y*4,m.cz-74+p.Z*4)
    m.wear[point]=nil
-   if m.wear.shovel then m.wear.shovel[point]=nil end
   end
   self.terrain:WriteVoxelChannels(region,4,{LiquidOccupancy=data.LiquidOccupancy})
  end
@@ -1801,7 +1802,9 @@ local function widget(class, label, x, y, width)
     return w
 end
 local autoTool,autoId,autoMode,autoPoint
+local press=0
 local function reset()
+    press+=1
     autoTool,autoId,autoMode,autoPoint=nil,nil,nil,nil
 end
 input.WindowFocusReleased:Connect(reset)
@@ -2497,12 +2500,21 @@ local function targetAt(ch,root,target,active)
     if dir.Magnitude<.01 or dir.Magnitude>=20 then return end
     ray.FilterDescendantsInstances={ch,plot:FindFirstChild("Deposits")}
     local hit=workspace:Raycast(root.Position,dir.Unit*16,ray)
+    local depth=-root.Position.Y
+    local inLiquid=(depth>=scale.LavaStart and depth<scale.LavaEnd)
+        or (depth>=scale.Layers[2].bottom-scale.BlendWidth and depth<scale.Layers[3].bottom+scale.BlendWidth)
+    local hum=inLiquid and ch:FindFirstChildOfClass("Humanoid")
+    if hum and hum:GetState()==Enum.HumanoidStateType.Swimming and (not hit or hit.Distance>6) then
+        hide()
+        return false
+    end
     if not hit or hit.Instance~=terrain then return end
     local whole=id=="Master" and player:GetAttribute("MineAdmin")==true and plot:GetAttribute("Occupant")==player.Name
     trace(hit,spec,whole)
     return whole
 end
-local function strike(ch,tool,target,whole)
+local function strike(ch,tool,target,whole,repeated)
+    if whole==nil then return end
     local id=tool:GetAttribute("GearId")
     local interval=whole and .75 or tool:GetAttribute("SwingInterval")
     local now=os.clock()
@@ -2510,8 +2522,10 @@ local function strike(ch,tool,target,whole)
     local continuous=(catalog.tools[id].row or 0)>=3
     nextStrike=(if continuous then math.max(nextStrike,now-math.min(interval*.35,1/60)) else now)+interval
     -- One accepted strike schedules one impact.
+    local token=press
     swing(ch,id,interval)
     task.delay(interval*.44,function()
+        if repeated and token~=press then return end
         if player.Character==ch and tool.Parent==ch and tool:GetAttribute("GearId")==id and not ch:GetAttribute("FocusUntil") and gui.Enabled then
             local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
             if not (hud and hud:GetAttribute("Modal")) then remote:FireServer(target) end
@@ -2594,7 +2608,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
     if whole==nil then hide() end
     -- A hole, a missed ray or standing outside the plot must not stall the motor.
     -- The server checks reach, plot ownership and terrain for every impact.
-    if autoTool then strike(ch,active,target,whole) end
+    if autoTool then strike(ch,active,target,whole,true) end
 end)]===])
 
 for _,apply in ipairs(pending) do apply() end
