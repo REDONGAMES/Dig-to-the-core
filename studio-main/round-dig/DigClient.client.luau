@@ -1,0 +1,1136 @@
+local player = game.Players.LocalPlayer
+local input = game:GetService("UserInputService")
+local remote = game.ReplicatedStorage:WaitForChild("Dig19200")
+local mouse = player:GetMouse()
+local layers=game.ReplicatedStorage:WaitForChild("MineScale")
+local scale=require(layers)
+local terrain=workspace.Terrain
+-- White ore and violet gem rims in the player's active plot.
+do
+    local rims={}
+    local function refreshOreRims(folder,camera)
+        local list,keep={},{}
+        if folder and camera then
+            local origin=camera.CFrame.Position
+            for _,model in folder:GetChildren() do
+                local kind=model:GetAttribute("Kind")
+                if not model:IsA("Model") or (kind~="Ore" and kind~="SharedGem") then continue end
+                local part=model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart",true)
+                if not part then continue end
+                local distance=(part.Position-origin).Magnitude
+                if distance>96 then continue end
+                local _,visible=camera:WorldToViewportPoint(part.Position)
+                if visible then table.insert(list,{model,distance}) end
+            end
+            table.sort(list,function(a,b) return a[2]<b[2] end)
+            for i=1,math.min(48,#list) do keep[list[i][1]]=true end
+        end
+        for model,rim in rims do
+            if not keep[model] or rim.Parent~=model then
+                rim:Destroy()
+                rims[model]=nil
+            end
+        end
+        for model in keep do
+            if not rims[model] then
+                local rim=Instance.new("Highlight")
+                rim.Name="PlotOreOutline"
+                rim.Adornee=model
+                rim.DepthMode=Enum.HighlightDepthMode.Occluded
+                rim.FillTransparency=1
+                rim.OutlineColor=if model:GetAttribute("Kind")=="SharedGem" then Color3.fromRGB(148,84,255) else Color3.new(1,1,1)
+                rim.OutlineTransparency=0
+                rim.Parent=model
+                rims[model]=rim
+            end
+        end
+    end
+    task.spawn(function()
+        while script.Parent do
+            local core=workspace:FindFirstChild("Core52")
+            local plot=core and core:FindFirstChild(player:GetAttribute("Site") or "")
+            refreshOreRims(plot and plot:FindFirstChild("Deposits"),workspace.CurrentCamera)
+            task.wait(.2)
+        end
+        refreshOreRims(nil,nil)
+    end)
+end
+-- Preserve long free falls, but approach terrain at a speed the character solver can resolve.
+local landingRay=RaycastParams.new()
+landingRay.FilterType=Enum.RaycastFilterType.Include
+landingRay.FilterDescendantsInstances={terrain}
+local landingDeposits
+game:GetService("RunService").PreSimulation:Connect(function(dt)
+    local ch=player.Character
+    local root=ch and ch:FindFirstChild("HumanoidRootPart")
+    if not root or root.Anchored or not player:GetAttribute("Site") then return end
+    local v=root.AssemblyLinearVelocity
+    if v.Y>=-80 or root.Position.Y>8 then return end
+    local hum=ch:FindFirstChildOfClass("Humanoid")
+    if not hum or hum.Health<=0 or hum.SeatPart then return end
+    local core=workspace:FindFirstChild("Core52")
+    local plot=core and core:FindFirstChild(player:GetAttribute("Site"))
+    local folder=plot and plot:FindFirstChild("Deposits")
+    if folder~=landingDeposits then
+        landingDeposits=folder
+        landingRay.FilterDescendantsInstances=if folder then {terrain,folder} else {terrain}
+    end
+    local p=root.Position
+    local step=math.max(dt,1/30)
+    local reach=math.min(15000,math.max(128,-v.Y*math.max(.28,step*3)))
+    local hit=workspace:Raycast(p,-Vector3.yAxis*reach,landingRay)
+    local distance=hit and hit.Distance or p.Y+scale.Studs
+    if distance>reach then return end
+    local limit=math.max(72,(distance-3)/math.max(.20,step*2))
+    if -v.Y>limit then root.AssemblyLinearVelocity=Vector3.new(v.X,-limit,v.Z) end
+end)
+
+-- Roblox has one water shader. Keep its map settings outside underground liquid zones.
+local simple14=require(game.ReplicatedStorage:WaitForChild("MineSimple14"))
+local waterDefaults,waterKind
+local function setLiquidView(kind)
+    if kind==waterKind then return end
+    waterKind=kind
+    if kind then
+        waterDefaults=waterDefaults or {terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed}
+        terrain.WaterColor=Color3.fromHex(if kind=="Lava" then "CC3911" elseif kind=="DenseIron" then "CE4623" else scale.Palette[kind].hex)
+        terrain.WaterTransparency=if kind=="Lava" then 0 else .39
+        terrain.WaterReflectance=if kind=="Lava" then 0 else .15
+        terrain.WaterWaveSize=if kind=="Lava" then .05 else .20
+        terrain.WaterWaveSpeed=if kind=="Lava" then 4 else 18
+    elseif waterDefaults then
+        terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed=table.unpack(waterDefaults)
+        waterDefaults=nil
+    end
+end
+-- Bright Blender magma follows exposed water. The terrain owns collision and heat.
+do
+    local samples={}
+    local width,period,step=5.8,8,2.4
+    -- Radial fade follows the visible window as the tiled image scrolls.
+    local fade=NumberSequence.new({
+        NumberSequenceKeypoint.new(0,0),
+        NumberSequenceKeypoint.new(.28,0),
+        NumberSequenceKeypoint.new(.68,.54),
+        NumberSequenceKeypoint.new(.92,.96),
+        NumberSequenceKeypoint.new(1,1),
+    })
+    local params=RaycastParams.new()
+    params.FilterType=Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances={terrain}
+    params.IgnoreWater=false
+    local function make()
+        local p=Instance.new("Part")
+        p.Name="MoltenLava"
+        p.Anchored=true
+        p.CanCollide=false
+        p.CanTouch=false
+        p.CanQuery=false
+        p.CastShadow=false
+        p.Material=Enum.Material.Neon
+        p.Transparency=1
+        p.Color=Color3.fromRGB(237,65,15)
+        p.Size=Vector3.new(3.19,3.19,.01)
+        local gui=Instance.new("SurfaceGui",p)
+        gui.Face=Enum.NormalId.Front
+        gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+        gui.CanvasSize=Vector2.new(192,192)
+        gui.LightInfluence=0
+        gui.Brightness=.98
+        gui.ClipsDescendants=true
+        local tex=Instance.new("ImageLabel",gui)
+        tex.BackgroundTransparency=1
+        tex.Image="rbxassetid://73926253540505"
+        tex.ScaleType=Enum.ScaleType.Tile
+        tex.ImageTransparency=.08
+        tex.Size=UDim2.fromScale(4,4)
+        local mask=Instance.new("UIGradient",tex)
+        mask.Type=Enum.GradientType.Radial
+        mask.Scale=.173
+        mask.Transparency=fade
+        return {p=p,tex=tex,mask=mask}
+    end
+    local function sample(root)
+        local used=0
+        local closest,dist=nil,math.huge
+        if root and waterKind then
+            local lava=waterKind=="Lava"
+            local top=if lava then scale.LavaStart else scale.Layers[2].bottom-scale.BlendWidth
+            local bottom=if lava then scale.LavaEnd else scale.Layers[3].bottom+scale.BlendWidth
+            local center=(root.Position/step+Vector3.one*.5):Floor()*step
+            local function scan(n,up,w,h)
+                local right=up:Cross(-n)
+                for i=-w,w do
+                    for j=-h,h do
+                        local from=center+(right*i+up*j)*step+n*16
+                        local hit=workspace:Raycast(from,-n*32,params)
+                        if not hit or hit.Material~=Enum.Material.Water then
+                            hit=workspace:Raycast(from-n*16,-n*16,params)
+                        end
+                        if not hit or hit.Material~=Enum.Material.Water or hit.Normal:Dot(n)<.46
+                            or -hit.Position.Y<top-3 or -hit.Position.Y>bottom+3 then continue end
+                        used+=1
+                        local s=samples[used] or make()
+                        samples[used]=s
+                        local pos=hit.Position
+                        local normal=hit.Normal
+                        -- Project a continuous downhill texture coordinate onto each tangent plane.
+                        local vertical=Vector3.yAxis*(2/3)-(if n.Y==1 then Vector3.zAxis else n)
+                        local tangent=vertical-normal*normal:Dot(vertical)
+                        local projected=tangent.Magnitude
+                        local axis=if projected>.35 and tangent:Dot(up)>.08 then tangent.Unit else up
+                        local r=normal:Cross(axis).Unit
+                        s.cf=CFrame.fromMatrix(pos,r,r:Cross(normal),-normal)
+                        local anchor=pos+normal*.39
+                        s.u=anchor:Dot(right)
+                        s.v=anchor:Dot(vertical)
+                        local d=(pos-root.Position).Magnitude
+                        if d<dist then closest,dist=s,d end
+                        local slope=1/math.max(.82,normal:Dot(n))
+                        s.height=period/(math.clamp(projected,.64,1.2)*slope)
+                        s.p.Size=Vector3.new(width,width*slope,.01)
+                        s.tex.TileSize=UDim2.fromOffset(192*period/width,192*s.height/width)
+                        local iron=if -pos.Y>=simple14[12].top then simple14[12] else simple14[11]
+                        s.tex.Image=if lava then "rbxassetid://73926253540505" else iron.image
+                        s.tex.ImageTransparency=if lava then .08 else .62
+                        s.p.Name=if lava then "MoltenLava" else "MoltenIron"
+                        s.p.Parent=workspace
+                    end
+                end
+            end
+            scan(Vector3.yAxis,-Vector3.zAxis,7,7)
+            for _,n in {Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis} do
+                scan(n,Vector3.yAxis,6,5)
+            end
+        end
+        for i=#samples,used+1,-1 do samples[i].p:Destroy() samples[i]=nil end
+        if used>0 then
+            local s=samples[1]
+            local light=s.p:FindFirstChildWhichIsA("PointLight",true) or Instance.new("PointLight",s.p)
+            local emitter=s.p:FindFirstChild("MagmaGlow") or Instance.new("Attachment",s.p)
+            emitter.Name="MagmaGlow"
+            light.Parent=emitter
+            emitter.Position=s.cf:PointToObjectSpace(closest.cf.Position+closest.cf.LookVector*1.8)
+            light.Brightness=if waterKind=="Lava" then 2.95 else 1.35
+            light.Color=Color3.fromRGB(255,87,23)
+            light.Range=19
+        end
+    end
+    local frame,rescan=0,0
+    game:GetService("RunService").Heartbeat:Connect(function()
+        if not waterKind and #samples==0 then return end
+        local t=os.clock()
+        if t<frame then return end
+        frame=t+.065
+        if t>=rescan or not waterKind then
+            local ch=player.Character
+            sample(ch and ch:FindFirstChild("HumanoidRootPart"))
+            rescan=t+(if #samples==0 then .65 else .32)
+        end
+        for _,s in samples do
+            local flow=t*.55
+            local wave=math.sin(s.u*.47+(s.v+flow)*.52)
+            local u=((-s.u-width/2)%period)/width
+            local v=(((-s.v-flow)*s.height/period-width/2)%s.height)/width
+            s.tex.Position=UDim2.fromScale(-u,-v)
+            s.mask.Offset=Vector2.new((u+.5)/4-.5,(v+.5)/4-.5)
+            s.p.CFrame=s.cf*CFrame.new(0,0,-.39-.018*wave)
+        end
+    end)
+end
+local gui = Instance.new("ScreenGui")
+gui.Name = "DigHUD"
+gui.ResetOnSpawn = false
+gui.Enabled = false
+gui.Parent = player:WaitForChild("PlayerGui")
+local function widget(class, label, x, y, width)
+    local w = Instance.new(class)
+    w.AnchorPoint = Vector2.new(.5,0)
+    w.Position = UDim2.new(.5,x,0,y)
+    w.Size = UDim2.fromOffset(width,38)
+    w.BackgroundColor3 = Color3.fromRGB(19,36,42)
+    w.BackgroundTransparency = .08
+    w.TextColor3 = Color3.fromRGB(255,222,141)
+    w.Font = Enum.Font.GothamBold
+    w.TextSize = 15
+    w.Text = label
+    Instance.new("UICorner",w)
+    w.Parent = gui
+    return w
+end
+local autoTool,autoId,autoMode,autoPoint
+local press=0
+local function reset()
+    press+=1
+    if autoTool then script:SetAttribute("SfxMotor",nil) end
+    autoTool,autoId,autoMode,autoPoint=nil,nil,nil,nil
+end
+input.WindowFocusReleased:Connect(reset)
+input.TextBoxFocused:Connect(reset)
+player.CharacterAdded:Connect(reset)
+-- Layer poses after Animate, then remove our offsets before the next animation step.
+local run=game:GetService("RunService")
+-- Replicate only completed 4-stud cuts. Interpolate the moving head locally.
+-- Fixed length sections avoid the part size limit in a 20,000-stud mine.
+local function animateRig(plot)
+    local rig=plot:WaitForChild("VerticalExcavator1",15)
+    if not rig then return end
+    local skin,head,bit,chuck
+    local pipes={}
+    local angle=0
+    local depth=nil
+    local segment=512
+    local function draw(at)
+        local home=skin:GetAttribute("BitOrigin")
+        local mount=skin:GetAttribute("ChuckOrigin")
+        local drop=Vector3.yAxis*at
+        head:PivotTo(mount-drop)
+        bit.CFrame=(home-drop)*CFrame.Angles(0,angle,0)
+        local top=mount.Position+Vector3.yAxis*(chuck.Size.Y*.48)
+        local count=math.ceil(at/segment)
+        for i=#pipes,count+1,-1 do pipes[i]:Destroy() pipes[i]=nil end
+        for i=1,count do
+            local p=pipes[i]
+            local length=math.min(segment,at-(i-1)*segment)
+            if not p then
+                p=Instance.new("Part")
+                p.Name="DrillShaft"
+                p.Shape=Enum.PartType.Cylinder
+                p.Material=Enum.Material.Metal
+                p.Color=Color3.fromRGB(126,149,166)
+                p.Anchored=true
+                p.CanCollide=false
+                p.CanTouch=false
+                p.CanQuery=false
+                p.CastShadow=false
+                pipes[i]=p
+            elseif i<count and p.Size.X>=segment then continue end
+            local diameter=chuck.Size.X*.94
+            p.Size=Vector3.new(length+.16,diameter,diameter)
+            p.CFrame=CFrame.new(top-Vector3.yAxis*((i-1)*segment+length/2))*CFrame.Angles(0,0,math.pi/2)
+            p.Parent=skin
+        end
+    end
+    while rig.Parent do
+        local dt=run.Heartbeat:Wait()
+        local goal=rig:GetAttribute("RigDepth")
+        local current=rig:FindFirstChild("Assembly")
+        if not current or not goal or not current:GetAttribute("ChuckOrigin") or not current:GetAttribute("BitOrigin") then continue end
+        if current~=skin or not bit or not bit.Parent or not chuck or not chuck.Parent then
+            local movingHead=current:FindFirstChild("Head")
+            if not movingHead or not movingHead.PrimaryPart then continue end
+            bit=movingHead:FindFirstChild("Auger")
+            chuck=movingHead:FindFirstChild("Chuck")
+            if not bit or not chuck then continue end
+            for _,p in pipes do p:Destroy() end
+            table.clear(pipes)
+            skin,head,depth=current,movingHead,nil
+            local tier=rig:GetAttribute("RigLevel") or 1
+            if tier>=5 and not bit:FindFirstChild("CuttingArc") then
+                local ice=tier==6 or tier==8
+                local arc=Instance.new("Trail")
+                arc.Name="CuttingArc"
+                arc.Enabled=false
+                arc.Lifetime=.26
+                arc.LightEmission=.9
+                arc.Transparency=NumberSequence.new(.13,1)
+                arc.Color=ColorSequence.new(Color3.fromHex(if ice then "D5FFFF" else "FFF6BA"),
+                    Color3.fromHex(if ice then "25D7FF" else "FF860D"))
+                for j=0,1 do
+                    local joint=Instance.new("Attachment")
+                    joint.Position=Vector3.new(bit.Size.X*(.42-.042*j),bit.Size.Y*(.19-.08*j),0)
+                    joint.Parent=bit
+                    arc["Attachment"..j]=joint
+                end
+                arc.Parent=bit
+            end
+        end
+        local moving=rig:GetAttribute("Drilling")
+        local arc=bit:FindFirstChild("CuttingArc")
+        if arc then arc.Enabled=moving or (depth~=nil and goal>depth) end
+        if not moving and goal==depth then continue end
+        if depth==nil or goal<depth or goal-depth>4.01 then depth=goal end
+        depth=math.min(goal,depth+dt*4/(rig:GetAttribute("StepTime") or 2))
+        if moving or depth<goal then angle=(angle+dt*5.5)%(2*math.pi) end
+        draw(depth)
+    end
+end
+for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
+    task.spawn(animateRig,workspace:WaitForChild("Core52"):WaitForChild(id))
+end
+local catalog=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
+local poses={}
+local function line(name,tint,width)
+    local p=Instance.new("Part")
+    p.Name=name
+    p.Color=tint
+    p.Material=Enum.Material.Neon
+    p.Size=Vector3.new(width,width,1)
+    p.Anchored=true
+    p.CanCollide=false
+    p.CanTouch=false
+    p.CanQuery=false
+    p.CastShadow=false
+    p.Transparency=1
+    p.Parent=workspace
+    return p
+end
+local overlay=Instance.new("ScreenGui")
+overlay.Name="MiningOutline"
+overlay.IgnoreGuiInset=true
+overlay.ScreenInsets=Enum.ScreenInsets.None
+overlay.ResetOnSpawn=false
+overlay.DisplayOrder=-1
+overlay.Parent=player.PlayerGui
+-- Keep the pre-cut outline until the server confirms the strike, even after release.
+local cutFill={}
+do
+    local previews,rows,bands={},{},{}
+    local live,liveSurface
+    local current,aim,used=nil,nil,0
+    local lastCamera,lastSize,lastFill,lastAlpha,lastEdges
+    function cutFill.preview(pos,edges,surface,sent)
+        if not sent then
+            aim,live,liveSurface=pos,edges,surface
+        end
+        if #edges<6 then return end
+        local now=os.clock()
+        if not sent then return end
+        table.insert(previews,1,{pos=pos,edges=edges,time=now,surface=surface,sent=sent})
+        previews[25]=nil
+    end
+    function cutFill.hit(ch,pos,value,broken)
+        if not ch or ch~=player.Character then return end
+        local now=os.clock()
+        local match,dist=nil,1.25
+        for _,entry in previews do
+            local d=(entry.pos-pos).Magnitude
+            if entry.sent and now-entry.time<1.2 and d<dist then
+                match,dist=entry,d
+                if d<.1 then break end
+            end
+        end
+        if not match then current=nil return end
+        local same=current and not current.done and (current.pos-pos).Magnitude<1.5 and now<current.untilTime
+        current={pos=pos,surface=match.surface,edges=match.edges,done=broken,confirmed=now,untilTime=now+(if broken then .17 else 3),
+            fill=if broken then 1 elseif same then current.fill else 0,
+            goal=if broken then 1 else math.clamp(value,0,1)}
+    end
+    local function span(i,x,y,w,h,alpha)
+        local strip=bands[i]
+        if not strip then
+            strip=Instance.new("Frame")
+            strip.Name="CutFill"
+            strip.BorderSizePixel=0
+            strip.BackgroundColor3=Color3.new(1,1,1)
+            strip.Parent=overlay
+            bands[i]=strip
+        end
+        strip.Position=UDim2.fromOffset(x,y)
+        strip.Size=UDim2.fromOffset(w,h)
+        strip.BackgroundTransparency=alpha
+        strip.Visible=true
+    end
+    -- Clip both the live outline and the advancing front at the camera plane.
+    local polygon,projected,front,guards={},{},{},{}
+    local function project(camera,edges,scale,out)
+        table.clear(out)
+        if current.surface then
+            table.clear(polygon)
+            local cf=camera.CFrame
+            local function point(i)
+                return scale==1 and edges[i] or current.pos:Lerp(edges[i],scale)
+            end
+            local prev=point(#edges-1)
+            local pz=(prev-cf.Position):Dot(cf.LookVector)
+            for i=1,#edges,2 do
+                local v=point(i)
+                local z=(v-cf.Position):Dot(cf.LookVector)
+                if (pz>.12)~=(z>.12) then
+                    table.insert(polygon,prev:Lerp(v,(.12-pz)/(z-pz)))
+                end
+                if z>.12 then table.insert(polygon,v) end
+                prev,pz=v,z
+            end
+            if #polygon<3 then return end
+            local a=camera:WorldToViewportPoint(polygon[#polygon])
+            for _,v in polygon do
+                local b=camera:WorldToViewportPoint(v)
+                table.insert(out,a)
+                table.insert(out,b)
+                a=b
+            end
+        else
+            for _,v in edges do
+                local p=camera:WorldToViewportPoint(v)
+                if p.Z<=.12 then table.clear(out) return end
+                table.insert(out,p)
+            end
+        end
+    end
+    local growth={}
+    local function scan(points,lines,step,count,protect)
+        for _,row in lines do table.clear(row) end
+        if protect then for _,row in guards do table.clear(row) end end
+        for i=1,#points,2 do
+            local a,b=points[i],points[i+1]
+            if a.Y>b.Y then a,b=b,a end
+            local slope=b.Y>a.Y and (b.X-a.X)/(b.Y-a.Y) or 0
+            for j=math.max(0,math.floor(a.Y/step)),math.min(count-1,math.floor(b.Y/step)) do
+                local mid=(j+.5)*step
+                if mid>=a.Y and mid<b.Y then
+                    local row=lines[j] or {}
+                    lines[j]=row
+                    table.insert(row,a.X+(mid-a.Y)*slope)
+                end
+                -- Exclude every pixel swept by a boundary across the strip's full height.
+                if protect then
+                    local row=guards[j] or {}
+                    guards[j]=row
+                    local x=a.X+math.max(0,j*step-a.Y)*slope
+                    local y=b.X-math.max(0,b.Y-(j+1)*step)*slope
+                    table.insert(row,math.min(x,y)-2)
+                    table.insert(row,math.max(x,y)+2)
+                end
+            end
+        end
+    end
+    local function paint(camera,edges,fraction,alpha)
+        if fraction<=0 then return 0 end
+        local viewport=camera.ViewportSize
+        project(camera,edges,1,projected)
+        if #projected<6 then return 0 end
+        local low,high=viewport.Y,0
+        for _,v in projected do low=math.min(low,v.Y) high=math.max(high,v.Y) end
+        if high<=low then return 0 end
+        local step=math.max(1,math.ceil((high-low)/300))
+        local count=math.ceil(viewport.Y/step)
+        scan(projected,rows,step,count,true)
+        local growing=current.surface and fraction<1
+        if growing then
+            project(camera,edges,math.sqrt(fraction),front)
+            scan(front,growth,step,count,false)
+        end
+        local n=0
+        for j=math.floor(low/step),math.min(count-1,math.floor(high/step)) do
+            local row=rows[j]
+            local inner=if growing then growth[j] else row
+            if not row or not inner or #row<2 or #inner<2 then continue end
+            table.sort(row)
+            if growing then table.sort(inner) end
+            local trim=guards[j]
+            for k=1,#row-1,2 do
+                local a,b=row[k],row[k+1]
+                local margin=if current.surface then 0 else (b-a)*(1-math.sqrt(fraction))*.5
+                for l=1,#inner-1,2 do
+                    local left=math.max(0,a+margin,inner[l])
+                    local right=math.min(viewport.X,b-margin,inner[l+1])
+                    if right<=left then continue end
+                    for t=1,#trim,2 do
+                        local x,y=trim[t],trim[t+1]
+                        if y<=left or x>=right then continue end
+                        if x-left>right-y then right=x else left=y end
+                    end
+                    left,right=math.ceil(left),math.floor(right)
+                    if right<=left then continue end
+                    n+=1
+                    span(n,left,j*step,right-left,math.min(step,viewport.Y-j*step),alpha)
+                    if n>=360 then return n end
+                end
+            end
+        end
+        return n
+    end
+    function cutFill.render(camera,dt)
+        local count=0
+        if current then
+            local left=current.untilTime-os.clock()
+            if left<=0 or not gui.Enabled or not player.Character then
+                current=nil
+            elseif camera and aim and live and #live>=6 and liveSurface==current.surface and (current.pos-aim).Magnitude<=.7 then
+                current.fill+=(current.goal-current.fill)*(1-math.exp(-32*dt))
+                local fade=math.clamp(left/(if current.done then .09 else .24),0,1)
+                local alpha=1-fade*(if current.done then .40 else .32)
+                if math.abs(current.goal-current.fill)<.001 then current.fill=current.goal end
+                if used>0 and lastCamera==camera.CFrame and lastSize==camera.ViewportSize
+                    and lastFill==current.fill and lastAlpha==alpha and lastEdges==live then
+                    return
+                end
+                count=paint(camera,live,current.fill,alpha)
+                lastCamera,lastSize=camera.CFrame,camera.ViewportSize
+                lastFill,lastAlpha,lastEdges=current.fill,alpha,live
+            end
+        end
+        for i=count+1,used do bands[i].Visible=false end
+        used=count
+    end
+    function cutFill.hide()
+        aim,live=nil,nil
+    end
+end
+local function pose(ch)
+    if poses[ch] then return poses[ch] end
+    local state={joints={},base={},start=-10,duration=1}
+    for _,j in ch:GetDescendants() do
+        if j:IsA("Motor6D") or j:IsA("AnimationConstraint") then
+            state.joints[j.Name:gsub(" ","")]=j
+        end
+    end
+    poses[ch]=state
+    return state
+end
+local function swing(ch,id,interval)
+    local state=pose(ch)
+    state.start=os.clock()
+    state.duration=interval
+    state.kind=catalog.tools[id].row
+end
+local function watch(ch)
+    local function lift()
+        if ch:GetAttribute("FocusUntil") then pose(ch) end
+    end
+    ch:GetAttributeChangedSignal("FocusUntil"):Connect(lift)
+    lift()
+end
+local function observe(pl)
+    pl.CharacterAdded:Connect(watch)
+    if pl.Character then watch(pl.Character) end
+end
+game.Players.PlayerAdded:Connect(observe)
+for _,pl in game.Players:GetPlayers() do observe(pl) end
+run.PreAnimation:Connect(function()
+    for _,s in poses do
+        for j,base in s.base do if j.Parent then j.Transform=base end end
+        table.clear(s.base)
+    end
+end)
+local function bend(s,key,x,y,z)
+    local j=s.joints[key]
+    if not j or not j.Parent then return end
+    s.base[j]=j.Transform
+    local rotation=CFrame.Angles(math.rad(x),math.rad(y),math.rad(z))
+    if not s.joints.Waist and j:IsA("Motor6D") then
+        local frame=j.C0.Rotation
+        rotation=frame:Inverse()*rotation*frame
+    end
+    j.Transform=j.Transform*rotation
+end
+run.PreSimulation:Connect(function()
+    for ch,s in poses do
+        local root=ch:FindFirstChild("HumanoidRootPart")
+        local t=(os.clock()-s.start)/s.duration
+        if not root or not ch.Parent then
+            if s.orbs then for _,p in s.orbs do p:Destroy() end end
+            poses[ch]=nil
+        elseif ch:GetAttribute("FocusUntil") then
+            local left=math.max(0,ch:GetAttribute("FocusUntil")-workspace:GetServerTimeNow())
+            local f=1-math.clamp(left/(ch:GetAttribute("FocusDuration") or 1),0,1)
+            local weight=math.min(1,f*5)
+            local pulse=math.sin(f*math.pi*4)
+            if not s.orbs then
+                s.orbs={}
+                for i=1,9 do
+                    local p=line("FocusSpark",Color3.fromRGB(115,255,232),.11)
+                    p.Shape=Enum.PartType.Ball
+                    p.Size=Vector3.one*.13
+                    p.Transparency=.12
+                    s.orbs[i]=p
+                end
+            end
+            for i,p in s.orbs do
+                local phase=(f*1.8+i/9)%1
+                local angle=i*2.4+f*9
+                local radius=(1.9-phase*.6)*(1-f^6)
+                p.Position=root.Position+Vector3.new(math.cos(angle)*radius,-2.5+phase*5,math.sin(angle)*radius)
+            end
+            bend(s,"Neck",-24*weight,0,0)
+            bend(s,"Waist",(-11+pulse*2)*weight,0,0)
+            bend(s,"LeftShoulder",60*weight,-32*weight,-20*weight)
+            bend(s,"RightShoulder",(ch:FindFirstChildOfClass("Tool") and -32 or 60)*weight,32*weight,20*weight)
+            bend(s,"LeftElbow",62*weight,0,0)
+            bend(s,"RightElbow",62*weight,0,0)
+            bend(s,"LeftHip",17*weight,0,0)
+            bend(s,"RightHip",17*weight,0,0)
+            bend(s,"LeftKnee",-21*weight,0,0)
+            bend(s,"RightKnee",-21*weight,0,0)
+        elseif s.orbs or t>=1 or not ch:FindFirstChildOfClass("Tool") then
+            if s.orbs then for _,p in s.orbs do p:Destroy() end end
+            poses[ch]=nil
+        else
+            -- Anticipation, contact at 44%, follow-through and recovery.
+            local wind=math.sin(math.pi*math.clamp(t/.44,0,1))
+            local hit=if t<.44 then math.clamp((t-.22)/.22,0,1)^2 else .5+.5*math.cos(math.pi*(t-.44)/.56)
+            local arc=wind-hit
+            if s.kind==4 then
+                bend(s,"RightShoulder",-14+5*hit,5,5)
+                bend(s,"RightElbow",9+5*hit,0,0)
+                bend(s,"LeftShoulder",43,18,-18)
+                bend(s,"LeftElbow",30,0,-15)
+                bend(s,"Waist",-8-3*hit,10,0)
+            elseif s.kind==3 then
+                bend(s,"RightShoulder",-7*hit,0,4*arc)
+                bend(s,"RightWrist",0,15*arc,0)
+                bend(s,"Waist",-9*hit,0,0)
+            else
+                local shovel=s.kind==1
+                bend(s,"RightShoulder",(shovel and 23 or 27)*wind-83*hit,12*arc,17*wind)
+                bend(s,"RightElbow",9*wind,0,0)
+                bend(s,"RightWrist",-24*hit,0,shovel and 32*hit or 0)
+                bend(s,"LeftShoulder",38*hit-18*wind,0,-12*hit)
+                bend(s,"Waist",9*wind-28*hit,19*arc,-7*hit)
+                bend(s,"Neck",10*hit,0,0)
+                bend(s,"RightHip",15*hit,0,0)
+                bend(s,"RightKnee",-23*hit,0,0)
+            end
+        end
+    end
+end)
+-- Key each fracture by its solid voxel, independently of the miner or cursor.
+
+local activeChips=0
+local function fracture(point,normal,progress,broken,chipTint,kind)
+    local camera=workspace.CurrentCamera
+    if not camera or activeChips>=72 then return end
+    local distance=(camera.CFrame.Position-point).Magnitude
+    if distance>72 then return end
+    local soil=kind=="Soil"
+    local metal=kind=="Iron"
+    local material=if soil then Enum.Material.Ground elseif metal then Enum.Material.Metal
+        elseif kind=="Lower" then Enum.Material.Basalt elseif kind=="Stone" then Enum.Material.Rock else Enum.Material.Slate
+    local axis=if math.abs(normal.Y)>.9 then Vector3.xAxis else Vector3.yAxis
+    local right=axis:Cross(normal).Unit
+    local up=normal:Cross(right)
+    local visibility=math.clamp(.86+distance*.018,1,1.55)
+    local origin=point+normal*.32
+    local phase=math.min(3,math.floor(progress*4))
+    local chips={}
+    local rng=Random.new()
+    local gravity=Vector3.new(0,-27,0)
+    local count=if broken then 15 elseif metal then 8+phase else 5+phase
+    if distance>38 then count=math.ceil(count*.4) end
+    -- Short rays spread outward without covering the centre of the hit.
+    local rays=if distance>38 then 0 elseif broken then 7 else 4
+    local rotation=rng:NextNumber(0,math.pi*2)
+    for i=1,math.min(count+rays,72-activeChips) do
+        local ray=i>count
+        local a=if ray then rotation+(i-count)*2*math.pi/rays+rng:NextNumber(-.16,.16)
+            else i*2.4+rng:NextNumber(-.35,.35)
+        local lateral=right*math.cos(a)+up*math.sin(a)
+        local spark=ray or not soil and i%(if metal then 2 else 5)==0
+        local size=(if broken then .36 else .19+.032*phase)*rng:NextNumber(.75,1.25)*visibility
+        local shard=Instance.new(if soil or spark or i%4==0 then "Part" else "WedgePart")
+        shard.Name=if ray then "MineBurst" elseif spark then "MineSpark" else "MineChip"
+        shard.Material=if spark then Enum.Material.Neon else material
+        shard.Color=if ray then Color3.fromHex(if soil then "FFD587" elseif metal then "CAEEFF" else "FFF1C5")
+            elseif spark then Color3.fromHex(if kind=="Lower" then "FF893B" else "FFEAA3")
+            else chipTint:Lerp(if i%3==0 then Color3.new(1,1,1) else Color3.new(),rng:NextNumber(.16,.44))
+        shard.Anchored=true
+        shard.CanCollide=false
+        shard.CanQuery=false
+        shard.CanTouch=false
+        shard.CastShadow=false
+        shard.Size=if spark then Vector3.new(.085,.085,rng:NextNumber(.55,1.06))*visibility
+            elseif soil then Vector3.new(size,size*.83,size*1.12)
+            else Vector3.new(size,size*(if metal then .36 else .86),size*1.55)
+        local start=origin+lateral*(if ray then .56*visibility else rng:NextNumber(.06,.32))
+        local velocity=if ray then lateral*(if broken then 15 else 10)*visibility+normal*4
+            else (normal*rng:NextNumber(7,if broken then 14 else 11)
+            +lateral*rng:NextNumber(4,if broken then 12 else 8))*(if spark then 1.6 else 1)
+        shard.CFrame=if spark then CFrame.lookAt(start,start+velocity) else CFrame.new(start)*CFrame.Angles(a,0,a)
+        shard.Parent=workspace
+        activeChips+=1
+        local life=if ray then .155 elseif spark then rng:NextNumber(.18,.29) else rng:NextNumber(.37,.56)
+        table.insert(chips,{shard,velocity,a,life,start,spark})
+        game.Debris:AddItem(shard,.63)
+    end
+    local elapsed=0
+    local connection
+    connection=run.Heartbeat:Connect(function(dt)
+        elapsed+=dt
+        for i=#chips,1,-1 do
+            local p,velocity,a,life,start,spark=table.unpack(chips[i])
+            if elapsed>=life or not p.Parent then
+                p:Destroy()
+                activeChips-=1
+                table.remove(chips,i)
+            else
+                local t=elapsed/life
+                local pos=start+velocity*elapsed+gravity*elapsed^2
+                local dir=velocity+gravity*(2*elapsed)
+                p.CFrame=if spark and dir.Magnitude>.01 then CFrame.lookAt(pos,pos+dir)
+                    else CFrame.new(pos)*CFrame.Angles(a+t*5,t*3,a-t*4)
+                p.Transparency=math.clamp((t-.56)/.44,0,1)
+            end
+        end
+        if #chips==0 then connection:Disconnect() end
+    end)
+end
+
+-- A burst uses the actual excavated material, including mixed layers.
+local function impact(point,normal,kind,strong,power)
+    local camera=workspace.CurrentCamera
+    local palette=scale.Palette[kind]
+    if not camera or not palette or (camera.CFrame.Position-point).Magnitude>125 then return end
+    local fluid=kind=="Lava" or kind=="Liquid"
+    local soil=kind=="Soil"
+    local color=Color3.fromHex(palette.hex)
+    local anchor=Instance.new("Attachment")
+    anchor.Name="CutImpact"
+    local tangent=(if math.abs(normal.Y)>.95 then Vector3.xAxis else Vector3.yAxis):Cross(normal).Unit
+    anchor.CFrame=CFrame.fromMatrix(point+normal*.16,tangent,normal)
+    anchor.Parent=terrain
+    game.Debris:AddItem(anchor,.92)
+    local function spray(texture,c1,c2,count,size,speed,gravity,emission,alpha)
+        local e=Instance.new("ParticleEmitter")
+        e.Enabled=false
+        e.Rate=0
+        e.Texture="rbxasset://textures/particles/"..texture..".dds"
+        e.Color=ColorSequence.new(c1,c2)
+        e.Size=NumberSequence.new({
+            NumberSequenceKeypoint.new(0,size*power*.55),
+            NumberSequenceKeypoint.new(.32,size*power),
+            NumberSequenceKeypoint.new(1,if gravity==0 then size*power*1.8 else 0)
+        })
+        e.Transparency=NumberSequence.new({
+            NumberSequenceKeypoint.new(0,alpha),NumberSequenceKeypoint.new(.4,alpha+.09),NumberSequenceKeypoint.new(1,1)
+        })
+        e.Speed=NumberRange.new(speed*power*.45,speed*power)
+        e.Lifetime=if gravity==0 then NumberRange.new(.36,.66) else NumberRange.new(.2,.49)
+        e.SpreadAngle=Vector2.new(71,71)
+        e.Acceleration=Vector3.new(0,-gravity*power,0)
+        e.Rotation=NumberRange.new(0,360)
+        e.RotSpeed=NumberRange.new(-115,115)
+        e.LightEmission=emission
+        e.LightInfluence=.15
+        e.Parent=anchor
+        e:Emit(math.ceil(count*(if strong then 1 else .45)*math.min(power,2)))
+    end
+    if fluid then
+        spray("sparkles_main",Color3.fromHex("FFF399"),color,11,.68,12,32,.86,.05)
+        spray("smoke_main",color,Color3.fromHex("873838"),3,1.1,3,0,.38,.69)
+    else
+        spray("smoke_main",color:Lerp(Color3.new(1,1,1),.21),color,if soil then 11 else 6,
+            if soil then 1.85 else 1.18,if soil then 6 else 5,0,.04,if soil then .58 else .64)
+        if not soil then
+            spray("sparkles_main",Color3.fromHex("FFF8C0"),Color3.fromHex("FF8638"),
+                if kind=="Iron" then 15 else 7,.62,15,36,.92,.05)
+        end
+    end
+end
+remote:WaitForChild("RigImpact").OnClientEvent:Connect(function(point,kind,tier)
+    local power=1.15+tier*.16
+    impact(point,Vector3.yAxis,kind,true,power)
+    -- Smaller follow-through bursts as the bit advances through a four-stud cut.
+    for i=1,3 do
+        task.delay(i*.34,function()
+            local a=i*2.4
+            local offset=Vector3.new(math.cos(a)*power,-i*.8,math.sin(a)*power)
+            impact(point+offset,Vector3.yAxis,kind,false,power*.77)
+        end)
+    end
+end)
+remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,wet,broken,kind)
+    if ch and ch~=player.Character then swing(ch,id,interval) end
+    if (workspace.CurrentCamera.CFrame.Position-point).Magnitude>110 then return end
+    progress=progress or 0
+    cutFill.hit(ch,point,progress,broken)
+    if kind then
+        impact(point,normal,kind,broken or id=="Master",if id=="Master" then 2 else 1)
+        tint=Color3.fromHex(scale.Palette[kind].hex)
+    end
+
+    if not wet and kind~="Liquid" and kind~="Lava" then
+
+        fracture(point,normal,progress,broken,tint,kind)
+        return
+    end
+    if catalog.tools[id].row==4 then
+        local intake=ch and ch:FindFirstChild("Intake",true)
+        if not intake then return end
+        local motes={}
+        local seed=os.clock()*8
+        for i=1,3+math.floor(progress*4) do
+            local drop=line("RailIntake",if i%2==0 then tint else Color3.fromRGB(104,237,255),.1)
+            drop.Shape=Enum.PartType.Ball
+            drop.Size=Vector3.one*(.16+i*.035)
+            motes[i]=drop
+            game.Debris:AddItem(drop,.6)
+        end
+        task.spawn(function()
+            local elapsed=0
+            while elapsed<.38 and intake:IsDescendantOf(ch) and ch.Parent do
+                local goal=intake.WorldPosition
+                local axis=goal-point
+                if axis.Magnitude<.1 or axis.Magnitude>32 then break end
+                local frame=CFrame.lookAt(point,goal,math.abs(axis.Unit.Y)>.95 and Vector3.xAxis or Vector3.yAxis)
+                for i,drop in motes do
+                    local t=math.clamp((elapsed-.012*i)/.315,0,1)
+                    local a=seed+i*2.4+7*t
+                    local spread=(1-t)*(.6+.12*i+progress*.7)
+                    drop.Position=point:Lerp(goal,t*t)+(frame.RightVector*math.cos(a)+frame.UpVector*math.sin(a))*spread
+                    drop.Transparency=.12+.88*t^5
+                end
+                elapsed+=run.Heartbeat:Wait()
+            end
+            for _,drop in motes do drop:Destroy() end
+        end)
+        return
+    end
+    local tween=game:GetService("TweenService")
+    for i=1,3 do
+        local drop=line("MineSplash",tint,.15)
+        drop.Shape=Enum.PartType.Ball
+        drop.Size=Vector3.one*(.12+.06*i)
+        drop.Position=point
+        drop.Transparency=.2
+        local delta=normal*.8+Vector3.new(math.cos(i*2),.3,math.sin(i*2))
+        tween:Create(drop,TweenInfo.new(.24),{Position=point+delta,Transparency=1}):Play()
+        game.Debris:AddItem(drop,.27)
+    end
+end)
+local focus=widget("TextLabel","",0,0,228)
+focus.Name="FocusCountdown"
+focus.Position=UDim2.fromScale(.5,.68)
+focus.Visible=false
+local meter=Instance.new("Frame")
+meter.BorderSizePixel=0
+meter.BackgroundColor3=Color3.fromRGB(102,255,225)
+meter.Position=UDim2.new(0,0,1,-3)
+meter.Parent=focus
+local nextStrike=0
+-- Keep the terrain preview independent of tool cooldown.
+local outline={}
+local shown=0
+local nextPreview=0
+local function hide()
+    cutFill.hide()
+    for i=1,shown do outline[i].bar.Visible=false end
+    shown=0
+    nextPreview=0
+end
+local surfaceRay=RaycastParams.new()
+surfaceRay.FilterType=Enum.RaycastFilterType.Include
+surfaceRay.FilterDescendantsInstances={terrain}
+surfaceRay.IgnoreWater=true
+local prevAim,prevId
+local function circle(hit,radius)
+    local n=hit.Normal
+    local axis=math.abs(n.Y)>.85 and Vector3.zAxis or Vector3.yAxis
+    local x=axis:Cross(n).Unit
+    local y=n:Cross(x)
+    local pts,edges={},{}
+    for i=1,36 do
+        local a=i*math.pi/18
+        local base=hit.Position+(x*math.cos(a)+y*math.sin(a))*radius
+        local sample=workspace:Raycast(base+n*2.2,-n*4.4,surfaceRay)
+        local lift=sample and sample.Normal:Dot(n)>.24 and (sample.Position-base):Dot(n) or 0
+        pts[i]=lift
+    end
+    for i=1,36 do
+        local a=i*math.pi/18
+        local lift=(pts[(i-2)%36+1]+2*pts[i]+pts[i%36+1])*.25
+        local v=hit.Position+(x*math.cos(a)+y*math.sin(a))*radius+n*(lift+.11)
+        edges[2*i-1]=v
+        edges[(i-2)%36*2+2]=v
+    end
+    return edges
+end
+local function trace(hit,spec,whole,sent)
+    if not sent and os.clock()<nextPreview and prevId==spec and prevAim and (prevAim-hit.Position).Magnitude<.12 then return end
+    prevId,prevAim=spec,hit.Position
+    local facets=workspace:FindFirstChild("MineFacets")
+    local query=facets and facets:FindFirstChild("CutEdges")
+    if not query then hide() return end
+    spec=catalog.radius(spec,player)
+    local radius=catalog.shovelRadius(spec,hit.Material,scale.Palette.Soil.material)
+    local r=radius or (if hit.Material==scale.Palette.Soil.material then spec.soil elseif hit.Material==Enum.Material.Water then spec.liquid or spec.rock else spec.rock)
+    local limit=catalog.cutLimit(spec)
+    if limit and hit.Material~=Enum.Material.Water then r=math.min(r,limit) end
+    local edges=whole and query:Invoke(hit.Position,hit.Normal,spec.soil,spec.rock,true) or circle(hit,r)
+    if sent then cutFill.preview(hit.Position,edges,not whole,true) return end
+    cutFill.preview(hit.Position,edges,not whole,false)
+    local used=0
+    for i=1,#edges,2 do
+        local a,b=edges[i],edges[i+1]
+        if (b-a).Magnitude<.01 then continue end
+        used+=1
+        local edge=outline[used]
+        if not edge then
+            local bar=Instance.new("Frame")
+            bar.Name="DigBoundary"
+            bar.ZIndex=2
+            bar.AnchorPoint=Vector2.new(.5,.5)
+            bar.BorderSizePixel=0
+            bar.BackgroundColor3=Color3.fromRGB(255,211,88)
+            bar.BackgroundTransparency=.08
+            bar.Visible=false
+            bar.Parent=overlay
+            edge={bar=bar}
+            outline[used]=edge
+        end
+        edge.a,edge.b=a,b
+    end
+    for i=used+1,shown do outline[i].bar.Visible=false end
+    shown=used
+    nextPreview=os.clock()+(whole and .12 or .045)
+end
+-- Project the exact edge endpoints so ridges cannot break a selected contour.
+run:BindToRenderStep("DTC_CutProjection",Enum.RenderPriority.Camera.Value+2,function(dt)
+    local camera=workspace.CurrentCamera
+    cutFill.render(camera,dt)
+    if shown==0 or not camera then return end
+    local size=camera.ViewportSize
+    for i=1,shown do
+        local edge=outline[i]
+        local va,vb=edge.a,edge.b
+        local cf=camera.CFrame
+        local az,bz=(va-cf.Position):Dot(cf.LookVector),(vb-cf.Position):Dot(cf.LookVector)
+        if (az>.12)~=(bz>.12) then
+            local pt=va:Lerp(vb,(.12-az)/(bz-az))
+            if az<=.12 then va=pt else vb=pt end
+        end
+        local a=camera:WorldToViewportPoint(va)
+        local b=camera:WorldToViewportPoint(vb)
+        local bar=edge.bar
+        if math.min(a.Z,b.Z)<.1 or math.max(a.X,b.X)<0 or math.min(a.X,b.X)>size.X
+            or math.max(a.Y,b.Y)<0 or math.min(a.Y,b.Y)>size.Y then
+            bar.Visible=false
+        else
+            local dx,dy=b.X-a.X,b.Y-a.Y
+            bar.Size=UDim2.fromOffset(math.sqrt(dx*dx+dy*dy)+1.5,3)
+            bar.Position=UDim2.fromOffset((a.X+b.X)/2,(a.Y+b.Y)/2)
+            bar.Rotation=math.deg(math.atan2(dy,dx))
+            bar.Visible=true
+        end
+    end
+end)
+local ray=RaycastParams.new()
+ray.FilterType=Enum.RaycastFilterType.Exclude
+local function targetAt(ch,root,target,active,sent)
+    local core=workspace:FindFirstChild("Core52")
+    local plot=core and core:FindFirstChild(player:GetAttribute("Site") or "")
+    local pad=plot and plot:FindFirstChild("DigSite")
+    local id=active:GetAttribute("GearId")
+    local spec=catalog.tools[id]
+    if not pad or not spec then return end
+    local offset=pad.CFrame:PointToObjectSpace(root.Position)
+    if math.abs(offset.X)>75 or math.abs(offset.Z)>75 then return end
+    local dir=target-root.Position
+    if dir.Magnitude<.01 or dir.Magnitude>=20 then return end
+    ray.FilterDescendantsInstances={ch,plot:FindFirstChild("Deposits")}
+    local hit=workspace:Raycast(root.Position,dir.Unit*16,ray)
+    local depth=-root.Position.Y
+    local inLiquid=(depth>=scale.LavaStart and depth<scale.LavaEnd)
+        or (depth>=scale.Layers[2].bottom-scale.BlendWidth and depth<scale.Layers[3].bottom+scale.BlendWidth)
+    local hum=inLiquid and ch:FindFirstChildOfClass("Humanoid")
+    if hum and hum:GetState()==Enum.HumanoidStateType.Swimming and (not hit or hit.Distance>6) then
+        hide()
+        return false
+    end
+    if not hit or hit.Instance~=terrain then return end
+    local whole=id=="Master" and player:GetAttribute("MineAdmin")==true and plot:GetAttribute("Occupant")==player.Name
+    trace(hit,spec,whole,sent)
+    return whole
+end
+local function strike(ch,tool,target,whole,repeated)
+    if whole==nil then return end
+    local id=tool:GetAttribute("GearId")
+    local interval=whole and .75 or tool:GetAttribute("SwingInterval")
+    if not whole and interval and catalog.tools[id] then interval=catalog.interval(id,tool:GetAttribute("GearLevel"),player) end
+    local now=os.clock()
+    if not interval or not catalog.tools[id] or now<nextStrike then return end
+    -- Keep the same deadline across releases, toggles and equipment changes.
+    local base=if repeated and nextStrike>0 then math.max(nextStrike,now-math.min(interval*.25,1/60)) else now
+    nextStrike=base+interval
+    local token=press
+    swing(ch,id,interval)
+    task.delay(interval*.44,function()
+        if repeated and token~=press then return end
+        if player.Character==ch and tool.Parent==ch and tool:GetAttribute("GearId")==id and not ch:GetAttribute("FocusUntil") and gui.Enabled then
+            local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
+            local root=ch:FindFirstChild("HumanoidRootPart")
+            if root and not (hud and hud:GetAttribute("Modal")) and targetAt(ch,root,target,tool,true)~=nil then remote:FireServer(target) end
+        end
+    end)
+end
+local function aimAt(root,mode,point)
+    if mode=="mouse" then
+        local camera=workspace.CurrentCamera
+        if not camera or (camera.Focus.Position-camera.CFrame.Position).Magnitude>1 then return mouse.Hit.Position end
+        point=camera.ViewportSize*.5
+    end
+    local view=workspace.CurrentCamera:ViewportPointToRay(point.X,point.Y)
+    local params=RaycastParams.new()
+    params.FilterType=Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances={player.Character}
+    local hit=workspace:Raycast(view.Origin,view.Direction*100,params)
+    return hit and hit.Position
+end
+local function activate(mode,point,touch)
+    if not gui.Enabled then return end
+    local ch=player.Character
+    local tool=ch and ch:FindFirstChildOfClass("Tool")
+    local root=ch and ch:FindFirstChild("HumanoidRootPart")
+    local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
+    if not root or not tool or not tool:GetAttribute("MasterDig") or ch:GetAttribute("FocusUntil") or (hud and hud:GetAttribute("Modal")) then return end
+    local id=tool:GetAttribute("GearId")
+    local spec=catalog.tools[id]
+    if not spec then return end
+    if autoTool and (autoTool~=tool or autoId~=id) then reset() end
+    if autoTool then
+        if spec.row==3 then reset() end
+        return
+    end
+    autoTool,autoId,autoMode,autoPoint=tool,id,mode,touch
+    if spec.row==3 or spec.row==4 then script:SetAttribute("SfxMotor",id) end
+    local target=aimAt(root,mode,point)
+    if target then strike(ch,tool,target,targetAt(ch,root,target,tool),spec.row==3) end
+end
+input.InputBegan:Connect(function(key,used)
+    if used then return end
+    if key.UserInputType==Enum.UserInputType.MouseButton1 then activate("mouse")
+    elseif key.UserInputType==Enum.UserInputType.Touch then activate("touch",key.Position,key) end
+end)
+input.InputEnded:Connect(function(key)
+    if autoId and catalog.tools[autoId].row==3 then
+        -- Keep a stable screen coordinate after the finger leaves the glass.
+        if key==autoPoint then autoPoint={Position=key.Position} end
+        return
+    end
+    if (autoMode=="mouse" and key.UserInputType==Enum.UserInputType.MouseButton1)
+        or (autoMode=="touch" and key==autoPoint) then reset() end
+end)
+game:GetService("RunService").Heartbeat:Connect(function()
+    local ch = player.Character
+    local root = ch and ch:FindFirstChild("HumanoidRootPart")
+    gui.Enabled = root~=nil and player:GetAttribute("Site")~=nil
+    local depth=root and -root.Position.Y or 0
+    local water
+    if gui.Enabled then
+        if depth>=scale.LavaStart-100 and depth<scale.LavaEnd+100 then water="Lava"
+        elseif depth>=scale.Layers[2].bottom-scale.BlendWidth-100 and depth<=scale.Layers[3].bottom+scale.BlendWidth+100 then water=if depth>=simple14[12].top then "DenseIron" else "Liquid" end
+    end
+    setLiquidView(water)
+    local finish=ch and ch:GetAttribute("FocusUntil")
+    focus.Visible=finish~=nil
+    if finish then
+        local left=math.max(0,finish-workspace:GetServerTimeNow())
+        focus.Text=string.format("정신집중   %.1f초",left)
+        meter.Size=UDim2.new(1-math.clamp(left/(ch:GetAttribute("FocusDuration") or 1),0,1),0,0,3)
+    end
+    local active=ch and ch:FindFirstChildOfClass("Tool")
+    local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
+    if not gui.Enabled or finish or not active or not active:GetAttribute("MasterDig") or (hud and hud:GetAttribute("Modal")) then
+        hide()
+        reset()
+        return
+    end
+    if autoTool~=active or autoId~=active:GetAttribute("GearId") then reset() end
+    local target=aimAt(root,autoMode or "mouse",autoPoint and autoPoint.Position)
+    if not target then hide() return end
+    local whole=targetAt(ch,root,target,active)
+    if whole==nil then hide() end
+    -- A hole, a missed ray or standing outside the plot must not stall the motor.
+    -- The server checks reach, plot ownership and terrain for every impact.
+    if autoTool then strike(ch,active,target,whole,true) end
+end)
