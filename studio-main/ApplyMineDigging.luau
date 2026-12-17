@@ -475,7 +475,13 @@ local function triangleCut(normal)
     end
 end
 local function excavate(m, hit, player, spec, whole, rigRegion, level)
-    local take,commit=hud.BeginDig(player)
+    local take,commit,sell
+    if rigRegion then
+        take,commit,sell=hud.BeginRig(player,m.plot.Name)
+        m.rigIncome=0
+    else
+        take,commit=hud.BeginDig(player)
+    end
     if not take then
         local now=os.clock()
         local notice=game.ReplicatedStorage:FindFirstChild("HUD16Action")
@@ -637,12 +643,13 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
             archive.write(m.archive,(point.X-m.cx+74)/4,(-point.Y-2)/4,(point.Z-m.cz+74)/4,change[2])
             if m.flow then m.flow:cut(point,change[2]) end
         end
-        commit()
+        if not rigRegion then commit() end
         m.archive.volume+=volume
         if whole then
             deposits.sweep(m,top,bottom,player)
         else
-            deposits.reveal(m,center,player)
+            deposits.reveal(m,center,player,if rigRegion then spec.half else nil,true,sell)
+            if rigRegion then m.rigIncome,m.rigMembers=commit() end
         end
         hud.RecordDig(player,deepest)
     end
@@ -701,7 +708,10 @@ local function installRig(m)
     local nextStep=0
     local blocked
     local function show(depth)
-        prompt.ObjectText=level.."단계 시추기  ·  "..depth.." 스터드"
+        local rate=if running then hud.RigRate(m.rigIncome or 0) else "0"
+        prompt.ObjectText=level.."단계 · "..depth.."스터드 · "..rate.." 코인/초"
+        model:SetAttribute("CoinsPerSecond",rate)
+        model:SetAttribute("RigMembers",if running then m.rigMembers or 1 else 0)
         prompt.ActionText=if blocked then "유물 회수 필요" elseif running then "시추 정지" else "시추 시작"
         prompt.Enabled=active~=nil and depth<DEPTH
         model:SetAttribute("BlockedRelic",blocked and blocked.artifact)
@@ -725,6 +735,7 @@ local function installRig(m)
         end
         blocked=nil
         running=not running
+        m.rigIncome,m.rigMembers=0,nil
         show(active.rigDepth)
     end)
     local function tickRig()
@@ -772,7 +783,7 @@ local function installRig(m)
         if not cleared or data.rigDepth>=DEPTH then
             running=false
             if not cleared then
-                game.ReplicatedStorage.HUD16Action:FireClient(owner,"시추 정지  ·  가방을 비우고 다시 시작하세요.")
+                game.ReplicatedStorage.HUD16Action:FireClient(owner,"시추 정지  ·  부지 상태를 확인한 뒤 다시 시작하세요.")
             end
         end
         show(data.rigDepth)
@@ -1578,10 +1589,12 @@ local function uncovered(e,origin)
     return delta.Magnitude<=.01 or not workspace:Raycast(origin,delta,terrainOnly)
 end
 
-local function award(m,e,index,player)
+local function award(m,e,index,player,fromDig,sell)
     if e.previouslyGranted then
         e.collected=true
-    elseif not hud.Collect(player,e) then
+    elseif sell and e.name~="SharedGem" then
+        if not sell(e) then return end
+    elseif not hud.Collect(player,e,fromDig) then
         return
     end
     if m.archive then archive.mark(m.archive,index,e.cell,true,e.template~=nil) end
@@ -1698,7 +1711,7 @@ function M.sweep(m,top,bottom,player)
     end
 end
 
-function M.reveal(m,center,player)
+function M.reveal(m,center,player,rigHalf,fromDig,sell)
     local depth=-center.Y
     for i=math.max(0,math.floor((depth-80)/64)),math.floor((depth+80)/64) do
         local e=m.relics and m.relics[i]
@@ -1710,15 +1723,18 @@ function M.reveal(m,center,player)
             for _,e in ipairs(list) do
                 if not e.template and not e.collected then
                     local distance=(e.pos-center).Magnitude
-                    if distance>16 then continue end
+                    if rigHalf then
+                        local offset=(e.pos-center):Abs()
+                        if math.max(offset.X,offset.Z)>rigHalf or offset.Y>8 then continue end
+                    elseif distance>16 then continue end
                     e.clear=nil
                     if not e.spawned then
                         render(m,e,i)
                         if m.archive then archive.mark(m.archive,i,e.cell,false) end
                     end
                     if player then
-                        local ready=distance<=14 and uncovered(e,center)
-                        if ready then award(m,e,i,player) end
+                        local ready=(rigHalf or distance<=14) and uncovered(e,if rigHalf then e.pos else center)
+                        if ready then award(m,e,i,player,fromDig,sell) end
                     end
                 end
             end

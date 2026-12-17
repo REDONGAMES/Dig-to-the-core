@@ -1,5 +1,11 @@
 # Dig to the Core 본 맵
 
+### 부지 냉각기와 자동 판매
+
+새 맵에는 [ApplyPlotCoolers.luau](ApplyPlotCoolers.luau)로 부지별 냉각기와 회전 팬을 설치한 뒤 HUD와 굴착 스크립트를 적용합니다. 냉각기 1단계는 기본 제공되며 소유자가 기기 앞에서 E를 1초간 누르면 본인 코인으로 강화합니다. 2~5단계 비용은 25K, 8M, 3B, 8T입니다. 열기 증가와 용암·외핵 접촉 중 과열 피해가 각각 10%, 25%, 40%, 55%, 70% 줄어듭니다. 방문자는 현재 부지의 냉각 효과를 받습니다.
+
+시추기의 2초 간격 자동 판매는 수동 가방과 별개입니다. 직전 판매액의 초당 환산액과 깊이는 시추기 조작 안내에 표시합니다. 참여자는 실제 부지와 호스트가 모두 일치해야 하며 나머지 코인은 UserId 순으로 돌아가며 받습니다. [CheckPlotFacilities](tests/CheckPlotFacilities.luau)는 임시 프로필에서 정산과 냉각 단계를 검사합니다.
+
 ### 수직 시추기 8단계 설치
 
 편집 모드에서 `ApplyMineHUD.luau`를 실행하고 네 부지에 시추기 받침이 있는지 확인합니다. 처음 설치할 때는 `ServerStorage.Basic_Iron`으로 `ApplyVerticalExcavators.luau`를 먼저 실행해 받침을 만듭니다. `ServerStorage.DTC_ExcavatorsXL` 폴더의 수직 모델을 유지한 상태에서 [ApplyRigUpgrades.luau](ApplyRigUpgrades.luau), `ApplyMineDigging.luau` 순으로 실행합니다.

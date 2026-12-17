@@ -829,6 +829,14 @@ local function validTools(tools)
  return true
 end
 local function valid(d)
+ if type(d)=="table" then
+  if d.CoolerTier~=nil and (not integer(d.CoolerTier) or d.CoolerTier<1 or d.CoolerTier>5) then return false end
+  if d.RigRotation~=nil and not integer(d.RigRotation) then return false end
+  if d.RigRemainder~=nil then
+   if type(d.RigRemainder)~="table" then return false end
+   for _,v in d.RigRemainder do if not integer(v) or v>=oreCatalog.volumePerUnit*255 then return false end end
+  end
+ end
  if type(d)=="table" and d.RigLevel~=nil and (not integer(d.RigLevel) or not shop.rigs[d.RigLevel]) then return false end
  if type(d)=="table" and d.BestDepth~=nil and not integer(d.BestDepth) then return false end
  if type(d)=="table" and d.Tools~=nil and not validTools(d.Tools) then return false end
@@ -1202,6 +1210,93 @@ local function available(d,pl)
 end
 -- Work on a copy until the server has successfully written the terrain.
 -- Store volumes as integer 1/255 stud³ units, matching quantized occupancy.
+-- Facilities are stored on the plot owner's home profile.
+local coolerCosts={25000,8000000,3000000000,8000000000000}
+local cooling={10,25,40,55,70}
+function api.Cooler(pl)
+ local owner=api.Host(pl)
+ local d=get(owner)
+ if not d or api.Host(owner)~=owner then return 0,0 end
+ local tier=d.CoolerTier or 1
+ return tier,cooling[tier],coolerCosts[tier],cooling[tier+1]
+end
+function api.BuyCooler(pl,expected)
+ local tier,_,price=api.Cooler(pl)
+ if not price or expected~=tier or api.Host(pl)~=pl then return end
+ local d=get(pl)
+ if cash.less(d.Coins,price) then return cash.format(cash.sub(price,d.Coins)).." 코인이 더 필요해요." end
+ d.Coins=cash.sub(d.Coins,price)
+ d.CoolerTier=tier+1
+ sync(pl)
+ return "냉각기 "..(tier+1).."단계 · 열기 및 용암 피해 "..cooling[tier+1].."% 감소"
+end
+
+-- Long division avoids rounding deep-layer prices through a double.
+local function splitCoins(amount,n)
+ local digits=if type(amount)=="string" then amount else string.format("%.0f",amount)
+ local share,extra="",0
+ for i=1,#digits do
+  local v=extra*10+string.byte(digits,i)-48
+  share..=tostring(math.floor(v/n))
+  extra=v%n
+ end
+ share=share:gsub("^0+","")
+ return if #share<15 then tonumber(share) or 0 else share,extra
+end
+function api.BeginRig(owner,site)
+ local d=get(owner)
+ if not d or api.Host(owner)~=owner or owner:GetAttribute("Site")~=site then return end
+ local party={}
+ for pl,s in profiles do
+  if pl.Parent==P and not s.closing and (pl==owner or s.host==owner) and pl:GetAttribute("Site")==site then
+   table.insert(party,pl)
+  end
+ end
+ if #party==0 then return end
+ table.sort(party,function(a,b) return a.UserId<b.UserId end)
+ local remainder=table.clone(d.RigRemainder or {})
+ local gains={}
+ local unit=oreCatalog.volumePerUnit*255
+ local function take(key,ticks,depth)
+  key=oreCatalog.harvestKey(key,depth)
+  local value=(remainder[key] or 0)+ticks*64
+  remainder[key]=value%unit
+  local n=math.floor(value/unit)
+  if n>0 then gains[key]=(gains[key] or 0)+n end
+  return ticks
+ end
+ local done=false
+ local function sell(entry)
+  if done or entry.collected or entry.template or not oreCatalog.byKey[entry.name] then return false end
+  gains[entry.name]=(gains[entry.name] or 0)+(entry.units or 1)
+  entry.collected=true
+  return true
+ end
+ local function commit()
+  if done then return end
+  done=true
+  d.RigRemainder=remainder
+  local total=oreCatalog.quote(gains)
+  local share,extra=splitCoins(total,#party)
+  local first=d.RigRotation or 0
+  d.RigRotation=(first+extra)%#party
+  for i,pl in party do
+   local value=if (i-1-first)%#party<extra then cash.add(share,1) else share
+   if value~=0 then
+    local wallet=profiles[pl].d
+    wallet.Coins=cash.add(wallet.Coins,value)
+    sync(pl)
+   end
+  end
+  return total,#party
+ end
+ return take,commit,sell
+end
+function api.RigRate(total)
+ local per,odd=splitCoins(total,2)
+ return cash.format(per)..(odd==1 and cash.less(per,1000) and ".5" or "")
+end
+
 function api.BeginDig(pl)
  local d=get(pl)
  if not d or available(d,pl)==0 then return nil end
@@ -1278,6 +1373,68 @@ api.PetStats=pets
 return api
 ]===])
 
+stage(game.ServerScriptService, "Script", "PlotCooling", [===[-- The prompt lives on the plot, independent of the tier model swapped by PlotCoolerService.
+local api=require(script.Parent.HUDData)
+local players=game:GetService("Players")
+local rs=game:GetService("ReplicatedStorage")
+local cash=require(rs.ToolCatalog).cash
+local function active(plot)
+ local owner=players:FindFirstChild(plot:GetAttribute("Occupant") or "")
+ if owner and owner:IsA("Player") and owner:GetAttribute("Site")==plot.Name
+    and owner:GetAttribute("MineReady") and api.Host(owner)==owner and api.Mine(owner) then return owner end
+end
+local function setup(plot)
+ local mount=plot:GetAttribute("CoolerMount")
+ if not mount then return end
+ local point=Instance.new("Part")
+ point.Name="CoolerControl"
+ point.Size=Vector3.one
+ point.Transparency=1
+ point.Anchored=true
+ point.CanCollide=false point.CanTouch=false point.CanQuery=false
+ point.CFrame=mount*CFrame.new(0,4,-3)
+ point.Parent=plot
+ local prompt=Instance.new("ProximityPrompt")
+ prompt.Name="CoolerUpgrade"
+ prompt.MaxActivationDistance=13
+ prompt.RequiresLineOfSight=false
+ prompt.KeyboardKeyCode=Enum.KeyCode.E
+ prompt.HoldDuration=1
+ prompt.Enabled=false
+ prompt.Parent=point
+ local function refresh()
+  local owner=active(plot)
+  local tier,rate,cost,nextRate=1,0
+  if owner then tier,rate,cost,nextRate=api.Cooler(owner) end
+  plot:SetAttribute("CoolerTier",tier)
+  plot:SetAttribute("CoolingPercent",rate)
+  prompt.ObjectText="냉각기 Lv."..tier.."  ·  열기·용암 피해 −"..rate.."%"
+  prompt.ActionText=if cost then "−"..nextRate.."% 강화  ·  "..cash.format(cost).." 코인" else "최대 단계"
+  prompt.Enabled=owner~=nil
+ end
+ local held={}
+ prompt.PromptButtonHoldBegan:Connect(function(pl)
+  held[pl]={tier=plot:GetAttribute("CoolerTier"),time=os.clock()}
+ end)
+ prompt.Triggered:Connect(function(pl)
+  local request=held[pl]
+  held[pl]=nil
+  local ch=pl.Character
+  local root=ch and ch:FindFirstChild("HumanoidRootPart")
+  local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+  if not request or os.clock()-request.time<.8 or os.clock()-request.time>5 or not root or not hum or hum.Health<=0
+     or (root.Position-point.Position).Magnitude>14 then return end
+  local owner=active(plot)
+  if not owner then return end
+  local message=if pl==owner then api.BuyCooler(pl,request.tier) else "냉각기는 부지 주인이 강화할 수 있어요."
+  if message then rs.HUD16Action:FireClient(pl,message) end
+  refresh()
+ end)
+ players.PlayerRemoving:Connect(function(pl) held[pl]=nil end)
+ refresh()
+ task.spawn(function() while point.Parent do task.wait(1) refresh() end end)
+end
+for _,key in {"A","B","C","D"} do setup(workspace:WaitForChild("Core52"):WaitForChild("Plot"..key)) end]===])
 stage(game.ServerScriptService, "Script", "HUDService", [===[local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local Teleport=game:GetService("TeleportService")
@@ -1295,6 +1452,8 @@ local function get(pl)
   pl:SetAttribute("Heat",0)
  end
  s.equipped=api.Equipped(pl)
+ local _,percent=api.Cooler(pl)
+ s.cooling=percent
  return s
 end
 local function measure(pl)
@@ -1393,12 +1552,14 @@ local function tickHeat(s,d,dt,contact)
  local fraction=math.clamp(d/mineScale.Studs,0,1)
  local rate=if d<=0 then -18*(1+cool/100)
   else (.35+2.15*fraction+(contactHeat[contact] or 0))*math.max(0,1-slow/100)
+ local factor=1-(s.cooling or 0)/100
+ if d>0 then rate*=factor end
  local before=s.heat
  s.heat=math.clamp(before+rate*dt,0,100)
  if s.heat<100 then return 0 end
  -- Only charge the fraction of this step spent at the cap.
  local burningTime=if before==100 then dt else math.max(0,dt-(100-before)/rate)
- return burnPerSecond*burningTime*math.max(0,1-resist/100)
+ return burnPerSecond*burningTime*math.max(0,1-resist/100)*(if contact=="Lava" or contact=="Liquid" then factor else 1)
 end
 
 local function fail(pl)
