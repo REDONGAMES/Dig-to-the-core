@@ -279,6 +279,12 @@ function api.ResumePosition(pl,plot,loaded)
  return false
 end
 
+local function trackCoins(pl,amount)
+ local profile=profiles[pl]
+ if not profile or amount==0 then return end
+ local home=profile.home
+ home.LifetimeCoins=cash.add(home.LifetimeCoins or home.Coins,amount)
+end
 function api.load(pl)
  if closing or profiles[pl] or loading[pl] then return end
  loading[pl]=true
@@ -322,6 +328,7 @@ function api.load(pl)
  restoreSlots(data.Tools,pl)
  data.TerrainRemainder=data.TerrainRemainder or {}
  data.BestDepth=data.BestDepth or 0
+ data.LifetimeCoins=data.LifetimeCoins or data.Coins
  if game:GetService("RunService"):IsStudio() and (not persistent or not session) and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
   for id in pets do data.Pets[id]=true end
   for _,id in relics do data.Relics[id]=true end
@@ -498,6 +505,7 @@ function api.ChangeCurrency(pl,key,amount)
   if amount<0 and cash.less(d.Coins,-amount) then return false end
   local nextValue=if amount<0 then cash.sub(d.Coins,-amount) else cash.add(d.Coins,amount)
   if not cash.valid(nextValue) then return false end
+  if amount>0 then trackCoins(pl,amount) end
   d.Coins=nextValue
  else
   if not integer(d.Gems+amount) then return false end
@@ -774,6 +782,7 @@ function api.BeginRig(owner,site)
    total=cash.add(total,value)
    if value~=0 then
     local wallet=profiles[pl].d
+    trackCoins(pl,value)
     wallet.Coins=cash.add(wallet.Coins,value)
     sync(pl)
    end
@@ -833,6 +842,7 @@ function api.SellAll(pl,expected)
  for key in d.Ores do
   if oreCatalog.goodsByKey[key] then d.Ores[key]=0 end
  end
+ trackCoins(pl,payout)
  d.Coins=balance
  sync(pl)
  return payout
