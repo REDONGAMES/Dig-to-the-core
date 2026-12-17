@@ -1152,13 +1152,24 @@ function Flow:step()
   self.queued[p]=nil
   if not wet[p] or changed[p] then continue end
   local below=p+down
-  if available(below) then transfer(p,below,math.min(wet[p],255-(wet[below] or 0))) end
-  if not wet[p] then continue end
+  -- A full cell drains over several pulses. Leave the tail above the front.
+  if available(below) and (wet[below] or 0)<255 then
+   local amount=math.min(wet[p],255-(wet[below] or 0),24+math.floor(wet[p]/12))
+   transfer(p,below,amount)
+   continue
+  end
+  -- Surface tension holds a shallow lip instead of flooding every adjacent cell.
+  local budget=18
   for i=0,3 do
    local q=p+sides[(i+self.phase)%4+1]
    if not available(q) then continue end
    local diff=wet[p]-(wet[q] or 0)
-   if diff>=8 then transfer(p,q,math.floor(diff/2)) end
+   if diff>=32 then
+    local amount=math.min(budget,10,math.floor(diff/6))
+    transfer(p,q,amount)
+    budget-=amount
+    if budget==0 then break end
+   end
   end
  end
  if self.head>self.tail then self.head,self.tail=1,0 end
@@ -1897,15 +1908,113 @@ local function setLiquidView(kind)
     waterKind=kind
     if kind then
         waterDefaults=waterDefaults or {terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed}
-        terrain.WaterColor=Color3.fromHex(scale.Palette[kind].hex)
-        terrain.WaterTransparency=if kind=="Lava" then .43 else .39
-        terrain.WaterReflectance=if kind=="Lava" then .14 else .15
-        terrain.WaterWaveSize=if kind=="Lava" then .11 else .20
-        terrain.WaterWaveSpeed=if kind=="Lava" then 22 else 18
+        terrain.WaterColor=Color3.fromHex(if kind=="Lava" then "ED4613" else scale.Palette[kind].hex)
+        terrain.WaterTransparency=if kind=="Lava" then 0 else .39
+        terrain.WaterReflectance=if kind=="Lava" then .035 else .15
+        terrain.WaterWaveSize=if kind=="Lava" then .05 else .20
+        terrain.WaterWaveSpeed=if kind=="Lava" then 4 else 18
     elseif waterDefaults then
         terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed=table.unpack(waterDefaults)
         waterDefaults=nil
     end
+end
+-- Bright Blender magma follows exposed water. The terrain owns collision and heat.
+do
+    local samples={}
+    local params=RaycastParams.new()
+    params.FilterType=Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances={terrain}
+    params.IgnoreWater=false
+    local function make()
+        local p=Instance.new("Part")
+        p.Name="MoltenLava"
+        p.Anchored=true
+        p.CanCollide=false
+        p.CanTouch=false
+        p.CanQuery=false
+        p.CastShadow=false
+        p.Material=Enum.Material.Neon
+        p.Transparency=1
+        p.Color=Color3.fromRGB(237,65,15)
+        p.Size=Vector3.new(3.19,3.19,.01)
+        local gui=Instance.new("SurfaceGui",p)
+        gui.Face=Enum.NormalId.Front
+        gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+        gui.CanvasSize=Vector2.new(192,192)
+        gui.LightInfluence=0
+        gui.Brightness=1.26
+        gui.ClipsDescendants=true
+        local tex=Instance.new("ImageLabel",gui)
+        tex.BackgroundTransparency=1
+        tex.Image="rbxassetid://73926253540505"
+        tex.ScaleType=Enum.ScaleType.Tile
+        return {p=p,tex=tex}
+    end
+    local function sample(root)
+        local used=0
+        if root and waterKind=="Lava" then
+            local center=(root.Position/2.8+Vector3.one*.5):Floor()*2.8
+            local function scan(n,up,w,h)
+                local right=up:Cross(-n)
+                for i=-w,w do
+                    for j=-h,h do
+                        local from=center+(right*i+up*j)*2.8+n*16
+                        local hit=workspace:Raycast(from,-n*32,params)
+                        if not hit or hit.Material~=Enum.Material.Water then
+                            hit=workspace:Raycast(from-n*16,-n*16,params)
+                        end
+                        if not hit or hit.Material~=Enum.Material.Water or hit.Normal:Dot(n)<.58
+                            or -hit.Position.Y<scale.LavaStart-3 or -hit.Position.Y>scale.LavaEnd+3 then continue end
+                        used+=1
+                        local s=samples[used] or make()
+                        samples[used]=s
+                        local pos=hit.Position
+                        local r=hit.Normal:Cross(up).Unit
+                        s.cf=CFrame.fromMatrix(pos,r,r:Cross(hit.Normal),-hit.Normal)
+                        s.u=pos:Dot(right)
+                        s.v=pos:Dot(up)
+                        s.flat=n.Y==1
+                        s.height=if s.flat then 16 else 28
+                        local slope=1/math.max(.68,hit.Normal:Dot(n))
+                        s.p.Size=Vector3.new(3.25,3.25*slope,.01)
+                        s.tex.TileSize=UDim2.fromOffset(192*16/3.25,192*s.height/3.25)
+                        s.tex.Size=UDim2.fromScale(7,11)
+                        s.p.Parent=workspace
+                    end
+                end
+            end
+            scan(Vector3.yAxis,-Vector3.zAxis,6,6)
+            for _,n in {Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis} do
+                scan(n,Vector3.yAxis,5,4)
+            end
+        end
+        for i=#samples,used+1,-1 do samples[i].p:Destroy() samples[i]=nil end
+        if used>0 then
+            local s=samples[1]
+            local light=s.p:FindFirstChildOfClass("PointLight") or Instance.new("PointLight",s.p)
+            light.Brightness=2.2
+            light.Color=Color3.fromRGB(255,87,23)
+            light.Range=17
+        end
+    end
+    local frame,rescan=0,0
+    game:GetService("RunService").Heartbeat:Connect(function()
+        if waterKind~="Lava" and #samples==0 then return end
+        local t=os.clock()
+        if t<frame then return end
+        frame=t+.065
+        if t>=rescan or waterKind~="Lava" then
+            local ch=player.Character
+            sample(ch and ch:FindFirstChild("HumanoidRootPart"))
+            rescan=t+(if #samples==0 then .65 else .32)
+        end
+        for _,s in samples do
+            local flow=t*(if s.flat then .69 else 2.1)
+            local wave=math.sin(s.u*.47+(s.v+flow)*.52)
+            s.tex.Position=UDim2.fromScale(-((-s.u-1.625+.08*wave)%16)/3.25,-((-s.v-flow-1.625)%s.height)/3.25)
+            s.p.CFrame=s.cf*CFrame.new(0,0,-.27-.055*wave)
+        end
+    end)
 end
 local gui = Instance.new("ScreenGui")
 gui.Name = "DigHUD"
