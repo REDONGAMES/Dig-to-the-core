@@ -1,0 +1,117 @@
+-- Run in Studio Edit. Isolated player profiles and an in-memory save adapter.
+assert(not game.RunService:IsRunning())
+local server=game.ServerScriptService
+local function loadModule(source)
+ local module=Instance.new("ModuleScript")
+ module.Source=source
+ local value=require(module)
+ module:Destroy()
+ return value
+end
+local data=server.HUDData.Source
+data=data:gsub('WaitForChild%("ToolCatalog"%)','WaitForChild("ToolCatalog"):Clone()')
+local first=assert(data:find("local Config=",1,true))
+local last=assert(data:find("local profiles,loading",first,true))
+local fake=[==[
+local Config={MineAdmins={}}
+local Archive=require(game.ServerScriptService.MineArchive:Clone())
+local studio,persistent=true,true
+local store={}
+function store:UpdateAsync(k,fn)
+ local v=fn(self[k])
+ if v then self[k]=v end
+ return v
+end
+]==]
+local api=loadModule(data:sub(1,first-1)..fake..data:sub(last))
+local function player(id)
+ local p={UserId=id,Parent=game.Players,Name="Test"..id,Site="PlotA",MineReady=true}
+ function p:GetAttribute(k)return self[k]end
+ function p:SetAttribute(k,v)self[k]=v end
+ function p:Kick(msg)error(msg)end
+ api.load(p)
+ return p
+end
+local function state(p)return game.HttpService:JSONDecode(p.HUD16State)end
+local p=player(-78041)
+assert(p.LampTier==1 and p.LampPercent==100)
+api.TickLamp(p,40,90)
+assert(p.LampPercent==50)
+api.TickLamp(p,0,15)
+assert(p.LampPercent==100)
+api.TickLamp(p,12,181)
+assert(p.LampPercent==0)
+api.ToolAction(p,"lampUpgrade",p.UserId,1)
+assert(p.LampTier==1)
+api.ChangeCurrency(p,"Coins",3000)
+api.ToolAction(p,"lampUpgrade",p.UserId,1)
+assert(p.LampTier==2 and p.LampPercent==0)
+assert(tonumber(state(p).Coins)==500)
+api.ToolAction(p,"lampUpgrade",p.UserId,1)
+assert(p.LampTier==2)
+api.TickLamp(p,0,30)
+api.TickLamp(p,12,60)
+assert(p.LampPercent==80)
+assert(api.save(p,true))
+p=player(-78041)
+assert(p.LampTier==2 and p.LampPercent==80)
+local host=player(-78042)
+assert(api.Visit(p,host))
+api.TickLamp(p,12,60)
+api.ReturnHome(p)
+assert(p.LampPercent==60 and host.LampPercent==100)
+do
+local p=player(-7894)
+local src=game.StarterPlayer.StarterPlayerScripts.FirstHUD.ShopFront.Source
+src=src:gsub("game.Players.LocalPlayer","mockPlayer")
+src=src:gsub("storage.MiningToolPreviews","mockPlayer")
+src=src:gsub('WaitForChild%("ToolCatalog"%)','WaitForChild("ToolCatalog"):Clone()')
+local mod=loadModule('local mockPlayer=Instance.new("Folder")\n'..src)
+local noop=function() end
+local results={}
+for _,size in {{1440,900},{390,844}} do
+ local canvas=Instance.new("Frame")
+ mod.render({w=size[1],h=size[2],canvas=canvas,sale=false,tab=1,row=1,gear=state(p).Tools,admin=false,
+ tier=1,speedTier=0,focusTier=0,coin="",gem="",level=1,gems=0,coins=0,bag=noop,close=noop,send=noop,selectTab=noop,selectRow=noop})
+ local lamp=assert(canvas:FindFirstChild("UpgradeLamp",true))
+ local focus=assert(canvas:FindFirstChild("UpgradeFocus",true))
+ assert(not canvas:FindFirstChild("InfiniteBattery",true))
+ assert(focus.Position.Y.Offset>=lamp.Position.Y.Offset+lamp.Size.Y.Offset)
+ table.insert(results,lamp.Position.Y.Offset)
+ canvas:Destroy()
+end
+end
+local svc=game.ServerScriptService.HUDService.Source
+local a=svc:find("local function fitHelmet",1,true)
+local b=svc:find("local function measure",a,true)
+local fit=assert(loadstring(svc:sub(a,b-1).."return fitHelmet"))()
+local model=Instance.new("Model")
+local head=Instance.new("Part",model) head.Name="Head"
+local hum=Instance.new("Humanoid",model)
+fit(model) fit(model)
+assert(#model.MineHelmet:GetChildren()==7)
+local src=game.StarterPlayer.StarterPlayerScripts.MineHelmetLight.Source
+local first=src:find("local function helmet",1,true)
+local last=src:find("local elapsed",first,true)
+local run=assert(loadstring("local me=... "..src:sub(first,last-1).."return helmet"))
+local p={Character=model,Site="PlotA",DTCDepth=30,LampPercent=1,GetAttribute=function(self,k) return self[k] end}
+local light=run(p)
+light(p)
+local beam=model.MineHelmet.Lens.LampAim.Beam
+assert(beam.Enabled)
+p.LampPercent=0 light(p) assert(not beam.Enabled)
+p.InfiniteBattery=true light(p) assert(beam.Enabled)
+p.DTCDepth=0 light(p) assert(not beam.Enabled)
+model:Destroy()
+local day=game.StarterPlayer.StarterPlayerScripts.MineDayNight.Source
+day="local function updateStadium() end "..day:sub(day:find("local Lighting",1,true),day:find("local function refresh",1,true)-1)
+day=day:gsub('local Lighting = game:GetService%("Lighting"%)','local Lighting, miner = ...'):gsub('local miner=game.Players.LocalPlayer','')
+local sun={OutdoorAmbient=Color3.new(.5,.5,.5),Brightness=3,Ambient=Color3.new(.4,.4,.4),ColorShift_Top=Color3.new(),GetSunDirection=function() return Vector3.yAxis end}
+local tickDay=assert(loadstring(day.."return update"))(sun,p)
+tickDay(600)
+local init=sun.Brightness
+p.DTCDepth=30 for i=1,60 do tickDay(600) end
+assert(sun.Brightness<.15)
+p.DTCDepth=0 for i=1,60 do tickDay(600) end
+assert(sun.Brightness==init)
+return "PASS: helmet, lens, depletion, unlimited, surface lighting restored"
