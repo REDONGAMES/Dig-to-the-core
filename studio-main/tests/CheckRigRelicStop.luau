@@ -1,6 +1,15 @@
 -- Edit mode. Run the production contact, toggle and tick code with isolated inputs.
 assert(not game.RunService:IsRunning())
 local src=game.ServerScriptService.DigServer.Source
+local data=game.ServerScriptService.HUDData.Source
+local rate=Instance.new("ModuleScript")
+rate.Source="local api={} local cash=require(game.ReplicatedStorage.ToolCatalog:Clone()).cash\n"..assert(data:match("local function splitCoins.-\nend")).."\n"..assert(data:match("function api.RigRate.-\nend")).."\nreturn api.RigRate"
+local calc=require(rate)
+for _,spec in require(game.ReplicatedStorage.ToolCatalog:Clone()).rigs do
+    assert(calc(math.round(spec.stepTime*100),spec.stepTime)=="100")
+end
+assert(calc(5,2)=="2.5" and calc("1200000000000000000",.6))
+rate:Destroy()
 local contact=assert(src:match("local function rigContact.-\nend"))
 local toggle=assert(src:match("prompt.Triggered:Connect%((function%(player%).-\n    end)%)%s+local function tickRig"))
 local tickBody=assert(src:match("local function tickRig.-\n    end\n    show%(0%)")):gsub("    show%(0%)$","")
@@ -8,6 +17,8 @@ local test=Instance.new("ModuleScript")
 test.Source=[===[
 local V=Vector3.new
 local STEP,DEPTH=64,20000
+local maxDepth=DEPTH
+local rigs=require(game.ReplicatedStorage.ToolCatalog:Clone()).rigs
 ]===]..contact.."\n"..[===[
 local function member(site)
     return {GetAttribute=function() return site end}
@@ -73,7 +84,27 @@ assert(not running and active.rigDepth==1996 and cuts==1)
 toggle(owner)
 tickRig()
 assert(running and cuts==1 and nextStep>os.clock())
-return "OK: contact, manual restart, offline stop, restore without catch-up"
+local prevTime,prevDepth=math.huge,0
+for i,spec in ipairs(rigs) do
+    level=i
+    hud.RigLevel=function()return i end
+    stepTime,maxDepth=spec.stepTime,spec.maxDepth
+    assert(stepTime<prevTime and maxDepth>prevDepth and maxDepth%4==0)
+    prevTime,prevDepth=stepTime,maxDepth
+    active.rigDepth=maxDepth-4
+    running=true
+    nextStep=0
+    local count=cuts
+    tickRig()
+    assert(not running and active.rigDepth==maxDepth and cuts==count+1)
+    toggle(owner)
+    assert(not running)
+    active.rigDepth=maxDepth+4
+    toggle(owner)
+    assert(not running and active.rigDepth==maxDepth+4)
+end
+assert(prevDepth==DEPTH)
+return "OK: 8 tier limits, relic contact, restart and offline stop"
 ]===]
 local result=require(test)
 test:Destroy()

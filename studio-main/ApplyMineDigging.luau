@@ -691,7 +691,7 @@ local function installRig(m)
     prompt.KeyboardKeyCode=Enum.KeyCode.E
     prompt.Enabled=false
     prompt.Parent=mount
-    local level,x,z,half
+    local level,x,z,half,stepTime,maxDepth
     local function configure(tier)
         local spec=tools.rigs[tier]
         local skin=assemble(m.plot,model,tier,spec)
@@ -701,22 +701,23 @@ local function installRig(m)
         x,z=home.X,home.Z
         half=spec.width/2
         level=tier
+        stepTime,maxDepth=spec.stepTime,spec.maxDepth
+        model:SetAttribute("StepTime",stepTime)
+        model:SetAttribute("MaxRigDepth",maxDepth)
     end
     configure(1)
-    local stepTime=2
-    model:SetAttribute("StepTime",stepTime)
     local running=false
     local active=nil
     local nextStep=0
     local blocked
     local function show(depth)
-        local rate=if running then hud.RigRate(m.rigIncome or 0) else "0"
+        local rate=if running then hud.RigRate(m.rigIncome or 0,stepTime) else "0"
         local status=if running then "총 "..rate.." 코인/초" else "접속 중에만 작동"
         prompt.ObjectText=level.."단계 · "..depth.."스터드 · "..status
         model:SetAttribute("CoinsPerSecond",rate)
         model:SetAttribute("RigMembers",if running then m.rigMembers or 1 else 0)
         prompt.ActionText=if blocked then "유물 회수 필요" elseif running then "시추 정지" else "시추 시작"
-        prompt.Enabled=active~=nil and depth<DEPTH
+        prompt.Enabled=active~=nil and depth+4<=maxDepth
         model:SetAttribute("BlockedRelic",blocked and blocked.artifact)
         model:SetAttribute("Drilling",running)
         model:SetAttribute("RigDepth",depth)
@@ -730,7 +731,7 @@ local function installRig(m)
     prompt.Triggered:Connect(function(player)
         local ch=player.Character
         local root=ch and ch:FindFirstChild("HumanoidRootPart")
-        if not root or not allowed(player) or not active or active~=m.archive or active.rigDepth>=DEPTH then return end
+        if not root or not allowed(player) or not active or active~=m.archive or active.rigDepth+4>maxDepth then return end
         if hud.RigLevel(player)~=level or (root.Position-mount.WorldPosition).Magnitude>prompt.MaxActivationDistance+1 then return end
         if blocked and not blocked.collected then
             game.ReplicatedStorage.HUD16Action:FireClient(player,blocked.label.." 회수 후 시추를 재개할 수 있어요.")
@@ -759,8 +760,9 @@ local function installRig(m)
             show(data.rigDepth)
         end
         if not running or not data or os.clock()<nextStep then return end
-        nextStep=os.clock()+stepTime
         local d=data.rigDepth
+        if d+4>maxDepth then running=false show(d) return end
+        nextStep=os.clock()+stepTime
         -- Restore the centre section even for the largest 138-stud fossil.
         -- The next cut ends at d+4 and a centre may be 69 studs below it.
         extend(m,d+4+69-STEP+.01)
@@ -785,9 +787,12 @@ local function installRig(m)
             rigImpact:FireAllClients(cutPoint+V(0,2,0),cutKind,level)
         end
         if cleared then data.rigDepth=d+4 end
-        if not cleared or data.rigDepth>=DEPTH then
+        if not cleared or data.rigDepth+4>maxDepth then
             running=false
-            if not cleared then
+            if cleared then
+                local note=if maxDepth==DEPTH then "지구 중심에 도달했어요!" else "다음 단계로 업그레이드해 주세요."
+                game.ReplicatedStorage.HUD16Action:FireClient(owner,"시추 한도 도달  ·  "..maxDepth.."스터드\n"..note)
+            else
                 game.ReplicatedStorage.HUD16Action:FireClient(owner,"시추 정지  ·  부지 상태를 확인한 뒤 다시 시작하세요.")
             end
         end
@@ -795,7 +800,7 @@ local function installRig(m)
     end
     show(0)
     while model.Parent do
-        task.wait(.15)
+        task.wait(if running then math.clamp(nextStep-os.clock(),0,.15) else .15)
         local ok,message=pcall(tickRig)
         if not ok then
             running=false

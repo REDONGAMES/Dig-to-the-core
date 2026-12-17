@@ -124,14 +124,14 @@ local shop={
  upgrades={500,50000,50000000,50000000000},
  -- Price to enter each tier. Offset is measured along each axis from plot centre.
  rigs={
-  {variant="V1_Iron",width=16,offset=56,cost=0},
-  {variant="V2_Iron",width=24,offset=48,cost=500000},
-  {variant="V3_Iron",width=32,offset=40,cost=75000000},
-  {variant="V3_Gold",width=40,offset=32,cost=5000000000},
-  {variant="V4_Gold",width=48,offset=24,cost=800000000000},
-  {variant="V4_Diamond",width=56,offset=16,cost="100000000000000"},
-  {variant="V5_Gold",width=64,offset=8,cost="2000000000000000"},
-  {variant="V5_Diamond",width=72,offset=0,cost="250000000000000000"},
+  {variant="V1_Iron",width=16,offset=56,stepTime=2.0,maxDepth=1000,cost=0},
+  {variant="V2_Iron",width=24,offset=48,stepTime=1.8,maxDepth=2500,cost=500000},
+  {variant="V3_Iron",width=32,offset=40,stepTime=1.6,maxDepth=4800,cost=75000000},
+  {variant="V3_Gold",width=40,offset=32,stepTime=1.4,maxDepth=7248,cost=5000000000},
+  {variant="V4_Gold",width=48,offset=24,stepTime=1.2,maxDepth=9600,cost=800000000000},
+  {variant="V4_Diamond",width=56,offset=16,stepTime=1.0,maxDepth=12000,cost="100000000000000"},
+  {variant="V5_Gold",width=64,offset=8,stepTime=0.8,maxDepth=16000,cost="2000000000000000"},
+  {variant="V5_Diamond",width=72,offset=0,stepTime=0.6,maxDepth=20000,cost="250000000000000000"},
  },
  -- Tier indices 1..3 are save-compatible. Each price buys the NEXT tier.
  -- Coin-only pacing: soil, rock, upper/lower mantle, liquid and iron.
@@ -1689,9 +1689,11 @@ function api.BeginRig(owner,site)
  end
  return take,commit,sell
 end
-function api.RigRate(total)
- local per,odd=splitCoins(total,2)
- return cash.format(per)..(odd==1 and cash.less(per,1000) and ".5" or "")
+function api.RigRate(total,seconds)
+ local tenths=math.round((seconds or 2)*10)
+ local per,rem=splitCoins(cash.times(total,10),tenths)
+ local digit=math.floor(rem*10/tenths)
+ return cash.format(per)..(digit>0 and cash.less(per,1000) and "."..digit or "")
 end
 
 function api.BeginDig(pl)
@@ -3483,10 +3485,12 @@ local function workshopPanel()
   end
   label("굴착 폭",241,193,86,25,15,"46617F")
   label(current.width..(nextRig and " → "..target.width or "").."스터드",330,193,215,25,16)
-  label("굴착 속도",241,224,86,25,15,"46617F")
-  label("2초마다 4스터드",330,224,210,25,16)
-  label("시추 깊이",241,255,86,25,15,"46617F")
-  label((rig and rig:GetAttribute("RigDepth") or 0).."스터드",330,255,210,25,16,teal).Name="RigDepthLabel"
+  label("4스터드당",241,218,86,24,15,"46617F")
+  label(current.stepTime.."초"..(nextRig and " → "..target.stepTime.."초" or ""),330,218,210,24,16)
+  label("최대 깊이",241,242,86,24,15,"46617F")
+  label(current.maxDepth..(nextRig and " → "..target.maxDepth or "").."스터드",330,242,210,24,16)
+  label("시추 깊이",241,266,86,24,15,"46617F")
+  label((rig and rig:GetAttribute("RigDepth") or 0).."스터드",330,266,210,24,16,teal).Name="RigDepthLabel"
   local pending=confirmRig==level
   label(not owner and "부지 주인만 업그레이드할 수 있어요." or nextRig and "업그레이드하면 지표면부터 다시 시추해요." or "부지 중앙에 도달했어요.",241,292,295,28,14,"AD5523")
   if owner and nextRig then
@@ -4090,4 +4094,20 @@ end
 return table.freeze(PlotRules)
 ]===])
 
+-- Some Team Create maps use a separate shop renderer.
+local hud=game.StarterPlayer.StarterPlayerScripts:FindFirstChild("FirstHUD")
+local front=hud and hud:FindFirstChild("ShopFront")
+if front and front.Source:find("2초마다 4스터드",1,true) then
+    local source=front.Source
+    local function replace(old,new)
+        local i,j=assert(source:find(old,1,true))
+        source=source:sub(1,i-1)..new..source:sub(j+1)
+    end
+    replace([==[local y=iy+47+(i-1)*34]==],[==[local y=iy+(tab==3 and 41+(i-1)*27 or 47+(i-1)*34)]==])
+    replace([==[  stat(2,"clock","굴착 속도","2초마다 4스터드")
+  stat(3,"rig","시추 깊이",(rig and rig:GetAttribute("RigDepth") or 0).."스터드").Name="RigDepthLabel"]==],[==[  stat(2,"clock","4스터드당",spec.stepTime.."초",nextRig and nextRig.stepTime.."초")
+  stat(3,"rig","최대 깊이",spec.maxDepth.."스터드",nextRig and nextRig.maxDepth.."스터드")
+  stat(4,"rig","시추 깊이",(rig and rig:GetAttribute("RigDepth") or 0).."스터드").Name="RigDepthLabel"]==])
+    stage(hud,"ModuleScript","ShopFront",source)
+end
 for _,apply in ipairs(pending) do apply() end
