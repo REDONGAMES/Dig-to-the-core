@@ -13,3 +13,7 @@ Roblox 오디오 ID 등록 전에는 로컬 파일을 사용할 수 없는 환�
 ## Samples
 
 Drums from [MuldjordKit](https://freepats.zenvoid.org/Percussion/acoustic-drum-kit.html) by Lars Muldjord, stereo edition by Roberto for FreePats, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cropped, pitched, equalized and mixed. FreePats Upright Piano KW and Finger Bass YR, and Versilian Studios VSCO 2 CE are CC0. FlameStudios FSS Steel String Guitar via FreePats uses GPLv3 with the composition exception.
+
+## 채굴장 엔딩
+
+InstallStudioAudio.ps1은 17.2초 길이의 CoreFinale.ogg도 설치합니다. 채굴맵의 StarterPlayerScripts에 studio-main/mine-ui/CoreFinale.client.luau를 CoreFinale라는 LocalScript로 넣고 같은 버전의 HUDData와 HUDService를 사용하세요. 20,000스터드에 처음 도달할 때 재생되며 건너뛰면 12초로 이동합니다. Studio 전용 음원이므로 각 테스트 PC에서 설치해야 합니다. 일반 Roblox 클라이언트에서는 기존 암반 효과음을 유지합니다.

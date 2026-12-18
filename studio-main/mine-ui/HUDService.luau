@@ -562,7 +562,7 @@ local elapsed=0
      api.TickLamp(pl,d,step)
      local contact=moltenContact(s.char,d)
      if pl:GetAttribute("SfxContact")~=contact then pl:SetAttribute("SfxContact",contact) end
-     local damage=tickHeat(s,d,step,contact)
+     local damage=if api.InFinale(pl) then 0 else tickHeat(s,d,step,contact)
      pl:SetAttribute("Heat",math.floor(s.heat))
      pl:SetAttribute("DTCDepth",d)
      if damage>0 then

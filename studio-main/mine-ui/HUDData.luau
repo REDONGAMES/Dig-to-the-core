@@ -611,6 +611,36 @@ function api.Rebirth(pl,expected)
  sync(pl)
  return mine
 end
+local finale=Instance.new("RemoteEvent")
+finale.Name="CoreFinale"
+finale.Parent=game.ReplicatedStorage
+local function celebrate(owner,d)
+ local roster={owner.UserId}
+ for p,s in profiles do
+  if s.host==owner and p.Parent==P then table.insert(roster,p.UserId) end
+ end
+ local now=time()
+ for p,s in profiles do
+  if (p==owner or s.host==owner) and p.Parent==P and not s.closing then
+   local session=math.max(0,math.floor(now-s.joined))
+   s.finaleUntil=now+30
+   finale:FireClient(p,{
+    depth=rebirth.depth,session=session,total=(s.home.MinePlaySeconds or 0)+session,
+    clears=d.Clears,coins=cash.format(s.home.Coins or 0),gems=cash.format(d.Gems or 0),
+    party=roster,owner=owner.UserId
+   })
+  end
+ end
+end
+function api.InFinale(p)
+ local profile=profiles[p]
+ return profile and time()<(profile.finaleUntil or 0)
+end
+finale.OnServerEvent:Connect(function(p)
+ local profile=profiles[p]
+ if profile then profile.finaleUntil=nil end
+end)
+
 function api.RecordDig(pl,depth)
  pl=api.Host(pl)
  local d=get(pl)
@@ -624,6 +654,7 @@ function api.RecordDig(pl,depth)
  if depth<=d.BestDepth then return false end
  if depth>=rebirth.depth and d.BestDepth<rebirth.depth then
   d.Clears=math.max(d.Clears or 0,rebirth.count(d.Rebirth))+1
+  task.defer(celebrate,pl,d)
  end
  d.BestDepth=depth
  sync(pl)
