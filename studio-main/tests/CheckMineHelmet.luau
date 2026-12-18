@@ -10,6 +10,7 @@ local function loadModule(source)
 end
 local data=server.HUDData.Source
 data=data:gsub('WaitForChild%("ToolCatalog"%)','WaitForChild("ToolCatalog"):Clone()')
+data=data:gsub("script%.Parent%.RewardBook","game.ServerScriptService.RewardBook")
 local first=assert(data:find("local Config=",1,true))
 local last=assert(data:find("local profiles,loading",first,true))
 local fake=[==[
@@ -28,6 +29,7 @@ local function player(id)
  local p={UserId=id,Parent=game.Players,Name="Test"..id,Site="PlotA",MineReady=true}
  function p:GetAttribute(k)return self[k]end
  function p:SetAttribute(k,v)self[k]=v end
+ function p:GetJoinData()return {} end
  function p:Kick(msg)error(msg)end
  api.load(p)
  return p
@@ -81,28 +83,27 @@ for _,size in {{1440,900},{390,844}} do
  canvas:Destroy()
 end
 end
-local svc=game.ServerScriptService.HUDService.Source
-local a=svc:find("local function fitHelmet",1,true)
-local b=svc:find("local function measure",a,true)
-local fit=assert(loadstring(svc:sub(a,b-1).."return fitHelmet"))()
 local model=Instance.new("Model")
-local head=Instance.new("Part",model) head.Name="Head"
+local helmet=game.ServerStorage.DTC_MinerHelmet:Clone()
+helmet.Parent=model
 local hum=Instance.new("Humanoid",model)
-fit(model) fit(model)
-assert(#model.MineHelmet:GetChildren()==7)
-local src=game.StarterPlayer.StarterPlayerScripts.MineHelmetLight.Source
-local first=src:find("local function helmet",1,true)
-local last=src:find("local elapsed",first,true)
-local run=assert(loadstring("local me=... "..src:sub(first,last-1).."return helmet"))
-local p={Character=model,Site="PlotA",DTCDepth=30,LampPercent=1,GetAttribute=function(self,k) return self[k] end}
-local light=run(p)
-light(p)
-local beam=model.MineHelmet.Lens.LampAim.Beam
-assert(beam.Enabled)
-p.LampPercent=0 light(p) assert(not beam.Enabled)
-p.InfiniteBattery=true light(p) assert(beam.Enabled)
-p.DTCDepth=0 light(p) assert(not beam.Enabled)
+local beam=helmet.Lens.Emitter.Headlamp
+assert(not beam.Enabled)
+local pos=helmet.Lens.Emitter.Position
+local me={Character=model,Site="PlotB",DTCDepth=35,LampPercent=1,GetAttribute=function(self,k) return self[k] end}
+local light=game.StarterPlayer.StarterPlayerScripts.MineHelmetLight.Source
+local a=assert(light:find("local function helmet",1,true))
+local b=assert(light:find("local elapsed",a,true))
+local update=assert(loadstring("local me=... "..light:sub(a,b-1).."return helmet"))(me)
+update(me)
+assert(beam.Enabled and helmet.Lens.Material==Enum.Material.Neon)
+assert((helmet.Lens.Emitter.Position-pos).Magnitude<.0001)
+me.LampPercent=0 update(me)
+assert(not beam.Enabled and helmet.Lens.Material==Enum.Material.SmoothPlastic)
+me.InfiniteBattery=true update(me) assert(beam.Enabled)
+me.DTCDepth=0 update(me) assert(not beam.Enabled)
 model:Destroy()
+
 local day=game.StarterPlayer.StarterPlayerScripts.MineDayNight.Source
 day="local function updateStadium() end "..day:sub(day:find("local Lighting",1,true),day:find("local function refresh",1,true)-1)
 day=day:gsub('local Lighting = game:GetService%("Lighting"%)','local Lighting, miner = ...'):gsub('local miner=game.Players.LocalPlayer','')

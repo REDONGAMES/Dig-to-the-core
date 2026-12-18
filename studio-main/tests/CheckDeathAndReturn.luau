@@ -10,6 +10,7 @@ local function loadModule(source)
 end
 local data=server.HUDData.Source
 data=data:gsub('WaitForChild%("ToolCatalog"%)','WaitForChild("ToolCatalog"):Clone()')
+data=data:gsub("script%.Parent%.RewardBook","game.ServerScriptService.RewardBook")
 local first=assert(data:find("local Config=",1,true))
 local last=assert(data:find("local profiles,loading",first,true))
 local fake=[==[
@@ -28,6 +29,7 @@ local function player(id)
  local p={UserId=id,Parent=game.Players,Name="Test"..id,Site="PlotA",MineReady=true}
  function p:GetAttribute(k)return self[k]end
  function p:SetAttribute(k,v)self[k]=v end
+ function p:GetJoinData()return {} end
  function p:Kick(msg)error(msg)end
  api.load(p)
  return p

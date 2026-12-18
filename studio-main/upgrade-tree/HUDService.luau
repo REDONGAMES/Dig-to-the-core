@@ -23,39 +23,6 @@ local function get(pl)
  s.ark=require(game.ReplicatedStorage.ToolCatalog).effects(pl).heat
  return s
 end
-local function fitHelmet(ch)
- local head=ch:FindFirstChild("Head")
- if not head or ch:FindFirstChild("MineHelmet") then return end
- local model=Instance.new("Model")
- model.Name="MineHelmet"
- local scale=math.clamp(head.Size.Y,.8,1.45)
- local function piece(name,shape,x,y,z,dy,dz,hex,rotate)
-  local part=Instance.new("Part")
-  part.Name=name
-  part.Shape=shape
-  part.Size=Vector3.new(x,y,z)*scale
-  part.Color=Color3.fromHex(hex)
-  part.Material=Enum.Material.SmoothPlastic
-  part.CanCollide=false part.CanTouch=false part.CanQuery=false
-  part.Massless=true part.CastShadow=false
-  part.CFrame=head.CFrame*CFrame.new(0,dy*scale,dz*scale)*(rotate or CFrame.identity)
-  local joint=Instance.new("WeldConstraint")
-  joint.Part0=head joint.Part1=part joint.Parent=part
-  part.Parent=model
-  return part
- end
- local cyl=Enum.PartType.Cylinder
- local vertical=CFrame.Angles(0,0,math.pi/2)
- local forward=CFrame.Angles(0,math.pi/2,0)
- piece("Shell",Enum.PartType.Ball,1.42,1.07,1.44,.38,0,"FFAA24")
- piece("Brim",cyl,.1,1.62,1.62,.28,-.08,"FFBC37",vertical)
- piece("Strap",cyl,.16,1.46,1.46,.43,0,"253344",vertical)
- piece("Ridge",Enum.PartType.Ball,.23,1.14,1.44,.4,0,"FFCA48")
- piece("Housing",cyl,.24,.45,.45,.51,-.71,"243347",forward)
- piece("Ring",cyl,.07,.39,.39,.51,-.85,"A7B8C2",forward)
- piece("Lens",cyl,.04,.31,.31,.51,-.9,"FFF0C8",forward)
- model.Parent=ch
-end
 local function measure(pl)
   local site=workspace:FindFirstChild("Core52")
   local plot=site and site:FindFirstChild(pl:GetAttribute("Site") or "")
@@ -139,6 +106,7 @@ local function setBurning(s,on)
  end
 end
 
+local contactSeconds={Lava=3,Liquid=2}
 local function tickHeat(s,d,dt,contact)
  local slow,cool,resist=0,0,0
  for _,id in ipairs(s.equipped) do
@@ -151,12 +119,13 @@ local function tickHeat(s,d,dt,contact)
  local fraction=math.clamp(d/mineScale.Studs,0,1)
  -- Keep shallow heat close to the original curve. At full depth, fill in 4s.
  local ambient=.35+2.15*fraction+(100/4-2.5)*fraction^4
+ local seconds=contactSeconds[contact]
+ if seconds then ambient=math.max(ambient,100/seconds) end
  local rate=if d<=0 then -18*(1+cool/100)
   else ambient*math.max(0,1-slow/100)
- local molten=contact=="Lava" or contact=="Liquid"
  local factor=1-(s.cooling or 0)/100
  if d>0 then rate*=factor*(s.ark or 1) end
- local before=if molten then 100 else s.heat
+ local before=s.heat
  s.heat=math.clamp(before+rate*dt,0,100)
  if s.heat<100 then return 0 end
  -- Only charge the fraction of this step spent at the cap.
@@ -430,7 +399,6 @@ local elapsed=0
     if hum and hum.Health>0 then
      local d=measure(pl)
      api.TickLamp(pl,d,step)
-     fitHelmet(s.char)
      local contact=moltenContact(s.char,d)
      if pl:GetAttribute("SfxContact")~=contact then pl:SetAttribute("SfxContact",contact) end
      local damage=tickHeat(s,d,step,contact)
