@@ -356,8 +356,10 @@ local function widget(class, label, x, y, width)
     return w
 end
 local autoTool,autoId,autoMode,autoPoint
-local press=0
-local function reset()
+-- CancelPendingStrikeV1
+local press,interrupted=0,0
+local function reset(releaseOnly)
+    if releaseOnly~=true then interrupted+=1 end
     press+=1
     if autoTool then script:SetAttribute("SfxMotor",nil) end
     autoTool,autoId,autoMode,autoPoint=nil,nil,nil,nil
@@ -1547,10 +1549,10 @@ local function strike(ch,tool,target,whole,repeated)
     -- Keep the same deadline across releases, toggles and equipment changes.
     local base=if repeated and nextStrike>0 then math.max(nextStrike,now-math.min(interval*.25,1/60)) else now
     nextStrike=base+interval
-    local token=press
+    local token,generation=press,interrupted
     swing(ch,id,interval)
     task.delay(interval*.44,function()
-        if repeated and token~=press then return end
+        if generation~=interrupted or (repeated and token~=press) then return end
         if player.Character==ch and tool.Parent==ch and tool:GetAttribute("GearId")==id and not ch:GetAttribute("FocusUntil") and gui.Enabled then
             local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
             local root=ch:FindFirstChild("HumanoidRootPart")
@@ -1603,7 +1605,7 @@ input.InputEnded:Connect(function(key)
         return
     end
     if (autoMode=="mouse" and key.UserInputType==Enum.UserInputType.MouseButton1)
-        or (autoMode=="touch" and key==autoPoint) then reset() end
+        or (autoMode=="touch" and key==autoPoint) then reset(true) end
 end)
 game:GetService("RunService").Heartbeat:Connect(function()
     local ch = player.Character
@@ -1625,7 +1627,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
         reset()
         return
     end
-    if autoTool~=active or autoId~=active:GetAttribute("GearId") then reset() end
+    if autoTool and (autoTool~=active or autoId~=active:GetAttribute("GearId")) then reset() end
     local target=aimAt(root,autoMode or "mouse",autoPoint and autoPoint.Position)
     if not target then hide() return end
     local whole=targetAt(ch,root,target,active)

@@ -906,7 +906,7 @@ local function book()
     if equipped[i] then
      local current=equipped[i]
      picture(a,current,true,x-2,17,40)
-     btn(a,"Remove_"..current[1],x-2,17,40,function()equip(current)end)
+     btn(a,"Remove_"..current[1],x-2,17,40,40,function()equip(current)end)
     else emblem(group(a,x+7,25,.35),"펫") end
    end
    text(a,feedback or "장착  "..#equipped.." / 3",379,13,193,46,feedback and 14 or 18,ink)

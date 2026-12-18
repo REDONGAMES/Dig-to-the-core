@@ -32,6 +32,7 @@ local function setLiquidView() end
 local scale=require(game.ReplicatedStorage.MineScale:Clone())
 local game={GetService=function()return {Heartbeat=heartbeat} end}
 local focus={}
+local function updateReturn() end
 local nextStrike=0
 local function aimAt()return Vector3.zero end
 local valid=false

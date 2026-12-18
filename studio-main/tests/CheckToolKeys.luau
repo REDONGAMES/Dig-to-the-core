@@ -40,7 +40,7 @@ local p=player(-7001)
 assert(api.ActiveTool(p)=="Spade" and not api.SelectSlot(p,5))
 assert(not api.SelectSlot(p,2) and not api.SelectSlot(p,3) and not api.SelectSlot(p,4))
 assert(not api.ToolAction(p,"toolEquip","Master"))
-for _=1,12 do assert(api.ChangeCurrency(p,"Coins",8000000000000000)) end
+for _=1,500 do assert(api.ChangeCurrency(p,"Coins",8000000000000000)) end
 local count=1
 for _,row in {4,3,2,1} do
  local track=shop.tracks[row]
@@ -88,17 +88,19 @@ local workshop,equipment=...
 local function ignore()end
 local buttons,keys={},{}
 local function btn(parent,name,x,y,width,height,fn)
- local b={SetAttribute=ignore,click=fn,x=x}
+ local b={MouseEnter={Connect=ignore},MouseLeave={Connect=ignore},SetAttribute=ignore,click=fn,x=x}
  buttons[name]=b
  return b
 end
 local function text(parent,v,x,y)
- if y==1 then parent.shortcut=v end
+ if y==-3 or y==1 then parent.shortcut=v end
  return {}
 end
 local function group()return {} end
 local function unlimited()return true end
-local obj,toolIcon,rect=ignore,ignore,ignore
+local obj,toolIcon,rect=ignore,ignore,group
+local trim={slot=ignore,slotText=ignore}
+local color=Color3.fromHex
 local w,h=1440,900
 local ui={Enabled=true}
 local remote={FireServer=function(_,op,k) assert(op=="quickSlot") table.insert(keys,k) end}

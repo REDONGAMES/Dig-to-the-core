@@ -555,6 +555,8 @@ function api.ReturnHome(pl)
  local s=profiles[pl]
  if not s or not s.host then return end
  local host=s.host
+ -- Resolve death against the visiting wallet even if Died runs after this transfer.
+ api.TrackPosition(pl,pl.Character)
  s.host,s.d=nil,s.home
  show(pl,s)
  return host
