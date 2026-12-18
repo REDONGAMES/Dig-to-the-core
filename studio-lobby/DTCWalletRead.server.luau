@@ -36,6 +36,13 @@ local function watch(p)
    p:SetAttribute("LifetimeCoins",coins(d.LifetimeCoins) and d.LifetimeCoins or balance)
    p:SetAttribute("Rebirth",valid(d.Rebirth) and d.Rebirth or (valid(d.Rebirths) and d.Rebirths or 0))
    if valid(d.Clears) then p:SetAttribute("Clears",d.Clears) end
+   local run=d.RunCoins
+   if not coins(run) then
+    run=if p:GetAttribute("Rebirth")==0 then p:GetAttribute("LifetimeCoins") else balance
+   end
+   p:SetAttribute("RunCoins",run)
+   p:SetAttribute("BestDigDepth",valid(d.BestDepth) and d.BestDepth or 0)
+   p:SetAttribute("MineStatsLoaded",true)
    event:FireClient(p,status,balance,gems)
   else event:FireClient(p,status) end
   count+=1

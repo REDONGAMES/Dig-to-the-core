@@ -559,14 +559,33 @@ local function sides()
   petPage=1;show("펫 장착")
  end)
  buff.Visible=minePrefs.enabled("Slots")
+ local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
  local ascend=btn(right,"Rebirth",0,70,154,44,function()root:SetAttribute("OpenRebirth",true)end)
- rect(ascend,0,0,154,44,"73522C",13)
- rect(ascend,2,2,150,39,"252337",11)
- rect(ascend,13,10,22,22,"FFA64E",5,45)
- rect(ascend,18,15,12,12,"FFF1A4",3,45)
- local tag=text(ascend,"환생  ·  "..(me:GetAttribute("RebirthCount") or 0),41,2,106,38,19,"FFDF95")
- local conn=me:GetAttributeChangedSignal("RebirthCount"):Connect(function()tag.Text="환생  ·  "..(me:GetAttribute("RebirthCount") or 0)end)
- ascend.Destroying:Once(function()conn:Disconnect()end)
+ local crest=rect(ascend,0,0,154,44,"FFFFFF",13)
+ skin.plate(crest,"FFC070")
+ skin.hover(ascend,crest,"FFC070")
+ text(ascend,"환생",39,2,110,22,17,"FFFFFF").Name="Count"
+ text(ascend,"",39,23,110,17,13,"FFD48D").Name="Rank"
+ local function rebirthLauncher(button,player,tag)
+ local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
+ local rules=require(game.ReplicatedStorage:WaitForChild("CoreRebirth"))
+ skin.hex(button,24,22,30,"FFBA60","AF4D26")
+ skin.hex(button,24,22,17,"FF993A","FFED97")
+ local function refresh()
+  local n=player:GetAttribute(tag)
+  local rank=rules.rank(n)
+  local title=button:FindFirstChild("Rank")
+  if title then
+   title.Text=n and rank[2] or "등급 · 보상"
+   title.TextColor3=Color3.fromHex(n and rank[3] or "FFD48D")
+   button.Count.Text=n and ("환생  ·  "..n.."회") or "환생"
+  end
+ end
+ local conn=player:GetAttributeChangedSignal(tag):Connect(refresh)
+ button.Destroying:Once(function()conn:Disconnect()end)
+ refresh()
+end
+ rebirthLauncher(ascend,me,"RebirthCount")
  trim.pets(buff,"펫  "..#equipped.." / 3")
  for i=1,3 do
   local x=16+43*(i-1)

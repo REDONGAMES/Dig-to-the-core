@@ -157,6 +157,7 @@ local function play(gui)
 end
 local played=false
 local function check()
+ if pg:GetAttribute("RebirthSequence") or pg:FindFirstChild("RebirthCinema") then return end
  if played or not eligible(player:GetAttribute("RebirthCount"),player:GetAttribute("Ending30Ready")) then return end
  if not player:GetAttribute("MineReady") or not player:GetAttribute("Site") or pg:FindFirstChild("DTCStartup") then return end
  played=true
@@ -176,5 +177,6 @@ local function check()
  if ok and done then event:FireServer() elseif not ok then warn(done) end
 end
 for _,key in {"RebirthCount","Ending30Ready","MineReady","Site"} do player:GetAttributeChangedSignal(key):Connect(check) end
-pg.ChildRemoved:Connect(function(p) if p.Name=="DTCStartup" then task.defer(check) end end)
+pg:GetAttributeChangedSignal("RebirthSequence"):Connect(check)
+pg.ChildRemoved:Connect(function(p) if p.Name=="DTCStartup" or p.Name=="RebirthCinema" then task.defer(check) end end)
 check()

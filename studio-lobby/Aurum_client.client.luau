@@ -871,6 +871,46 @@ local function promptSupport(price)
  end)
  if ok then close() else pending=nil toast("상품 가격 또는 판매 상태를 확인할 수 없어요") end
 end
+do
+ local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
+ local function rebirthLauncher(button,player,tag)
+ local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
+ local rules=require(game.ReplicatedStorage:WaitForChild("CoreRebirth"))
+ skin.hex(button,24,22,30,"FFBA60","AF4D26")
+ skin.hex(button,24,22,17,"FF993A","FFED97")
+ local function refresh()
+  local n=player:GetAttribute(tag)
+  local rank=rules.rank(n)
+  local title=button:FindFirstChild("Rank")
+  if title then
+   title.Text=n and rank[2] or "등급 · 보상"
+   title.TextColor3=Color3.fromHex(n and rank[3] or "FFD48D")
+   button.Count.Text=n and ("환생  ·  "..n.."회") or "환생"
+  end
+ end
+ local conn=player:GetAttributeChangedSignal(tag):Connect(refresh)
+ button.Destroying:Once(function()conn:Disconnect()end)
+ refresh()
+end
+ local b=mk("TextButton",view,{Name="OpenRebirth",Text="",Position=dim(20,67),Size=dim(154,44),BackgroundTransparency=1,AutoButtonColor=false})
+ local plate=round(panel(b,dim(0,0),dim(154,44),white),13)
+ skin.plate(plate,"FFC070")
+ skin.hover(b,plate,"FFC070")
+ text(b,"환생",dim(39,2),dim(110,22),17,white).Name="Count"
+ text(b,"",dim(39,23),dim(110,17),13,white).Name="Rank"
+ rebirthLauncher(b,pl,"Rebirth")
+ b.Activated:Connect(function()
+  if busy then return end
+  close()
+  pl.PlayerGui:SetAttribute("OpenRebirth",true)
+ end)
+ pl.PlayerGui:GetAttributeChangedSignal("RebirthTravel"):Connect(function()
+  if pl.PlayerGui:GetAttribute("RebirthTravel") then
+   pl.PlayerGui:SetAttribute("RebirthTravel",false)
+   open("Quick")
+  end
+ end)
+end
 open=function(key,refresh)
  if busy then return end
  if active==key and not refresh then close();return end

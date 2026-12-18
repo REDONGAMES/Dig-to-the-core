@@ -16,11 +16,19 @@ function R.bonuses(n)
  n=R.count(n)
  return 1+n*.5,1+n*.2,n*5
 end
+function R.goal(n)
+ n=math.min(R.count(n),R.limit-1)
+ return 16000+100*n+100*math.max(0,n-18)
+end
+function R.coinGoal(n)
+ local k=math.min(R.count(n)+1,R.limit)
+ return tostring(k*k).."00000000000000"
+end
 function R.can(d,expected)
  local n=R.count(d.Rebirth)
  if n>=R.limit then return false,"최고 등급에 도달했어요." end
  if expected~=n then return false,"현재 환생 횟수를 다시 확인해 주세요." end
- if (d.BestDepth or 0)<R.depth then return false,"이번 부지에서 20,000스터드를 굴착해 주세요." end
+ if (d.BestDepth or 0)<R.goal(n) or (tonumber(d.RunCoins) or 0)<tonumber(R.coinGoal(n)) then return false,"환생 조건을 확인해 주세요." end
  return true
 end
 function R.reset(d,fresh)
