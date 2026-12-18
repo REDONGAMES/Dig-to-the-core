@@ -423,178 +423,164 @@ local function short(d,amount,shared)
  local balance=if shared then d.gems else d.coins
  return balance~=nil and cash.less(balance,amount)
 end
+local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
 local function upgradeTree(d)
- local me=game.Players.LocalPlayer
- local tall=d.w/d.h<1.12
- local scale=math.min(d.w/(tall and 420 or 805),d.h/(tall and 616 or 512))
- local W,H=d.w/scale,d.h/scale
- local cx,cy=W*.5,H*.50
- local a=box(d.canvas,d.w/2,d.h/2,W,H,nil,nil,nil,"ImageButton")
- a.Name="Dialog" a.AnchorPoint=Vector2.new(.5,.5) a.ZIndex=6 a.AutoButtonColor=false a.ClipsDescendants=true
- box(a,0,0,W,H,"0E1B2A").BackgroundTransparency=.14
- local blur=new("BlurEffect",workspace.CurrentCamera,{Name="UpgradeDefocus",Size=11})
- a.Destroying:Once(function() blur:Destroy() end)
+ local compact=d.w/d.h<1.03
+ local W,H=compact and 398 or 730,compact and 610 or 534
+ local scale=math.min(d.w/(W+24),d.h/(H+24),1.28)
+ local a=box(d.canvas,d.w/2,d.h/2,W,H,"132438",20,nil,"ImageButton")
+ a.Name="Dialog" a.AnchorPoint=Vector2.new(.5,.5) a.ZIndex=6 a.AutoButtonColor=false
+ skin.edge(a,"69D9CC",1.5,.18)
+ skin.fade(a,"FFFFFF","B2C8E2",82)
+
  local zoom=new("UIScale",a,{Scale=scale})
  if d.animate=="open" then
-  mapState={z=1}
-  zoom.Scale=scale*.9 tween(zoom,.18,{Scale=scale})
+  mapState={}
+  zoom.Scale=scale*.96 tween(zoom,.15,{Scale=scale})
  end
- local state=mapState
  local rows={
   {"채굴 속도","pick","F1BC82","F7EEE2","speedUpgrade",d.speedTier or 0,shop.speedPrices,shop.speedPercent,"초당 타격"},
   {"이동 속도","right","76DCC5","E0F5F0","moveUpgrade",d.moveTier or 0,shop.movePrices,shop.movePercent,"이동 속도"},
   {"지상 복귀","clock","B5AFE6","EDEBF6","focusUpgrade",d.focusTier or 0,shop.focusPrices,shop.focusPercent,"복귀 대기 시간"},
   {"채굴 범위","range","87C6E6","E6F2FA","rangeUpgrade",d.rangeTier or 0,shop.rangePrices,shop.rangePercent,"굴착 반경"},
  }
- local cap=#shop.speedPrices
- local function caption(p,str,x,y,w,h,sz,c)
-  local t=label(p,str,x-w/2,y-h/2,w,h,sz,c)
-  return t
+  if d.animate=="tab" then mapState.focus=d.row end
+ local focus=rows[mapState.focus] and mapState.focus or 1
+ local function purchase(i)
+  mapState.tap=nil
+  local row=rows[i]
+  local level=row[6]
+  local fee=row[7][level+1]
+  if a.Parent and i==focus and fee and not short(d,fee) then
+   d.send(row[5],d.rigOwner,level)
+  end
  end
- local function hex(p,x,y,w,c)
-  for _,angle in {0,60,120} do box(p,x-w/2,y-w*.289,w,w*.578,c,w*.033,angle) end
- end
- local overview=not (if d.animate=="tab" then d.row~=0 else state.focus)
- local function pos(i,j)
-  local sign=i%2==1 and -1 or 1
-  if overview then j=j-math.min(rows[i][6],cap-1) end
-  return sign*((tall and 69 or 75)+(j-1)*(tall and 129 or 136)),(i<=2 and -1 or 1)*(tall and 122 or 108)
- end
- local function percent(i,j)
-  return (j==0 and "" or i==3 and "−" or "+")..rows[i][8](j).."%"
- end
- local layer=box(a,0,49,W,H-113)
- layer.ClipsDescendants=true
- local plane=box(layer,cx,cy-49,0,0)
- local mag=new("UIScale",plane,{Scale=state.z or 1})
- local function move(x,y,z)
-  state.x=x state.y=y state.z=z
-  tween(plane,.29,{Position=U(cx-x*z,cy-49-y*z)})
-  tween(mag,.29,{Scale=z})
- end
- local function focus(i)
-  state.focus=i state.busy=os.clock()+.32
-  if i then
-   local x,y=pos(i,math.min(cap,rows[i][6]+1))
-   move(x,y-(i<=2 and -32 or 32),tall and 1.08 or 1.14)
-  else move(0,0,1) end
- end
- local function choose(i)
-  if os.clock()<(state.busy or 0) then return end
-  if state.focus==i then
-   local r=rows[i]
-   if r[7][r[6]+1] then d.send(r[5],d.rigOwner,r[6]) end
+ local function tapBranch(i)
+  if not a.Parent then return end
+  local now=os.clock()
+  local prev=mapState.tap
+  local level=rows[i][6]
+  if i==focus and prev and prev.branch==i and prev.level==level and prev.owner==d.rigOwner and now-prev.at<=.4 then
+   purchase(i)
    return
   end
-  d.selectTab(5,i)
+  mapState.tap={branch=i,level=level,owner=d.rigOwner,at=now}
+  if i~=focus then d.selectTab(5,i) end
  end
- local fromX,fromY=state.x or 0,state.y or 0
- plane.Position=U(cx-fromX*mag.Scale,cy-49-fromY*mag.Scale)
- if d.animate=="tab" then focus(d.row~=0 and d.row or nil)
- elseif state.focus and state.level~=rows[state.focus][6] then focus(state.focus) end
- if state.focus then state.level=rows[state.focus][6] end
- local function home()
-  if not state.focus then return end
-  d.selectTab(5,0)
+ local mint="77E6C8"
+ local muted="A7C1D9"
+ local pad=compact and 14 or 22
+ local w=W-2*pad
+ local function pct(i,n)
+  return (n==0 and "" or i==3 and "−" or "+")..rows[i][8](n).."%"
  end
- local sum=0
- for i,r in rows do
-  local level=r[6] sum+=level
-  if state.focus and state.focus~=i then continue end
-  local color=r[3]
-  local first=math.min(level+1,cap)
-  local minShown=state.focus and math.max(1,first-3) or first
-  local maxShown=math.min(cap,first+(state.focus and 3 or 1))
-  for j=minShown,maxShown do
-   local x,y=pos(i,j)
-   local px,py=0,0
-   if j>minShown or (state.focus and j>1) then px,py=pos(i,j-1) end
-   local dx,dy=x-px,y-py
-   local function edge(h,c)
-    line(plane,(px+x)/2,(py+y)/2,math.sqrt(dx*dx+dy*dy),h,c,math.deg(math.atan2(dy,dx)))
-   end
-   edge(16,"101D30") edge(8,j<=level+1 and color or "536279")
+ local r=rows[focus]
+ local accent=r[3]
+ local n=r[6]
+ local cost=r[7][n+1]
+ local low=cost and short(d,cost)
+ local function outline(p,c,t)
+  return new("UIStroke",p,{Color=C(c),Thickness=t or 1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+ end
+ local function chip(p,x,y,width,height,c,rad)
+  return box(p,x,y,width,height,c,rad or 10)
+ end
+ local function circle(p,x,y,size,c)
+  return chip(p,x-size/2,y-size/2,size,size,c,size)
+ end
+ local head=chip(a,1,1,W-2,70,"182F4C",18)
+ box(head,0,50,W-2,20,"182F4C")
+ box(a,0,71,W,2,"3B5970")
+ local insignia=chip(a,pad,16,39,39,"0A1D32",11)
+ outline(insignia,"387987")
+ glyph(insignia,"up",19,19,24,mint)
+ label(a,"강화 연구소",pad+49,9,compact and 124 or 196,32,compact and 21 or 24,white,true)
+ label(a,"T W I N   L A B",pad+50,40,122,17,11,mint,true)
+ local wallet=compact and 114 or 166
+ local purse=chip(a,W-pad-wallet-51,18,wallet,35,"091C30")
+ outline(purse,"38536E")
+ picture(purse,d.coin,9,7,21)
+ label(purse,cash.format(d.coins or 0),35,1,wallet-43,33,17,"FFDB8A",true)
+ local close=box(a,W-pad-38,16,38,39,"304A66",11,nil,"ImageButton")
+ close.Name="Close" close.Activated:Connect(d.close)
+ glyph(close,"x",19,19,16,white)
+ local sum,total=0,0
+ for _,row in rows do sum+=row[6] total+=#row[7] end
+ label(a,"전체 진행도",pad,81,88,24,14,muted,true)
+ label(a,sum.." / "..total,W-pad-73,81,73,24,15,mint)
+ for k=1,20 do
+  local pitch=(w-164)/20
+  chip(a,pad+90+(k-1)*pitch,90,pitch-2,6,k<=math.floor(sum*20/total) and mint or "2C455F",2)
+ end
+ local cx,cy=W*.5,compact and 302 or 266
+ local dx,dy=compact and 94 or 211,compact and 113 or 76
+ local bw,bh=compact and 175 or 230,compact and 128 or 130
+ local coreSize=compact and 78 or 117
+ for i,row in rows do
+  local sx=i%2==1 and -1 or 1
+  local sy=i<=2 and -1 or 1
+  local x,y=cx+sx*dx,cy+sy*dy
+  local tone=i==focus and row[3] or "345371"
+  local ex,ey=compact and x or x-sx*bw*.5,compact and y-sy*bh*.5 or y
+  local elbow=compact and x or cx+sx*74
+  local height=compact and cy or ey
+  local function wire(x1,y1,x2,y2)
+   local d1,d2=x2-x1,y2-y1
+   line(a,(x1+x2)/2,(y1+y2)/2,math.sqrt(d1*d1+d2*d2),i==focus and 4 or 2,tone,math.deg(math.atan2(d2,d1)))
   end
+  wire(cx,cy,elbow,height) wire(elbow,height,ex,ey)
+  circle(a,elbow,height,10,tone) circle(a,elbow,height,4,"0B192C")
  end
- for i,r in rows do
-  if state.focus and state.focus~=i then continue end
-  local level=r[6]
-  local color=r[3]
-  local first=math.min(level+1,cap)
-  local minShown=state.focus and math.max(1,first-3) or first
-  local maxShown=math.min(cap,first+(state.focus and 3 or 1))
-  local dir=i%2==1 and -1 or 1
-  local v=i<=2 and -1 or 1
-  for j=minShown,maxShown do
-   local x,y=pos(i,j)
-   local done=j<=level
-   local locked=j>level+1
-   local active=state.focus==i and j==math.min(cap,level+1)
-   local b=box(plane,x,y,116,120,nil,nil,nil,"ImageButton")
-   b.Name="Branch"..i.."Level"..j b.AnchorPoint=Vector2.new(.5,.5) b.AutoButtonColor=false
-   local bs=new("UIScale",b,{Scale=1})
-   b.MouseEnter:Connect(function() tween(bs,.09,{Scale=1.045}) end)
-   b.MouseLeave:Connect(function() tween(bs,.09,{Scale=1}) end)
-   b.Activated:Connect(function()
-    if not a.Parent then return end
-    if locked or done then d.selectTab(5,i) else choose(i) end
-   end)
-   if active then hex(b,58,60,118,gold) end
-   hex(b,58,59,106,"101A2E")
-   hex(b,58,59,102,locked and C(color):Lerp(C("152037"),.55):ToHex() or color)
-   hex(b,58,59,97,locked and C(color):Lerp(C("10172D"),.83):ToHex() or done and "19334B" or r[4])
-   if locked then
-    label(b,"?",22,25,72,66,32,color)
-   elseif done then
-    glyph(b,"check",58,42,29,color)
-    label(b,percent(i,j),9,56,98,37,22,white)
-   else
-    glyph(b,r[2],58,29,25,navy)
-    label(b,percent(i,j),8,41,100,30,22,ink)
-    picture(b,d.coin,23,71,21)
-    label(b,cash.format(r[7][j]),45,68,48,26,17,short(d,r[7][j]) and "C00023" or "903B21")
-   end
-   if (not state.focus and j==minShown) or active then
-    caption(plane,r[1].."  "..level.."/"..cap,x,y+v*76,142,30,19,color)
-   end
-  end
+ local hub=circle(a,cx,cy,coreSize,"0A172A") hub.Name="MapCenter"
+ outline(hub,"48667B",2)
+ local z=coreSize/2
+ outline(circle(hub,z,z,coreSize-13,"153A49"),mint,1.5)
+ local gem=chip(hub,z-13,z-13,26,26,"39FFD5",5) gem.Rotation=45
+ skin.fade(gem,"FFFFFF","309FDA",50)
+ local glint=chip(hub,z-5,z-6,10,10,"D7FFF5",2) glint.Rotation=45
+ for j=0,11 do
+  local t=math.pi*j/6
+  line(hub,z+(z-12)*math.cos(t),z+(z-12)*math.sin(t),5,2,j%3==0 and "FFCD67" or "6AB7B8",j*30)
  end
- local core=box(plane,-58,-62,116,124,nil,nil,nil,"ImageButton")
- core.Name="MapCenter" core.AutoButtonColor=false core.Activated:Connect(home)
- hex(core,58,64,114,"0E1829") hex(core,58,61,105,gold) hex(core,58,61,89,"172B43")
- local face=picture(core,"rbxthumb://type=AvatarHeadShot&id="..me.UserId.."&w=150&h=150",17,20,82)
- face.BackgroundColor3=C("8CBEF3") face.BackgroundTransparency=0
- new("UICorner",face,{CornerRadius=UDim.new(1,0)})
- box(a,9,3,188,44,"101E35",10)
- box(a,14,12,4,26,"66F0D1",2)
- glyph(a,"up",39,25,29,"6BFFD1")
- caption(a,"업그레이드",119,24,139,40,25,white)
- local close=push(a,"Close",W-60,1,53,48,"FF5264","B72746",d.close)
- glyph(close,"x",26,21,28,white)
- if state.focus then
-  local i=state.focus local r=rows[i] local n=r[6]
-  local x,y=pos(i,math.min(cap,n+1))
-  local stride=math.min(21,(W-120)/cap)
-  for j=1,cap do
-   box(a,cx-cap*stride/2+(j-1)*stride,H-79,stride-3,8,j<=n and r[3] or j==n+1 and gold or "374964",2)
-  end
-  caption(plane,r[9].."  "..percent(i,n)..(n<cap and " → "..percent(i,n+1) or "  MAX"),x,y+(i<=2 and 82 or -82),310,32,21,white)
-  local back=push(a,"ReturnToMap",13,H-56,tall and 90 or 127,49,"DCF0FF","739DC4",home)
-  label(back,"전체 보기",6,0,tall and 78 or 115,42,18,ink)
-  local bw=tall and 192 or 255
-  local low=n<cap and short(d,r[7][n+1])
-  local c=push(a,"ConfirmUpgrade",W-bw-12,H-58,bw,51,low and "FFD4D6" or gold,low and "CD3247" or "EE891A",n<cap and function() choose(i) end or nil)
-  if n<cap then
-   label(c,"강화",9,0,bw*.4,44,21,ink)
-   picture(c,d.coin,bw*.43,7,30)
-   label(c,cash.format(r[7][n+1]),bw*.43+31,0,bw*.57-39,44,21,low and "B30021" or ink)
-  else label(c,"최대 강화",0,0,bw,44,21,ink) end
-  caption(a,n.." / "..cap,W/2-(tall and 50 or 0),H-34,78,33,19,r[3])
- else
-  caption(a,sum.." / "..(cap*4).."  강화 완료",cx,H-30,246,37,21,white)
+ if not compact then label(a,"ENERGY CORE",cx-65,cy+65,130,18,12,mint) end
+ for i,row in rows do
+  local level=row[6]
+  local fee=row[7][level+1]
+  local active=i==focus
+  local x=cx+(i%2==1 and -dx or dx)
+  local y=cy+(i<=2 and -dy or dy)
+  local b=box(a,x,y,bw,bh,active and "223E52" or "182D43",14,nil,"ImageButton")
+  b.Name="Branch"..i b.AnchorPoint=Vector2.new(.5,.5) b.AutoButtonColor=false
+  outline(b,active and row[3] or "34516A",active and 2 or 1)
+  local zoom=new("UIScale",b,{Scale=1})
+  b.MouseEnter:Connect(function() tween(zoom,.11,{Scale=1.022}) end)
+  b.MouseLeave:Connect(function() tween(zoom,.11,{Scale=1}) end)
+  b.Activated:Connect(function() tapBranch(i) end)
+  local ic=chip(b,12,12,36,36,"0B1B30",10)
+  glyph(ic,row[2],18,18,22,row[3])
+  label(b,row[1],58,9,bw-70,25,18,white,true)
+  label(b,"Lv. "..level.."    "..pct(i,level),58,32,bw-69,20,14,row[3],true)
+  local width=bw-28
+  chip(b,14,63,width,5,"0D2035",3)
+  if level>0 then chip(b,14,63,math.max(5,width*level/#row[7]),5,row[3],3) end
+  local foot=chip(b,11,80,bw-22,36,"0D2035",9)
+  if fee then
+   picture(foot,d.coin,9,9,18)
+   label(foot,cash.format(fee),34,1,bw-82,34,16,short(d,fee) and "FF9B9B" or "FFD488",true)
+  else label(foot,"최대 단계",10,1,bw-60,34,15,mint,true) end
+  if active then glyph(foot,"check",bw-39,18,15,row[3]) end
  end
- if d.notice then result(a,W,113,d.notice,d.ok) end
+ local btnWidth=compact and 156 or 224
+ box(a,pad,H-95,w,1,"355068")
+ label(a,r[9],pad,H-79,w-btnWidth-10,26,17,white,true)
+ label(a,cost and pct(focus,n).."   →   "..pct(focus,n+1) or pct(focus,n).."   MAX",pad,H-50,w-btnWidth-10,25,18,accent,true)
+ local confirm=box(a,W-pad-btnWidth,H-77,btnWidth,57,not cost and "304356" or low and "583343" or mint,13,nil,"ImageButton")
+ confirm.Name="ConfirmUpgrade"
+ label(confirm,not cost and "최대 강화" or low and "코인 부족" or "강화하기",0,0,btnWidth,57,20,not cost and muted or low and "FFB0B7" or "0A3438")
+ if cost and not low then confirm.Activated:Connect(function() purchase(focus) end) end
+ if d.notice then result(a,W,116,d.notice,d.ok) end
 end
+
 function api.render(d)
  local sale=d.sale
  if not sale and d.tab==5 then upgradeTree(d) return end
