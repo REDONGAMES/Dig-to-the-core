@@ -1,7 +1,7 @@
 local collection=game:GetService("CollectionService")
 local fans={}
 local function register(p)
- if p:IsA("MeshPart") then fans[p]=p:GetPivot() end
+ if p:IsA("MeshPart") or p:IsA("Model") then fans[p]=p:GetPivot() end
 end
 collection:GetInstanceAddedSignal("DTCPlotFan"):Connect(register)
 collection:GetInstanceRemovedSignal("DTCPlotFan"):Connect(function(p) fans[p]=nil end)

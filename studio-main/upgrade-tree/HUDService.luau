@@ -152,7 +152,7 @@ if templates then
    local m=Instance.new("Model")
    m.Name=src.Name
    for _,part in src:GetDescendants() do
-    if part:IsA("MeshPart") then
+    if part:IsA("BasePart") and part.Transparency<1 then
      local copy=part:Clone()
      copy:ClearAllChildren()
      copy.Anchored=true
@@ -405,7 +405,12 @@ local elapsed=0
      pl:SetAttribute("Heat",math.floor(s.heat))
      pl:SetAttribute("DTCDepth",d)
      if damage>0 then
+      local struck=s.char
       hum:TakeDamage(damage)
+      -- Resolve a lethal heat or molten hit before deferred death events or respawn.
+      if hum.Health<=0 and struck==pl.Character then
+       api.TrackPosition(pl,struck)
+      end
      elseif d==0 and s.heat<100 and hum.Health<hum.MaxHealth then
       hum.Health=math.min(hum.MaxHealth,hum.Health+REGEN*math.min(step,1))
      end

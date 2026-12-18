@@ -840,6 +840,26 @@ local function dress(tool,id,level,admin)
         elseif family=="Shovel" then CFrame.Angles(math.rad(-14),0,0)
         else CFrame.Angles(math.rad(-12),math.pi/2,0)
     local base=handle.CFrame*pose
+    if family=="Shovel" then
+        -- V2 geometry uses the handle pivot as its origin.
+        local body=game.ServerStorage.ShovelV2[id]:Clone()
+        body.Name="Fittings"
+        -- Center the right rubber grip of the T-bar on the hand socket.
+        if id=="PowerSpade" then
+            base=base*CFrame.new(-.50652,0,0)
+        end
+        body:PivotTo(base)
+        for _,p in body:GetChildren() do
+            p.Anchored=false
+            local weld=Instance.new("WeldConstraint")
+            weld.Part0=handle
+            weld.Part1=p
+            weld.Parent=p
+        end
+        if old then old:Destroy() end
+        body.Parent=tool
+        return
+    end
     for key,part in shape do
         local kind,color=key:match("^(%a+)_(%x+)$")
         if kind~=family then continue end
@@ -873,6 +893,8 @@ local function publishPreviews()
         local model
         if spec.model then
             model=game.ServerStorage.Foundry24[tostring(spec.model)]:Clone()
+        elseif game.ServerStorage.ShovelV2:FindFirstChild(id) then
+            model=game.ServerStorage.ShovelV2[id]:Clone()
         else
             local style=styles[id]
             local family,factor,palette=style[1],style[2],style[3]
