@@ -8,7 +8,7 @@ local function loadModule(source)
  module:Destroy()
  return value
 end
-local data=server.HUDData.Source
+local data=server.HUDData.Source:gsub("script%.Parent%.RewardBook","game.ServerScriptService.RewardBook"):gsub('WaitForChild%("OreCatalog"%)','WaitForChild("OreCatalog"):Clone()')
 data=data:gsub('WaitForChild%("ToolCatalog"%)','WaitForChild("ToolCatalog"):Clone()')
 local first=assert(data:find("local Config=",1,true))
 local last=assert(data:find("local profiles,loading",first,true))
@@ -26,6 +26,7 @@ end
 local api=loadModule(data:sub(1,first-1)..fake..data:sub(last))
 local function player(id)
  local p={UserId=id,Parent=game.Players,Name="Test"..id,Site="PlotA",MineReady=true}
+ function p:GetJoinData()return {} end
  function p:GetAttribute(k)return self[k]end
  function p:SetAttribute(k,v)self[k]=v end
  function p:Kick(msg)error(msg)end
@@ -45,8 +46,8 @@ local e={name="SharedGem"}
 assert(api.Collect(b,e) and not api.Collect(a,e))
 assert(state(host).Gems==5 and state(a).Gems==5)
 local service=server.HUDService.Source
-local x=assert(service:find('elseif op=="rigUpgrade" then',1,true))
-local y=assert(service:find('elseif op=="toolBuy"',x,true))
+local x=assert(service:find('elseif op=="rigUpgrade" or op=="rigEquip" then',1,true))
+local y=assert(service:find('elseif op=="moveUpgrade"',x,true))
 local handler=loadModule([==[
 return function(api,pl,id,expected,near)
  local Players=game.Players
@@ -65,7 +66,8 @@ host.MineReady=false
 handler(api,a,host.UserId,1,true)
 host.MineReady=true
 assert(state(a).Gems==5 and api.RigLevel(host)==1)
-api.ChangeCurrency(host,"Gems",20)
+local cost=require(game.ReplicatedStorage.ToolCatalog:Clone()).rigs[2].gemCost
+api.ChangeCurrency(host,"Gems",15+cost)
 handler(api,a,host.UserId,1,true)
 handler(api,b,host.UserId,1,true)
 for _,p in {host,a,b} do
