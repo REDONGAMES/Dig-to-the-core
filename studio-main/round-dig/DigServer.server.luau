@@ -844,10 +844,6 @@ local function dress(tool,id,level,admin)
         -- V2 geometry uses the handle pivot as its origin.
         local body=game.ServerStorage.ShovelV2[id]:Clone()
         body.Name="Fittings"
-        -- Center the right rubber grip of the T-bar on the hand socket.
-        if id=="PowerSpade" then
-            base=base*CFrame.new(-.50652,0,0)
-        end
         body:PivotTo(base)
         for _,p in body:GetChildren() do
             p.Anchored=false
