@@ -268,6 +268,40 @@ local function restoreMine(m,player,data)
     m.ready=true
     player:SetAttribute("MineReady",true)
 end
+local rebirthRequest=Instance.new("RemoteEvent")
+rebirthRequest.Name="CoreRebirthRequest"
+local recent=setmetatable({},{__mode="k"})
+rebirthRequest.OnServerEvent:Connect(function(pl,expected,confirmation)
+    if confirmation~="RESET_MY_MINE" or type(expected)~="number" or os.clock()<(recent[pl] or 0) then return end
+    recent[pl]=os.clock()+1
+    local m=mines[pl:GetAttribute("Site")]
+    local ch=pl.Character
+    local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+    if not m or not m.ready or m.owner~=pl or m.archive~=hud.Mine(pl) or not pl:GetAttribute("MineReady")
+        or m.plot:GetAttribute("Occupant")~=pl.Name or not hum or hum.Health<=0 or not rules then
+        rebirthRequest:FireClient(pl,false,"내 부지에서 다시 시도해 주세요.")
+        return
+    end
+    local target=rules.surfaceCFrame(m.plot)
+    local data,reason=hud.Rebirth(pl,expected)
+    if not data then rebirthRequest:FireClient(pl,false,reason) return end
+    m.ready=false
+    m.archive=data
+    ch:PivotTo(target)
+    local root=ch:FindFirstChild("HumanoidRootPart")
+    if root then root.AssemblyLinearVelocity=V(0,0,0) end
+    for start=0,m.loaded-1,1024 do
+        local height=math.min(1024,m.loaded-start)
+        local width=if start==0 then 160 else 152
+        terrain:FillBlock(CFrame.new(m.cx,-start-height/2,m.cz),V(width,height,width),Enum.Material.Air)
+    end
+    restoreMine(m,pl,data)
+    local saved=hud.save(pl,false)
+    if pl.Parent==Players then
+        rebirthRequest:FireClient(pl,true,if saved then "환생 완료" else "환생 완료 · 저장 재시도 중")
+    end
+end)
+rebirthRequest.Parent=game.ReplicatedStorage
 task.spawn(function()
     while task.wait(.1) do
         for _,pl in Players:GetPlayers() do
@@ -418,6 +452,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
         extend(m,math.max(0,-center.Y))
     end
     local bonus=tools.effects(if whole or rigRegion or not spec.row then nil else player)
+    local rebirthPower=1+.2*math.clamp(player and player:GetAttribute("RebirthCount") or 0,0,30)
     if not whole and not rigRegion then spec=tools.radius(spec,player) end
     local reach=math.max(spec.soil,spec.rock,spec.liquid or 0)*1.86+4
     local delta = V(reach,reach,reach)
@@ -509,7 +544,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                             end
                         end
                         -- Each voxel has an independent three-second window shared by all miners.
-                        local strength=bonus.power*(if liquid then bonus.liquid else 1)
+                        local strength=rebirthPower*bonus.power*(if liquid then bonus.liquid else 1)
                         carry=pending+full*strength*tools.damage(spec,key,-point.Y,level)*(if shovel and not liquid then 1 else weight)
                         if carry>=before-1e-8 then carry=0 else ticks=0 end
                     end

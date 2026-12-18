@@ -129,10 +129,15 @@ local bands={
     {{.02,1,25},{.08,26,55},{.20,56,80},{1,81,90}},
     {{.01,1,25},{.20,81,90},{1,91,100}},
 }
-function catalog.pick(depth,rng)
+function catalog.pick(depth,rng,rebirths)
     local zone=if depth>=16000 then 5 elseif depth>=12000 then 4
         elseif depth>=catalog.list[56].depth then 3 elseif depth>=2500 then 2 else 1
     local roll=rng:NextNumber()
+    -- Increase the top decile's probability without consuming another RNG draw.
+    if rebirths and rebirths>0 then
+        local threshold=1-.1*(1+.05*math.clamp(rebirths,0,30))
+        roll=if roll<threshold then roll*.9/threshold else .9+.1*(roll-threshold)/(1-threshold)
+    end
     local start=0
     for _,group in ipairs(bands[zone]) do
         local limit,first,last=table.unpack(group)

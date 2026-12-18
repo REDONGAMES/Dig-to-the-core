@@ -64,6 +64,7 @@ local function startingTools()
  return {active="Spade",levels={Master=1,Spade=1}}
 end
 local cash=shop.cash
+local rebirth=require(game.ReplicatedStorage:WaitForChild("CoreRebirth"))
 local function restoreSlots(gear,pl)
  shop.normalize(gear)
  if not api.IsMineAdmin(pl) then
@@ -161,7 +162,7 @@ local function sync(pl)
   d.Gems=profiles[s.host].home.Gems
  end
  local active=profiles[s.host or pl]
- local mask=shop.relicMask(Archive,active and active.mine)
+ local mask=bit32.bor(shop.relicMask(Archive,active and active.mine),active and active.home.RebirthRelics or 0)
  pl:SetAttribute("PlotRelicMask",mask)
  pl:SetAttribute("MiningMoveTier",d.MoveTier or 0)
  pl:SetAttribute("MiningRangeTier",d.RangeTier or 0)
@@ -413,7 +414,9 @@ function api.load(pl)
  settleLobby(data,pl:GetJoinData(),pl.UserId)
  data.LifetimeCoins=data.LifetimeCoins or data.Coins
  pl:SetAttribute("LifetimeCoins",data.LifetimeCoins)
- pl:SetAttribute("RebirthCount",data.Rebirth or data.Rebirths or 0)
+ data.Rebirth=rebirth.count(data.Rebirth or data.Rebirths)
+ mine.rebirth=data.Rebirth
+ pl:SetAttribute("RebirthCount",data.Rebirth)
  if game:GetService("RunService"):IsStudio() and (not persistent or not session) and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
   for id in pets do data.Pets[id]=true end
   for _,id in relics do data.Relics[id]=true end
@@ -464,7 +467,9 @@ function api.save(pl,release)
     Archive.stage(s.mine,mine,store,pl.UserId)
     return store:UpdateAsync("u"..pl.UserId,function(old)
      if not old or old.lock~=session or os.time()>=old.expiry then return nil end
-     snapshot.BestDepth=math.max(snapshot.BestDepth,old.data.BestDepth or 0)
+     local previous=rebirth.count(old.data.Rebirth or old.data.Rebirths)
+     if previous>snapshot.Rebirth then return nil end
+     if previous==snapshot.Rebirth then snapshot.BestDepth=math.max(snapshot.BestDepth,old.data.BestDepth or 0) end
      if release then return {data=snapshot,guests=guests,mine=mine},{pl.UserId} end
      return {data=snapshot,guests=guests,mine=mine,lock=session,expiry=os.time()+150},{pl.UserId}
     end)
@@ -568,6 +573,34 @@ function api.Close()
   if ranks.finish then ranks.finish() end
  end
 end
+function api.Rebirth(pl,expected)
+ local s=profiles[pl]
+ if closing or not s or s.closing or s.host or s.d~=s.home then return nil,"내 부지에서만 환생할 수 있어요." end
+ if s.busy then return nil,"저장 중이에요. 잠시 후 다시 시도해 주세요." end
+ for _,other in profiles do
+  if other.host==pl then return nil,"방문자가 모두 나간 뒤 환생할 수 있어요." end
+ end
+ local ok,why=rebirth.can(s.home,expected)
+ if not ok then return nil,why end
+ local fresh=rebirth.reset(s.home,empty())
+ fresh.RebirthRelics=bit32.bor(s.home.RebirthRelics or 0,shop.relicMask(Archive,s.mine))
+ fresh.Tools=startingTools()
+ restoreSlots(fresh.Tools,pl)
+ fresh.TerrainUnit=oreCatalog.volumePerUnit
+ if not valid(fresh) then return nil,"데이터 확인에 실패했어요. 변경되지 않았어요." end
+ local mine=Archive.open(nil)
+ mine.rebirth=fresh.Rebirth
+ s.mine,s.home,s.d=mine,fresh,fresh
+ s.dead=nil
+ pl:SetAttribute("MineReady",false)
+ pl:SetAttribute("RebirthCount",fresh.Rebirth)
+ pl:SetAttribute("DugVolume",0)
+ pl:SetAttribute("BestDigDepth",0)
+ pl:SetAttribute("Heat",0)
+ pl:SetAttribute("WorkshopCooler",nil)
+ sync(pl)
+ return mine
+end
 function api.RecordDig(pl,depth)
  pl=api.Host(pl)
  local d=get(pl)
@@ -579,6 +612,9 @@ function api.RecordDig(pl,depth)
   end
  end
  if depth<=d.BestDepth then return false end
+ if depth>=rebirth.depth and d.BestDepth<rebirth.depth then
+  d.Clears=math.max(d.Clears or 0,rebirth.count(d.Rebirth))+1
+ end
  d.BestDepth=depth
  sync(pl)
  local s=profiles[pl]

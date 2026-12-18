@@ -231,9 +231,15 @@ end
 function shop.capacity(tier,pl)
  return math.floor(shop.bags[tier]*shop.effects(pl).bag+.5)
 end
+local rebirth=require(game.ReplicatedStorage:WaitForChild("CoreRebirth"))
 function shop.saleValue(total,pl,rig)
  local b=shop.effects(pl)
+ local n=rebirth.count(pl and pl.GetAttribute and pl:GetAttribute("RebirthCount"))
  local percent=b.sale+(if rig then b.rig else 0)
+ if n>0 then
+  local amount=digits(cash.times(total,(100+percent)*(2+n)*5))
+  return pack(amount:sub(1,-4))
+ end
  if percent==0 then return total end
  -- Round down once per sale in the same decimal format as the wallet.
  local scaled=digits(cash.times(total,percent))

@@ -18,6 +18,8 @@ local function get(pl)
   states[pl]=s
   pl:SetAttribute("Heat",0)
  end
+ local count=pl:GetAttribute("RebirthCount")
+ if s.rebirth~=count then s.heat=0 s.rebirth=count end
  s.equipped=api.Equipped(pl)
  s.petPower=api.PetPower(pl)
  local _,percent=api.Cooler(pl)
