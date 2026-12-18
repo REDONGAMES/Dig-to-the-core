@@ -50,30 +50,6 @@ local function scene(root,data)
  local halo=rock(Vector3.one*14.5,"FF7230",true,true) halo.Transparency=.72
  local magma=rock(Vector3.one*13.6,"FF950E",true,true) magma.Transparency=.55
  local glow=new("ImageLabel",root,{BackgroundTransparency=1,Image="rbxasset://textures/particles/flare_main.dds",ImageColor3=C("FFBA50"),AnchorPoint=Vector2.new(.5,.5),ImageTransparency=1})
- local veins={}
- local noise=Random.new(91)
- for j=1,10 do
-  local a=j*.628
-  local b=.27+noise:NextNumber(0,.4)
-  local function pt()
-   return V(math.sin(b)*math.cos(a),math.sin(b)*math.sin(a),math.cos(b))*6.54
-  end
-  local prev=pt()
-  for k=1,9 do
-   b+=.14 a+=noise:NextNumber(-.17,.17)
-   local pos=pt()
-   local part=rock(V(.054+k*.009,.13,(pos-prev).Magnitude+.03),"FFF1A0",true)
-   part.Material=Enum.Material.Neon
-   table.insert(veins,{part,CFrame.lookAt((pos+prev)*.5,pos)})
-   if k==4 or k==7 then
-    local endpt=(pos+V(-math.sin(a),math.cos(a),0)*.85+(pos-prev)*.42).Unit*6.56
-    local branch=rock(V(.046,.09,(endpt-pos).Magnitude),"FF9628",true)
-    branch.Material=Enum.Material.Neon
-    table.insert(veins,{branch,CFrame.lookAt((pos+endpt)*.5,endpt)})
-   end
-   prev=pos
-  end
- end
  local fragments={}
  for i=1,72 do
   local a=i*2.4
@@ -136,8 +112,6 @@ local function scene(root,data)
   local pulse=.18*math.sin(t*3.2)
   sun.Size=Vector3.one*13 halo.Size=Vector3.one*(14.5+pulse*2)
   sun.Color=C("DF3915"):Lerp(C("FF9B22"),.44+.24*math.sin(t*3))
-  local spin=A(.12,.16*math.sin(t*.7),t*.083)
-  for _,v in veins do v[1].CFrame=spin*v[2] end
   local h=root.AbsoluteSize.Y
   local r=h*1.05/eye.Z
   glow.Position=S(.5,.5+point.Y*r/h)
