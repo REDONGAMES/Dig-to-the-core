@@ -97,13 +97,13 @@ local shop={
  -- Price to enter each tier. Offset is measured along each axis from plot centre.
  rigs={
   {variant="V1_Iron",width=10,offset=56,stepTime=3.2,maxDepth=1000,gemCost=0},
-  {variant="V2_Iron",width=16,offset=48,stepTime=2.8,maxDepth=2500,gemCost=10},
-  {variant="V3_Iron",width=24,offset=40,stepTime=2.4,maxDepth=4800,gemCost=20},
-  {variant="V3_Gold",width=32,offset=32,stepTime=2,maxDepth=7248,gemCost=40},
-  {variant="V4_Gold",width=48,offset=24,stepTime=1,maxDepth=9600,gemCost=70},
-  {variant="V4_Diamond",width=66,offset=16,stepTime=0.5,maxDepth=12000,gemCost=110},
-  {variant="V5_Gold",width=84,offset=8,stepTime=0.25,maxDepth=16000,gemCost=160},
-  {variant="V5_Diamond",width=102,offset=0,stepTime=0.125,maxDepth=20000,gemCost=240},
+  {variant="V2_Iron",width=16,offset=48,stepTime=2.8,maxDepth=2500,gemCost=100},
+  {variant="V3_Iron",width=24,offset=40,stepTime=2.4,maxDepth=4800,gemCost=800},
+  {variant="V3_Gold",width=32,offset=32,stepTime=2,maxDepth=7248,gemCost=6000},
+  {variant="V4_Gold",width=48,offset=24,stepTime=1,maxDepth=9600,gemCost=35000},
+  {variant="V4_Diamond",width=66,offset=16,stepTime=0.5,maxDepth=12000,gemCost=150000},
+  {variant="V5_Gold",width=84,offset=8,stepTime=0.25,maxDepth=16000,gemCost=800000},
+  {variant="V5_Diamond",width=102,offset=0,stepTime=0.125,maxDepth=20000,gemCost=5000000},
  },
  -- Tier indices 1..3 are save-compatible. Each price buys the NEXT tier.
  -- Coin-only pacing: soil, rock, upper/lower mantle, liquid and iron.

@@ -996,6 +996,29 @@ function api.SellAll(pl,expected)
  sync(pl)
  return payout
 end
+-- Shared gems per unit of manually collected ore. Rig stock is sold separately.
+local oreGems={
+ Quartz=5, Calcite=5, Gypsum=5, Halite=5, Sulfur=5, Agate=5, Jasper=5,
+ Copper=10, Malachite=10, Turquoise=10, Muscovite=10,
+ Biotite=25, Pyrite=25, Magnetite=25, Iron=25,
+ Chalcopyrite=35, Galena=35, Sphalerite=35, Fluorite=35,
+ Silver=50, Obsidian=50, Azurite=50, Amethyst=50,
+ Lapis=100, Gold=100,
+ Serpentine=150, Tremolite=150, Chromite=150, Spinel=150,
+ Peridot=200, Apatite=200, Prehnite=200, Epidote=200, TigersEye=200, Garnet=200, Barite=200, Aragonite=200, Celestite=200, Sodalite=200, Opal=200, Chrysocolla=200,
+ Rhodonite=400, Rhodochrosite=400, Labradorite=400, Moonstone=400, Bornite=400, Cassiterite=400, Amazonite=400, Aquamarine=400,
+ Emerald=750, Andalusite=750, Kyanite=750, Iolite=750, Jadeite=750, Diamond=750,
+ Lepidolite=1200, Spodumene=1200, BlackTourmaline=1200, Topaz=1200, Tanzanite=1200, Hemimorphite=1200, Pyromorphite=1200,
+ Vanadinite=2500, Dioptase=2500, Ruby=2500, Cinnabar=2500, Realgar=2500, Orpiment=2500, Shattuckite=2500, Sapphire=2500, Crocoite=2500, Wulfenite=2500, Morganite=2500, Heliodor=2500,
+ Chrysoberyl=5000, Zircon=5000, Rutile=5000, Mithril=5000,
+ Orichalcum=10000, LevitationStone=10000, Stibnite=10000, Bismuth=10000,
+ Cobaltite=20000, Ilmenite=20000, Dilithium=20000, Molybdenite=20000, Energon=20000, KyberCrystal=20000,
+ Kryptonite=40000, Vibranium=40000, Wolframite=40000, Scheelite=40000,
+ Platinum=75000, Beskar=75000, Uru=75000, Unobtanium=75000,
+ Adamantium=150000, Arkenstone=150000,
+ Silmaril=300000,
+ RedStoneOfAja=500000,
+}
 local function collect(pl,entry,batch,fromDig)
  local d=get(pl)
  if not d or entry.collected then return false end
@@ -1016,9 +1039,17 @@ local function collect(pl,entry,batch,fromDig)
   local balance=cash.add(d.Coins,payout)
   if not cash.valid(balance) then return false end
   entry.collected=true
+  local gems=not batch and (oreGems[entry.name] or 0)*units or 0
+  if gems>0 and not api.ChangeCurrency(pl,"Gems",gems) then
+   entry.collected=false
+   return false
+  end
   entry.coinPayout=payout
   trackCoins(pl,payout)
   d.Coins=balance
+  if gems>0 then
+   game.ReplicatedStorage.HUD16Action:FireClient(pl,"gemMined",gems,entry.pos)
+  end
  else return false end
  entry.collected=true
  if not batch then sync(pl) end
