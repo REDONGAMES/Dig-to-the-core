@@ -432,6 +432,38 @@ function api.load(pl)
   data.Equipped={"pet0","pet1","pet2"}
   data.Surface=true data.Bag=3
  end
+ do
+-- Teleport carries only a slot selection. The loaded mine profile owns every pet.
+local function applyLobbyPets(pl,data)
+ local join=pl:GetJoinData()
+ if not ((join.SourceGameId==10786765218 and join.SourcePlaceId==85006610134536)
+  or (join.SourceGameId==game.GameId and join.SourcePlaceId==game.PlaceId)) then return end
+ local packet=join.TeleportData
+ if type(packet)~="table" or type(packet.sentAt)~="number" or math.abs(os.time()-packet.sentAt)>180 then return end
+ local raw=packet.LobbyPetRequest
+ if type(raw)~="string" or #raw>512 then return end
+ local ok,request=pcall(H.JSONDecode,H,raw)
+ if not ok or type(request)~="table" or request.user~=pl.UserId or type(request.slots)~="table" then return end
+ local ids,styles={},table.clone(data.PetStyles or {})
+ local count=0
+ for k in request.slots do
+  count+=1
+  if type(k)~="number" or k%1~=0 or k<1 or k>3 then return end
+ end
+ for _,slot in ipairs(request.slots) do
+  if type(slot)~="table" then return end
+  local id,style=slot.id,slot.style
+  if type(id)~="string" or not pets[id] or data.Pets[id]~=true or table.find(ids,id) then return end
+  if style~="Original" and style~="Golden" and style~="Shiny" and style~="Core" then return end
+  table.insert(ids,id)
+  styles[id]=style
+ end
+ if #ids~=count then return end
+ data.Equipped=ids
+ data.PetStyles=styles
+end
+ applyLobbyPets(pl,data)
+ end
  profiles[pl]={d=data,home=data,guests=guests or {},mine=mine,last=os.time(),session=session,joined=time()}
  settleInventory(pl,data)
  pl:SetAttribute("SaveMode",if not store or not session then "Temporary" elseif studio then "Studio" else "Live")

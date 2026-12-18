@@ -41,7 +41,9 @@ local function route(p,ticket,data)
  if destination.code then options.ReservedServerAccessCode=destination.code
  else options.ServerInstanceId=destination.job end
  -- Do not forward the lobby ticket. A second arrival must never bounce again.
- if data.AurumGift1 then options:SetTeleportData({AurumGift1=data.AurumGift1}) end
+ if data.AurumGift1 or data.LobbyPetRequest then
+  options:SetTeleportData({AurumGift1=data.AurumGift1,LobbyPetRequest=data.LobbyPetRequest,sentAt=data.sentAt})
+ end
  teleport:TeleportAsync(game.PlaceId,{p},options)
 end
 

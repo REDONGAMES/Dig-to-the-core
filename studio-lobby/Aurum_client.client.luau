@@ -921,7 +921,11 @@ open=function(key,refresh)
  close();active=key
  script:SetAttribute("SfxView",key)
  if key=='Settings' then frame=lobbySettings.mount(gui,wallet,close) return end
- local side=key=='Inventory' or key=='Pets' or key=='Titles'
+ if key=="Inventory" or key=="Pets" then
+  frame=require(game.ReplicatedStorage:WaitForChild("LobbyCollectionUI"))(gui,key,close)
+  return
+ end
+ local side=key=='Titles'
  local pos=side and UDim2.new(1,-241,.46,0) or scale(.5,.46)
  frame=round(panel(view,pos,dim(436,396),dark,.018),23,gold,2)
  frame.AnchorPoint=half;frame.ZIndex=6
@@ -1068,29 +1072,6 @@ open=function(key,refresh)
   text(pane,"장비 상품 준비 중",dim(0,94),dim(396,34),23,white)
   text(pane,"로벅스로 구매할 수 있는 장비를 준비하고 있어요.",dim(12,135),dim(372,44),15,light)
   local locked=round(mk("TextButton",frame,{Name="PurchaseUnavailable",Text="구매 불가",Font=Enum.Font.BuilderSansBold,TextSize=18,TextColor3=light,BackgroundColor3=hex("33495B"),AutoButtonColor=false,Active=false,Interactable=false,Selectable=false,Position=dim(20,303),Size=dim(396,58)}),13)
- elseif key=='Inventory' then
-  row('로비 장비 미리보기',78,gold)
-  for _,v in world.Boutique:GetChildren() do
-   if v.Name~='Display' or not v.PrimaryPart then continue end
-   local idx=v:GetAttribute('ExhibitSlot')
-   if not idx then continue end
-   local x=23+(idx-1)*133
-   local y=121
-   local vp=round(mk('ViewportFrame',frame,{Position=dim(x,y),Size=dim(123,153),BackgroundColor3=blue,Ambient=Color3.new(.82,.82,.89),LightDirection=V(-1,-1,-1)}),12)
-   local lens=mk('Camera',vp,{CFrame=CF(0,0,17.8),FieldOfView=53})
-   vp.CurrentCamera=lens
-   local center=v:GetPivot()
-   for _,part in v:GetChildren() do
-    if part:IsA('MeshPart') then
-     local copy=part:Clone()
-     copy.Transparency=0
-     copy.CFrame=rot(.09,.27,.08)*center:ToObjectSpace(part.CFrame)
-     copy.Parent=vp
-    end
-   end
-   text(frame,({'천상 곡괭이','마그마 드릴','블랙홀 드릴'})[idx],dim(x,y+153),dim(123,38),14)
-  end
-  row('전시용  ·  구매 및 계정 저장은 연결 전이에요',325,light,14)
  elseif key=='Hall' then
   local selected,scroll
   local tabs={}
@@ -1113,10 +1094,6 @@ open=function(key,refresh)
   row(#equipped>0 and table.concat(equipped,'   +   ') or '착용 중인 칭호 없음',150,white,18)
   if club then btn('REDONGAMES 착용',210,function() act('wear') end) end
   btn('모두 해제',316,function() equipped={};titleText();if club then act('remove') end;open(key,true) end,blue)
- else
-  icon(frame,4,dim(164,111),108)
-  row('아직 함께하는 펫이 없어요',224,white,18)
-  btn('표시 설정',316,function() open('Settings') end)
  end
 end
 local mini=round(panel(view,UDim2.new(.5,0,1,-124),dim(218,46),ink,.15),16,gold)

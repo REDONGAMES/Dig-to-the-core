@@ -99,6 +99,8 @@ local function depart(p,ticket,data)
  local ok,err=pcall(function()
   local options=Instance.new("TeleportOptions")
   local personal=table.clone(data)
+  local loadout=p:GetAttribute("LobbyPetRequest")
+  if loadout then personal.LobbyPetRequest=loadout end
    if p:GetAttribute("GiftReady") then
     personal.AurumGift1={uid=p.UserId,days=p:GetAttribute("GiftDays"),club=p:GetAttribute("GiftClub")==true}
    end
