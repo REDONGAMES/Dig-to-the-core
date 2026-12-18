@@ -275,11 +275,11 @@ shop.movePrices={240,540,18000,46000,140000,800000,26000000,170000000,2200000000
 shop.rangePrices={360,820,28000,70000,220000,1200000,40000000,250000000,32000000000,67000000000,660000000000,85000000000000,"480000000000000","120000000000000000","3400000000000000000"}
 function shop.focusPercent(tier)
  local rank=math.clamp(tier or 0,0,#shop.focusPrices)
- return math.min(rank,5)*10+math.max(rank-5,0)*2
+ return math.min(rank,5)*10 + math.clamp(rank-5,0,5)*6 + math.min(math.max(rank-10,0),5)*3
 end
 function shop.focusSeconds(depthFraction,tier,pl)
  local base=1.5+78.5*math.clamp(depthFraction,0,1)
- return base*(1-shop.focusPercent(tier)/100)*shop.effects(pl).focus
+ return base*(1-shop.focusPercent(tier)/100)*shop.effects(pl).focus,base
 end
 function shop.speedPercent(tier)
  return math.clamp(tier or 0,0,#shop.speedPrices)*2

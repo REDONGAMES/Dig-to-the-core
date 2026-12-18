@@ -449,6 +449,15 @@ local function animateRig(plot)
         local moving=rig:GetAttribute("Drilling")
         local arc=bit:FindFirstChild("CuttingArc")
         if arc then arc.Enabled=moving or (depth~=nil and goal>depth) end
+        -- Keep one stable prompt at eye level along tall rotating drill heads.
+        local console=chuck:FindFirstChild("BitConsole")
+        local character=game.Players.LocalPlayer.Character
+        local root=character and character:FindFirstChild("HumanoidRootPart")
+        if console and root then
+            local y=math.clamp(root.Position.Y+1.5-chuck.Position.Y,console:GetAttribute("MinY"),console:GetAttribute("MaxY"))
+            local pos=chuck.Position+Vector3.yAxis*y
+            if (console.WorldPosition-pos).Magnitude>.08 then console.WorldPosition=pos end
+        end
         if not moving and goal==depth then continue end
         if depth==nil or goal<depth or goal-depth>4.01 then depth=goal end
         local stepFraction=dt/(rig:GetAttribute("StepTime") or 2)
@@ -1288,15 +1297,111 @@ remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,
         game.Debris:AddItem(drop,.27)
     end
 end)
-local focus=widget("TextLabel","",0,0,228)
-focus.Name="FocusCountdown"
-focus.Position=UDim2.fromScale(.5,.68)
-focus.Visible=false
-local meter=Instance.new("Frame")
-meter.BorderSizePixel=0
-meter.BackgroundColor3=Color3.fromRGB(102,255,225)
-meter.Position=UDim2.new(0,0,1,-3)
-meter.Parent=focus
+local updateReturn=(function()
+ local function make(kind,parent,props)
+  local a=Instance.new(kind)
+  for k,v in props do a[k]=v end
+  a.Parent=parent
+  return a
+ end
+ local rgb=Color3.fromHex
+ local xy=UDim2.fromOffset
+ local function box(parent,x,y,w,h,c,r,kind)
+  local a=make(kind or "Frame",parent,{Position=xy(x,y),Size=xy(w,h),BorderSizePixel=0,BackgroundColor3=rgb(c)})
+  if r then make("UICorner",a,{CornerRadius=UDim.new(0,r)}) end
+  return a
+ end
+ local function label(parent,str,x,y,w,h,size,c,right)
+  return make("TextLabel",parent,{Text=str,BackgroundTransparency=1,Position=xy(x,y),Size=xy(w,h),Font=Enum.Font.GothamBold,TextColor3=rgb(c),TextSize=size,TextXAlignment=right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left})
+ end
+ local function grad(a,c,d,angle)
+  make("UIGradient",a,{Color=ColorSequence.new(rgb(c),rgb(d)),Rotation=angle or 0})
+ end
+ local layer=make("ScreenGui",player.PlayerGui,{Name="SurfaceReturn",ResetOnSpawn=false,DisplayOrder=18,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ local panel=box(layer,0,0,406,136,"FFFFFF",18)
+ panel.Name="FocusCountdown"
+ panel.AnchorPoint=Vector2.new(.5,.5)
+ panel.Visible=false
+ grad(panel,"173A49","0C1326",28)
+ local scaleUI=make("UIScale",panel,{Scale=1})
+ local edge=make("UIStroke",panel,{Color=rgb("63EED8"),Thickness=1.5,Transparency=.38})
+ local emblem=box(panel,18,17,50,50,"103041",25)
+ make("UIStroke",emblem,{Color=rgb("5FDFCB"),Thickness=2,Transparency=.35})
+ local arrows={}
+ for i=1,3 do
+  local row=box(emblem,10,8+i*8,30,4,"FFFFFF")
+  row.BackgroundTransparency=1
+  for _,sign in {-1,1} do
+   box(row,sign==-1 and 2 or 13,0,15,4,"72FFDE",2).Rotation=sign*32
+  end
+  arrows[i]=row
+ end
+ local title=label(panel,"지상 복귀",82,13,170,29,21,"F6FFFA")
+ local boost=label(panel,"",82,43,205,20,13,"86ECD5")
+ local clock=label(panel,"",266,13,120,36,27,"FFDA91",true)
+ local pct=label(panel,"",318,45,67,19,14,"BBD5E2",true)
+ local rail=box(panel,20,79,366,9,"071120",5)
+ local fill=box(rail,0,0,366,9,"FFFFFF",5)
+ grad(fill,"269AD6","6DFFDA")
+ local spark=box(rail,0,-2,5,13,"DDFFF4",3)
+ local note=label(panel,"",20,97,237,29,14,"CADDE7")
+ local cancel=box(panel,274,96,112,31,"30445A",9,"TextButton")
+ cancel.Text="취소   [ B ]"
+ cancel.Font=Enum.Font.GothamBold
+ cancel.TextSize=15
+ cancel.TextColor3=rgb("FFFFFF")
+ local last,untilTime,owner=nil,0,nil
+ cancel.Activated:Connect(function()
+  if last and owner==player.Character and owner:GetAttribute("FocusUntil")==last then
+   game.ReplicatedStorage.HUD16Action:FireServer("cancelFocus",last)
+  end
+ end)
+ local function fit()
+  local size=layer.AbsoluteSize
+  scaleUI.Scale=math.max(.1,math.min(1.12,(size.X-24)/406,size.Y/480))
+  panel.Position=UDim2.fromScale(.5,size.Y<520 and .51 or .64)
+ end
+ layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+ local previous=""
+ return function(ch,finish)
+  local now=workspace:GetServerTimeNow()
+  if not gui.Enabled or not ch then panel.Visible=false last=nil return end
+  if finish then
+   local duration=ch:GetAttribute("FocusDuration")
+   if not duration or duration<=0 then return end
+   if last~=finish then
+    owner=ch last=finish previous=""
+    fit()
+    panel.Visible=true cancel.Visible=true
+    title.Text="지상 복귀"
+    edge.Color=rgb("63EED8")
+    local base=ch:GetAttribute("ReturnBase") or duration
+    local reduction=math.round(100*(1-duration/base))
+    boost.Text=if reduction>0 then ("대기 시간 %d%% 단축"):format(reduction) else "기본 복귀 속도"
+    note.Text=("기본 %.1f초   →   적용 %.1f초"):format(base,duration)
+    local dest=panel.Position
+    panel.Position=dest+xy(0,10)
+    game:GetService("TweenService"):Create(panel,TweenInfo.new(.18,Enum.EasingStyle.Quad),{Position=dest}):Play()
+   end
+   local left=math.max(0,finish-now)
+   local f=math.clamp(1-left/duration,0,1)
+   local digits=("%.1f초"):format(math.ceil(left*10)/10)
+   if previous~=digits then clock.Text=digits previous=digits end
+   pct.Text=math.floor(f*100).."%"
+   fill.Size=xy(366*f,9)
+   spark.Position=xy(361*f,-2)
+   for i,row in arrows do row.Position=xy(10,7+i*8-3*math.sin(now*5+i*.6)) end
+  elseif last then
+   local arrived=owner==ch and ch:GetAttribute("ReturnCompleted")==last
+   last=nil untilTime=now+.85
+   title.Text=arrived and "지상 도착" or "복귀 중단"
+   boost.Text=arrived and "이동 완료" or "복귀가 취소됐어요"
+   edge.Color=rgb(arrived and "63EED8" or "FFAC73")
+   cancel.Visible=false clock.Text=""
+   if arrived then fill.Size=xy(366,9) spark.Position=xy(361,-2) pct.Text="100%" end
+  elseif panel.Visible and now>=untilTime then panel.Visible=false end
+ end
+end)()
 local nextStrike=0
 -- Keep the terrain preview independent of tool cooldown.
 local outline={}
@@ -1512,12 +1617,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
     end
     setLiquidView(water)
     local finish=ch and ch:GetAttribute("FocusUntil")
-    focus.Visible=finish~=nil
-    if finish then
-        local left=math.max(0,finish-workspace:GetServerTimeNow())
-        focus.Text=string.format("복귀 %.1f초  ·  B 취소",left)
-        meter.Size=UDim2.new(1-math.clamp(left/(ch:GetAttribute("FocusDuration") or 1),0,1),0,0,3)
-    end
+    updateReturn(ch,finish)
     local active=ch and ch:FindFirstChildOfClass("Tool")
     local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
     if not gui.Enabled or finish or not active or not active:GetAttribute("MasterDig") or (hud and hud:GetAttribute("Modal")) then

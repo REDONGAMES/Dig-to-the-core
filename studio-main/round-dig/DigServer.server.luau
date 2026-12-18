@@ -660,6 +660,7 @@ control.Parent=prompt
     prompt.KeyboardKeyCode=Enum.KeyCode.E
     prompt.Enabled=false
     prompt.Parent=mount
+    local bitPrompt,bitMount,operate
     local level,x,z,half,stepTime,maxDepth
     local function configure(tier)
         local spec=tools.rigs[tier]
@@ -671,6 +672,24 @@ control.Parent=prompt
             mount.WorldPosition=cooler:PointToWorldSpace(V(0,3,-3))+V(8*towardCenter,0,0)
         end
         head=skin.Head
+        -- Rebuild with the moving head. The old assembly owns its connection.
+        local cf,size=head:GetBoundingBox()
+        local chuck=head.Chuck
+        local top=cf.Y+size.Y/2-chuck.Position.Y
+        local bottom=cf.Y-size.Y/2-chuck.Position.Y
+        bitMount=Instance.new("Attachment")
+        bitMount.Name="BitConsole"
+        bitMount:SetAttribute("MinY",bottom+3)
+        bitMount:SetAttribute("MaxY",top-3)
+        bitMount.Parent=chuck
+        bitMount.WorldPosition=chuck.Position+V(0,bottom+3,0)
+        bitPrompt=prompt:Clone()
+        bitPrompt.Enabled=false
+        bitPrompt.MaxActivationDistance=math.max(15,math.max(size.X,size.Z)*.5+10)
+        bitPrompt.Control.OnServerEvent:Connect(function(pl,desired)
+            operate(pl,desired,true)
+        end)
+        bitPrompt.Parent=bitMount
         home=skin:GetAttribute("BitOrigin")
         socket=skin:GetAttribute("ChuckOrigin")
         x,z=home.X,home.Z
@@ -693,6 +712,9 @@ control.Parent=prompt
         model:SetAttribute("RigMembers",if running then m.rigMembers or 1 else 0)
         prompt.ActionText=if blocked then "유물 회수 필요" elseif running then "시추 정지" else "시추 시작"
         prompt.Enabled=active~=nil
+        bitPrompt.ObjectText=prompt.ObjectText
+        bitPrompt.ActionText=prompt.ActionText
+        bitPrompt.Enabled=prompt.Enabled
         model:SetAttribute("BlockedRelic",blocked and blocked.artifact)
         model:SetAttribute("Drilling",running)
         model:SetAttribute("RigDepth",depth)
@@ -703,12 +725,18 @@ control.Parent=prompt
             and m.archive and hud.Mine(player)==m.archive and hud.Host(player)==player
             and player:GetAttribute("Site")==m.plot.Name and m.plot:GetAttribute("Occupant")==player.Name
     end
-    control.OnServerEvent:Connect(function(player,desired)
+    operate=function(player,desired,atBit)
         if not prompt.Enabled or typeof(desired)~="boolean" or desired==running then return end
         local ch=player.Character
         local root=ch and ch:FindFirstChild("HumanoidRootPart")
         if not root or not allowed(player) or not active or active~=m.archive or active.rigDepth+4>maxDepth then return end
-        if hud.RigLevel(player)~=level or (root.Position-mount.WorldPosition).Magnitude>prompt.MaxActivationDistance+1 then return end
+        if hud.RigLevel(player)~=level then return end
+        if atBit then
+            if not bitPrompt.Enabled or not bitMount.Parent then return end
+            local delta=root.Position-bitMount.Parent.Position
+            local y=math.clamp(delta.Y,bitMount:GetAttribute("MinY"),bitMount:GetAttribute("MaxY"))
+            if (delta-V(0,y,0)).Magnitude>bitPrompt.MaxActivationDistance+5 then return end
+        elseif (root.Position-mount.WorldPosition).Magnitude>prompt.MaxActivationDistance+1 then return end
         if blocked and not blocked.collected then
             game.ReplicatedStorage.HUD16Action:FireClient(player,blocked.label.." 회수 후 시추를 재개할 수 있어요.")
             return
@@ -719,6 +747,9 @@ control.Parent=prompt
         if running then nextStep=os.clock()+stepTime end
         m.rigIncome,m.rigMembers=0,nil
         show(active.rigDepth)
+    end
+    control.OnServerEvent:Connect(function(player,desired)
+        operate(player,desired,false)
     end)
     local function tickRig()
         local owner=m.owner

@@ -1246,6 +1246,67 @@ local function hotbar()
   local caption=text(b,id=="Master" and unlimited() and "전체 채굴" or workshop.tools[id].name,0,47,65,19,13,"FFFFFF")
   caption.TextScaled=true
   obj("UITextSizeConstraint",caption,{MaxTextSize=13,MinTextSize=7})
+  local hint=({
+   {"FFCB71","51321F","흙","부드러운 흙을 넓게 파내요."},
+   {"86D9FF","183D60","암석","단단한 바위를 깨고 광물을 캐요."},
+   {"68F1C4","14483F","연속 채굴","한 번 눌러 땅을 파고, 다시 눌러 멈춰요."},
+   {"FF936B","562430","용암","용암 같은 액체 지층을 빠르게 뚫어요."},
+  })[slot]
+  if hint then
+   local accent=hint[1]
+   local tip=rect(b,32,-15,340,94)
+   tip.Name="ToolHint"
+   tip.AnchorPoint=Vector2.new(.5,1)
+   tip.Visible=false
+   tip.ZIndex=50
+   rect(tip,0,5,340,94,"040712",17,0,.48)
+   local pointer=rect(tip,163,86,14,14,accent,3,45)
+   local face=rect(tip,0,0,340,94,"FFFFFF",16)
+   obj("UIGradient",face,{Color=ColorSequence.new({
+    ColorSequenceKeypoint.new(0,color(hint[2])),ColorSequenceKeypoint.new(.46,color("192338")),
+    ColorSequenceKeypoint.new(1,color("0D1322"))}),Rotation=18})
+   obj("UIStroke",face,{Color=color(accent),Transparency=.38,Thickness=1.4})
+   local tile=rect(face,13,13,68,68,accent,13,0,.87)
+   obj("UIStroke",tile,{Color=color(accent),Transparency=.63})
+   local title=text(face,workshop.tools[id].name,95,14,150,30,20,"FFFBEE")
+   title.TextXAlignment=Enum.TextXAlignment.Left
+   title.TextScaled=true
+   obj("UITextSizeConstraint",title,{MaxTextSize=20})
+   local tag=rect(face,251,17,76,24,accent,8,0,.85)
+   text(tag,hint[3],0,0,76,24,13,accent)
+   rect(face,95,49,229,1,accent,0,0,.78)
+   local line=text(face,hint[4],95,54,232,26,15,"E0E9F7")
+   line.TextXAlignment=Enum.TextXAlignment.Left
+   line.TextScaled=true
+   obj("UITextSizeConstraint",line,{MaxTextSize=15})
+   local motion
+   b.MouseEnter:Connect(function()
+    local scale=b.AbsoluteSize.X/65
+    if scale<=0 then return end
+    local x=b.AbsolutePosition.X+32*scale
+    local pad=170*scale+8
+    local center=math.clamp(x,pad,math.max(pad,workspace.CurrentCamera.ViewportSize.X-pad))
+    local shift=(center-x)/scale
+    pointer.Position=off(math.clamp(163-shift,12,314),86)
+    local view=previewCache["slot"..slot]
+    if view and view.CurrentCamera and not tile:FindFirstChildOfClass("ViewportFrame") then
+     local copy=view:Clone()
+     copy.CurrentCamera=copy:FindFirstChildOfClass("Camera")
+     copy.Size=off(60,60)
+     copy.Position=off(4,4)
+     copy.Parent=tile
+    end
+    if motion then motion:Cancel() end
+    tip.Position=off(32+shift,-10)
+    tip.Visible=true
+    motion=game:GetService("TweenService"):Create(tip,TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Position=off(32+shift,-17)})
+    motion:Play()
+   end)
+   b.MouseLeave:Connect(function()
+    tip.Visible=false
+    if motion then motion:Cancel() end
+   end)
+  end
   trim.slotText(b,key,caption,active)
   b:SetAttribute("Equipped",active)
  end

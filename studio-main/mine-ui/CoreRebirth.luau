@@ -21,12 +21,18 @@ function R.goal(n)
  n=math.min(R.count(n),R.limit-1)
  return 16000+100*n+100*math.max(0,n-18)
 end
+function R.coinGoal(n)
+ local k=math.min(R.count(n)+1,R.limit)
+ return tostring(k*k).."00000000000000"
+end
 function R.can(d,expected)
  local n=R.count(d.Rebirth)
  if n>=R.limit then return false,"최고 등급에 도달했어요." end
  if expected~=n then return false,"현재 환생 횟수를 다시 확인해 주세요." end
  local goal=R.goal(n)
  if (d.BestDepth or 0)<goal then return false,("이번 부지에서 %d스터드까지 굴착해 주세요."):format(goal) end
+ local cash=require(game.ReplicatedStorage.ToolCatalog).cash
+ if cash.less(d.RunCoins or 0,R.coinGoal(n)) then return false,"이번 회차에 코인 "..cash.format(R.coinGoal(n)).."을 획득해 주세요." end
  return true
 end
 function R.reset(d,fresh)
@@ -36,6 +42,7 @@ function R.reset(d,fresh)
  fresh.Rebirth=R.count(d.Rebirth)+1
  fresh.Clears=math.max(d.Clears or 0,fresh.Rebirth)
  fresh.HighestDepth=math.max(d.HighestDepth or 0,d.BestDepth or 0)
+ fresh.RunCoins=0
  fresh.RigLevel=1
  fresh.EquippedRig=1
  fresh.CoolerTier=1

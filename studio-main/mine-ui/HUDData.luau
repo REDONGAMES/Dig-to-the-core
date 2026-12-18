@@ -317,12 +317,15 @@ local function settleLobby(data,join,uid)
  local lifetime=cash.add(data.LifetimeCoins or data.Coins,c-a)
  if not cash.valid(balance) or not integer(data.Gems+g-b) then return end
  data.Coins=balance data.Gems+=g-b data.LifetimeCoins=lifetime
+ data.RunCoins=cash.add(data.RunCoins,c-a)
  data.GiftDays=after data.GiftClub=club
 end
 local function trackCoins(pl,amount)
  local profile=profiles[pl]
  if not profile or amount==0 then return end
  local home=profile.home
+ home.RunCoins=cash.add(home.RunCoins or 0,amount)
+ pl:SetAttribute("RunCoins",home.RunCoins)
  home.LifetimeCoins=cash.add(home.LifetimeCoins or home.Coins,amount)
  pl:SetAttribute("LifetimeCoins",home.LifetimeCoins)
 end
@@ -411,8 +414,12 @@ function api.load(pl)
  data.BestDepth=data.BestDepth or 0
  data.Clears=math.max(integer(data.Clears) and data.Clears or 0,data.BestDepth>=20000 and 1 or 0)
  data.MinePlaySeconds=integer(data.MinePlaySeconds) and data.MinePlaySeconds or 0
+ if not cash.valid(data.RunCoins) then
+  data.RunCoins=if rebirth.count(data.Rebirth or data.Rebirths)==0 then data.LifetimeCoins or data.Coins else data.Coins
+ end
  settleLobby(data,pl:GetJoinData(),pl.UserId)
  data.LifetimeCoins=data.LifetimeCoins or data.Coins
+ pl:SetAttribute("RunCoins",data.RunCoins)
  pl:SetAttribute("LifetimeCoins",data.LifetimeCoins)
  data.Rebirth=rebirth.count(data.Rebirth or data.Rebirths)
  mine.rebirth=data.Rebirth
@@ -593,6 +600,7 @@ function api.Rebirth(pl,expected)
  s.mine,s.home,s.d=mine,fresh,fresh
  s.dead=nil
  pl:SetAttribute("MineReady",false)
+ pl:SetAttribute("RunCoins",fresh.RunCoins)
  pl:SetAttribute("RebirthCount",fresh.Rebirth)
  pl:SetAttribute("DugVolume",0)
  pl:SetAttribute("BestDigDepth",0)

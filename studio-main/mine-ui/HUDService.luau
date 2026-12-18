@@ -452,7 +452,8 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
    (hum.FloorMaterial==Enum.Material.Air and root.AssemblyLinearVelocity.Y<0
     and state~=Enum.HumanoidStateType.Swimming and state~=Enum.HumanoidStateType.Climbing) then return end
   local feet=root.Position.Y-root.Size.Y/2-hum.HipHeight-(hum.RigType==Enum.HumanoidRigType.R6 and 2 or 0)
-  local seconds=require(game.ReplicatedStorage.ToolCatalog).focusSeconds((.25-feet)/mineScale.Studs,api.FocusTier(pl),pl)
+  local seconds,base=require(game.ReplicatedStorage.ToolCatalog).focusSeconds((.25-feet)/mineScale.Studs,api.FocusTier(pl),pl)
+  ch:SetAttribute("ReturnBase",base)
   local lockUntil=os.clock()+seconds
   limits[pl]=lockUntil
   root.Anchored=true
@@ -466,6 +467,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
    end
    if rules.getOwnedSlot(api.Host(pl).UserId)==plot then
     ch:PivotTo(rules.surfaceCFrame(plot))
+    ch:SetAttribute("ReturnCompleted",ch:GetAttribute("FocusUntil"))
    end
   end)
   cancelledFocus[ch]=nil

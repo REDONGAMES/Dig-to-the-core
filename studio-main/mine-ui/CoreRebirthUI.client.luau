@@ -1,6 +1,7 @@
 local p=game.Players.LocalPlayer
 local root=p:WaitForChild("PlayerGui")
 local R=require(game.ReplicatedStorage:WaitForChild("CoreRebirth"))
+local cash=require(game.ReplicatedStorage:WaitForChild("ToolCatalog")).cash
 local remote=game.ReplicatedStorage:WaitForChild("CoreRebirthRequest")
 local gui=Instance.new("ScreenGui")
 gui.Name="CoreRebirthUI"
@@ -64,7 +65,8 @@ local function button(t,x,y,w,h,bg,fg,fn)
 end
 local function stats(n)
  local c,b,l=R.bonuses(n)
- return {"×"..c,"×"..b,"+"..l.."%"}
+ local function mult(v) return ("×%.1f"):format(v):gsub("%.0$","") end
+ return {mult(c),mult(b),"+"..l.."%"}
 end
 local function line(y,values,col,size)
  for i,v in values do label(panel,v,({24,192,280,368})[i],y,i==1 and 168 or 88,32,size or 16,col) end
@@ -75,7 +77,10 @@ draw=function()
  local n=R.count(p:GetAttribute("RebirthCount"))
  local rank,nextRank=R.rank(n)
  local cap=n==R.limit
- local ready=depth()>=R.goal(n) and not cap
+ local earned=p:GetAttribute("RunCoins") or 0
+ local target=R.coinGoal(n)
+ local funded=not cash.less(earned,target)
+ local ready=depth()>=R.goal(n) and funded and not cap
  local banner=block(panel,16,16,448,92,"FFFFFF",16)
  local grad=Instance.new("UIGradient",banner)
  grad.Color=ColorSequence.new(hex("71341F"),hex("182440"))
@@ -136,12 +141,23 @@ draw=function()
   local ratio=cap and 1 or math.min(1,d/goal)
   local card=block(panel,20,119,440,112,"202D42",15)
   left(card,cap and "진엔딩 달성" or ((n+1).."번째 환생  ·  "..(goal==R.depth and "지구 중심" or "내핵")),16,9,300,24,16,accent)
-  label(card,math.floor(ratio*100).."%",338,9,88,26,18,accent)
-  left(card,cap and "모든 환생을 완료했어요" or num(d).."  /  "..num(goal).." 스터드",16,36,405,34,23,white)
-  local bar=block(card,16,82,408,12,"0D1524",6)
-  if ratio>0 then
-   local fill=block(bar,0,0,408*ratio,12,"FFFFFF",6)
-   Instance.new("UIGradient",fill).Color=ColorSequence.new(hex(ready and "29ACAD" or "F46A36"),hex(accent))
+  local function meter(y,name,value,fraction,met)
+   local color=met and mint or gold
+   left(card,name,16,y,126,21,14,sub)
+   local l=label(card,value,142,y,282,21,15,color)
+   l.TextXAlignment=Enum.TextXAlignment.Right
+   local bar=block(card,16,y+23,408,6,"0D1524",3)
+   if fraction>0 then
+    local fill=block(bar,0,0,408*(met and 1 or math.min(.995,fraction)),6,"FFFFFF",3)
+    Instance.new("UIGradient",fill).Color=ColorSequence.new(hex(met and "29ACAD" or "F46A36"),hex(color))
+   end
+  end
+  if cap then
+   label(card,"모든 환생을 완료했어요",0,40,440,42,21,mint)
+  else
+   label(card,((d>=goal and 1 or 0)+(funded and 1 or 0)).." / 2",334,9,88,23,15,accent)
+   meter(34,"최고 깊이",num(d).." / "..num(goal).." 스터드",ratio,d>=goal)
+   meter(70,"이번 회차 획득",cash.format(earned).." / "..cash.format(target).." 코인",tonumber(earned)/tonumber(target),funded)
   end
   left(panel,"영구 보너스",24,240,140,32,17,white)
   button("등급표  ›",344,238,112,34,"2D405A","CFDEFF",function()page("tiers")end)
@@ -154,7 +170,7 @@ draw=function()
   end
   label(panel,nextRank and (nextRank[1].."회 달성 시  ·  "..nextRank[2]) or "최고 등급 달성",20,368,440,30,16,nextRank and nextRank[3] or gold)
   label(panel,msg~="" and msg or (cap and "30 / 30" or "펫과 도감 유지  ·  부지, 재화, 장비, 강화 초기화"),16,398,448,38,15,msg~="" and gold or sub).TextWrapped=true
-  local cta=button(cap and "완료" or ready and "환생 조건 확인하기" or num(goal-d).." 스터드 더 굴착하세요",20,444,440,56,(ready or cap) and "FFFFFF" or "293952",(ready or cap) and "112533" or "CDDCF1",function()
+  local cta=button(cap and "완료" or ready and "환생 조건 확인하기" or d<goal and num(goal-d).." 스터드 더 굴착하세요" or cash.format(cash.sub(target,earned)).." 코인 더 획득하세요",20,444,440,56,(ready or cap) and "FFFFFF" or "293952",(ready or cap) and "112533" or "CDDCF1",function()
    if cap then close() elseif ready then expected=n page("confirm") end
   end)
   if ready or cap then Instance.new("UIGradient",cta).Color=ColorSequence.new(hex("57DECB"),hex("ABF4CD")) end
@@ -164,7 +180,7 @@ root:GetAttributeChangedSignal("OpenRebirth"):Connect(function()
  gui.Enabled=root:GetAttribute("OpenRebirth")==true
  if gui.Enabled then fit() page("home") end
 end)
-for _,key in {"BestDigDepth","RebirthCount"} do
+for _,key in {"BestDigDepth","RebirthCount","RunCoins"} do
  p:GetAttributeChangedSignal(key):Connect(function()
   if gui.Enabled and mode=="home" and not gui:GetAttribute("Refreshing") then
    gui:SetAttribute("Refreshing",true)
