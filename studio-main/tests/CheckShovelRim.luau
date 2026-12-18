@@ -47,6 +47,7 @@ function terrain:WriteVoxelChannels(region,_,cells)
  for p,v in points do
   local q=(p-origin)/4+V(.5,.5,.5)
   v[1]=math.round(cells.SolidOccupancy[q.X][q.Y][q.Z]*255)
+  v[3]=cells.LiquidOccupancy[q.X][q.Y][q.Z]
  end
 end
 ]==]..body..[==[
@@ -81,7 +82,7 @@ assert(paid==255 and not mine.wear[p])
 block=false
 local cases=0
 for id,tool in tools.tools do
- if tool.row~=2 and tool.row~=3 then continue end
+ if tool.row~=2 and tool.row~=3 and tool.row~=4 then continue end
  for slot,key in {"Terrain_Soil","Terrain_Stone"} do
   local radius=if slot==1 then tool.soil else tool.rock
   hit.Position=p+V(radius+.6,1.8,0)
@@ -106,7 +107,7 @@ assert(cases>0)
 -- Contact at a four-cell seam observed on a sloping Studio terrain surface.
 hit.Position=V(0,-15.985467,0)
 hit.Normal=V(-.3090467,.6749035,-.6700712)
-for _,id in {"Pick","Drill"} do
+for _,id in {"Pick","Drill","Pulse"} do
  points={} paid=0 mine.wear={}
  cell(V(2,-18,-2),74)
  cell(V(-2,-14,2),62)
@@ -117,6 +118,28 @@ for _,id in {"Pick","Drill"} do
  end
  assert(paid==74 and points[V(-2,-14,2)][1]==62,id.." slope contact")
 end
-return "PASS: shovel and "..cases.." pick/drill material cases, range, payout, priority, full bag"
+-- Railgun suction uses liquid occupancy, not the rounded solid rim cap.
+local liquids=0
+for id,tool in tools.tools do
+ if tool.row~=4 then continue end
+ for _,depth in {502,13002} do
+  local key=if depth<scale.LavaEnd then "Terrain_Lava" else "Terrain_Liquid"
+  local point=V(2,-depth,2)
+  points={[point]={0,0,140/255}} paid=0 mine.wear={}
+  hit.Normal=Vector3.yAxis
+  hit.Position=point+hit.Normal*1.8
+  hit.Material=Enum.Material.Water
+  local function fire() excavate(mine,hit,user,tool,false,nil,1) end
+  local count=math.ceil(140*tools.hits(tool,key,depth,1)/255)
+  for i=1,count-1 do fire() end
+  assert(paid==0,id.." liquid cleared too soon")
+  fire()
+  assert(paid==140 and points[point][3]==0 and not mine.wear[point],id.." stuck on "..key)
+  fire()
+  assert(paid==140,id.." duplicated liquid")
+  liquids+=1
+ end
+end
+return "PASS: shovel, "..cases.." solid cases, "..liquids.." liquid cases, range, payout, priority, full bag"
 ]==]))
 return run()

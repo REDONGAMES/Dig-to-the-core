@@ -428,7 +428,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local limit=manual and tools.cutLimit(spec)
     local footprint=shovel and tools.shovelRadius(spec,hit.Material,scale.Palette.Soil.material)
 
-    -- A previous rounded cut can leave every visible voxel at its rim cap.
+    -- All handheld tools can stall on a rounded solid rim. Liquid suction is separate.
     -- Retry just the nearest such voxel if this swing could not damage anything.
     local rimX,rimY,rimZ,rimDistance
     local function cutPlane(x,plane,finishRim)
@@ -466,7 +466,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                             if limit and distance>limit and not finishRim then
                                 -- On steep corners the inward centre can miss the very cell
                                 -- touched by the ray. Only consider a partial cell on that face.
-                                if (spec.row==2 or spec.row==3) and before>0 and before<full then
+                                if before>0 and before<full then
                                     local contact=point-pos
                                     local d=contact.Magnitude
                                     if d<=limit and math.max(math.abs(contact.X),math.abs(contact.Y),math.abs(contact.Z))<=2.02
@@ -491,7 +491,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                             -- Never refill a previously damaged cell or pay twice for its rim.
                             ticks=before-math.round(full*(1-weight))
                             if ticks<=0 then
-                                if (shovel or spec.row==2 or spec.row==3) and before>0 and before<full then
+                                if before>0 and before<full then
                                     local d=(point-pos).Magnitude
                                     if d<=radius+2 and (not rimDistance or d<rimDistance) then
                                         rimX,rimY,rimZ,rimDistance=x,y,z,d
