@@ -216,6 +216,7 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
  if anchor then
   local p=Instance.new("ProximityPrompt")
   p.Name="UpgradeTree"
+  p.Style=Enum.ProximityPromptStyle.Custom
   p.ObjectText="업그레이드 상점"
   p.ActionText="능력 강화"
   p.KeyboardKeyCode=Enum.KeyCode.E
@@ -235,6 +236,7 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
  if bench then
   local prompt=Instance.new("ProximityPrompt")
   prompt.Name="ToolWorkshop"
+  prompt.Style=Enum.ProximityPromptStyle.Custom
   prompt.ObjectText="도구 상인"
   prompt.ActionText="강화 · 도구 구매"
   prompt.KeyboardKeyCode=Enum.KeyCode.E
@@ -257,6 +259,7 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
  if root then
   local prompt=Instance.new("ProximityPrompt")
   prompt.Name="AppraiseResources"
+  prompt.Style=Enum.ProximityPromptStyle.Custom
   prompt.ObjectText="광물 감정사"
   prompt.ActionText="자원 판매"
   prompt.KeyboardKeyCode=Enum.KeyCode.E

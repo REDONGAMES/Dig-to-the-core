@@ -386,6 +386,7 @@ for j=3,9 do
  local base=panel(dock,dim(41+70*(j-3),31),dim(51,50),dark,1);base.AnchorPoint=half
  local b=round(mk('TextButton',base,{BackgroundColor3=white,Text='',Size=scale(1,1),AutoButtonColor=false}),14,color:Lerp(white,.54),1.7)
  mk('UIGradient',b,{Color=ColorSequence.new(color:Lerp(white,.67),color:Lerp(ink,.3)),Rotation=90})
+ if j==9 then b.Name='OpenSettings' end
  icon(b,j,dim(0,0),51)
  local sc=mk('UIScale',base);local tip=round(panel(base,dim(-19,-36),dim(90,27),ink,.04),9)
  tip.Visible=mobile
@@ -398,7 +399,12 @@ end
 local active,frame,near,seen,rooms=nil,nil,nil,nil,{}
 local mode,dest=1,false
 local partyPage,partyTarget='list',nil
-local opts={true,true,true,true}
+local lobbySettings=require(script.Parent:WaitForChild("DTCMineSettings"))
+local function applyAmbient()
+ spray.Volume=.5*(game.SoundService:GetAttribute("MineGainAmbient") or 1)
+end
+game.SoundService:GetAttributeChangedSignal("MineGainAmbient"):Connect(applyAmbient)
+applyAmbient()
 local club,award=false,0
 local equipped={}
 local function titleText()
@@ -874,7 +880,8 @@ open=function(key,refresh)
  end
  close();active=key
  script:SetAttribute("SfxView",key)
- local side=key=='Settings' or key=='Inventory' or key=='Pets' or key=='Titles'
+ if key=='Settings' then frame=lobbySettings.mount(gui,wallet,close) return end
+ local side=key=='Inventory' or key=='Pets' or key=='Titles'
  local pos=side and UDim2.new(1,-241,.46,0) or scale(.5,.46)
  frame=round(panel(view,pos,dim(436,396),dark,.018),23,gold,2)
  frame.AnchorPoint=half;frame.ZIndex=6
@@ -885,30 +892,7 @@ open=function(key,refresh)
  local header=text(frame,key=='Party' and '파티 관리' or names[key],dim(24,10),dim(311,48),24,white);header.TextXAlignment=Enum.TextXAlignment.Left
  button(frame,'×',373,14,40,36,close,blue)
  panel(frame,dim(23,64),dim(390,2),gold,.66)
- if key=='Settings' then
-  for j,s in ipairs({bg,spray}) do
-   local function change(d) s.Volume=math.clamp(s.Volume+d,0,1);open(key,true) end
-   local y=78+46*(j-1)
-   text(frame,(j==1 and '배경 음악' or '환경음')..'     '..math.round(s.Volume*100)..'%',dim(23,y),dim(206,38),16)
-   button(frame,'−',285,y,55,36,function() change(-.1) end);button(frame,'+',354,y,55,36,function() change(.1) end)
-  end
-  for i,title in ipairs({'내 펫','다른 사람의 펫','내 오라','내 장비'}) do
-   local y=168+46*(i-1)
-   text(frame,title,dim(23,y),dim(184,40),16,light)
-   button(frame,opts[i] and '표시' or '숨김',279,y,130,37,function()
-    opts[i]=not opts[i];open(key,true)
-    for _,owner in P:GetPlayers() do
-     if owner.Character then for _,obj in owner.Character:GetDescendants() do
-      if obj:IsA('BasePart') then
-       local isPet=obj:FindFirstAncestor('Pet')
-       if isPet then obj.LocalTransparencyModifier=opts[owner==pl and 1 or 2] and 0 or 1
-       elseif owner==pl and obj:FindFirstAncestorOfClass('Tool') then obj.LocalTransparencyModifier=opts[4] and 0 or 1 end
-      elseif owner==pl and obj:FindFirstAncestor('Aura') and (obj:IsA('ParticleEmitter') or obj:IsA('Trail')) then obj.Enabled=opts[3] end
-     end end
-    end
-   end,opts[i] and teal or blue)
-  end
- elseif key=='Party' then
+ if key=='Party' then
   frame.Name="PartyPanel"
   local mine,target
   for _,r in rooms do
