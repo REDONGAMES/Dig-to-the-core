@@ -211,7 +211,7 @@ local spray=music('Spray',.5,marker(V(-130,5,106)))
  spray:GetPropertyChangedSignal("Volume"):Connect(mixSpray)
  script:GetAttributeChangedSignal("SfxEnabled"):Connect(mixSpray)
  mixSpray()
-local names={Quick='빠른 입장',Party='파티 입장',Browse='서버 선택',Clears='클리어',Rebirth='환생',Wealth='보유 자산',Support='후원 금액',Playtime='플레이 시간',Shop='장비 쇼룸',Daily='출석 보상',Club='커뮤니티',Fountain='황금 분수',Hall='명예의 전당'}
+local names={Quick='빠른 입장',Party='파티 입장',Browse='서버 선택',Clears='클리어',Rebirth='환생',Wealth='보유 자산',Support='후원 금액',Playtime='플레이 시간',Shop='장비 상점',Daily='출석 보상',Club='커뮤니티',Fountain='황금 분수',Hall='명예의 전당'}
 local entries={Quick=V(0,1,-129),Party=V(99,1,-104),Browse=V(-99,1,-104),Shop=V(99.35,3,0),Daily=workspace.Aurum.Rewards.Calendar:GetAttribute("DailyEntry"),Club=workspace.Aurum.Rewards.Vault:GetAttribute("ClubEntry"),Fountain=V(-91,4.415,0),Hall=V(-113,2,0)}
 local terminals={Quick=true,Party=true,Browse=true}
 local function tag(obj,title,c,w,h,d)
@@ -310,7 +310,7 @@ for _,p in world.Signs:GetChildren() do
  end
 end
 for n,pos in pairs(entries) do
- if not terminals[n] then tag(marker((n=="Club" and V(-entries.Daily.X,entries.Daily.Y,entries.Daily.Z) or pos)+V(0,n=='Hall' and 29 or n=='Shop' and 17 or 21,0)),names[n],gold,14,3.28,94) end
+ if not terminals[n] then tag(marker((n=="Club" and V(-entries.Daily.X,entries.Daily.Y,entries.Daily.Z) or pos)+V(n=='Shop' and -24.8 or 0,n=='Hall' and 29 or n=='Shop' and 25 or 21,0)),names[n],gold,14,3.28,94) end
 end
 local busy=false
 local function avatar(p,c)
@@ -1018,8 +1018,18 @@ open=function(key,refresh)
   totalLabel=row("내 누적 후원 불러오는 중",313,gold,15)
   syncSupport()
   row(studio and "테스트 기록은 저장되지 않아요" or "일회성 후원  ·  게임 재화 지급 없음",347,light,13)
- elseif key=='Shop' or key=='Inventory' then
-  row(key=='Shop' and '프리미엄 전시 컬렉션' or '로비 장비 미리보기',78,gold)
+ elseif key=='Shop' then
+  local pane=round(panel(frame,dim(20,82),dim(396,204),hex("183448")),16,hex("456378"),1)
+  local seal=round(panel(pane,dim(164,16),dim(68,68),hex("102537")),34,gold,2)
+  local shackle=round(panel(seal,dim(23,14),dim(22,25),gold),11)
+  round(panel(shackle,dim(4,4),dim(14,19),hex("102537")),7)
+  round(panel(seal,dim(17,31),dim(34,24),gold),5)
+  round(panel(seal,dim(31,38),dim(6,11),ink),3)
+  text(pane,"장비 상품 준비 중",dim(0,94),dim(396,34),23,white)
+  text(pane,"로벅스로 구매할 수 있는 장비를 준비하고 있어요.",dim(12,135),dim(372,44),15,light)
+  local locked=round(mk("TextButton",frame,{Name="PurchaseUnavailable",Text="구매 불가",Font=Enum.Font.BuilderSansBold,TextSize=18,TextColor3=light,BackgroundColor3=hex("33495B"),AutoButtonColor=false,Active=false,Interactable=false,Selectable=false,Position=dim(20,303),Size=dim(396,58)}),13)
+ elseif key=='Inventory' then
+  row('로비 장비 미리보기',78,gold)
   for _,v in world.Boutique:GetChildren() do
    if v.Name~='Display' or not v.PrimaryPart then continue end
    local idx=v:GetAttribute('ExhibitSlot')
@@ -1033,6 +1043,7 @@ open=function(key,refresh)
    for _,part in v:GetChildren() do
     if part:IsA('MeshPart') then
      local copy=part:Clone()
+     copy.Transparency=0
      copy.CFrame=rot(.09,.27,.08)*center:ToObjectSpace(part.CFrame)
      copy.Parent=vp
     end
