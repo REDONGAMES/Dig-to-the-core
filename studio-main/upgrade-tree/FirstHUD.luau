@@ -692,7 +692,7 @@ local function depthGauge()
  local prog=btn(stack,"Progress",0,54,154,49,function()show("진행도")end)
  rect(prog,0,0,154,47,"101D27",8)
  rect(prog,3,3,148,41,"243541",6)
- text(prog,"최대 굴착",8,4,62,24,13,"D9E4EA")
+ text(prog,"현재 깊이",8,4,62,24,13,"D9E4EA")
  percentText=text(prog,"0%",70,3,76,26,17,"FFCF62")
  rect(prog,12,31,130,7,"0C1822",2)
  progressFill=rect(prog,12,31,1,7,"FFC34C",2)
@@ -1461,17 +1461,23 @@ local function popup()
  rect(a,3,51,420,4,DARK)
  local accent=modal=="펫 효과" and "C7A2FF" or (modal=="진행도" or modal=="깊이") and CYAN or GOLD
  rect(a,174,51,78,3,accent,2)
- local names={["상점"]="Robux 상점",["유물"]="유물 수첩",["진행도"]="굴착 진행도",["로비"]="로비 이동"}
+ local names={["상점"]="Robux 상점",["유물"]="유물 수첩",["진행도"]="굴착 진행도",["깊이"]="굴착 진행도",["로비"]="로비 이동"}
  local title=text(a,names[modal] or modal,61,7,302,40,20)
  title.TextXAlignment=Enum.TextXAlignment.Center
  local close=btn(a,"Close",371,5,44,44,function()show(nil)end)
  for _,r in ipairs({45,-45}) do rect(close,12,20,20,4,WHITE,2,r) end
 
  do
-  local percent=math.clamp(best/total,0,1)
-  local globe=rect(a,23,76,154,154)
-  for _,v in ipairs({{154,DARK},{148,"BF8F49"},{140,DARK},{128,"438C92"},{114,"9B573B"},{100,"D0522C"},{79,"FC742A"},{53,"FFB936"},{31,"FFE078"},{14,"FFF4C2"}}) do
-   local n=(154-v[1])/2;dot(globe,n,n,v[1],v[2])
+  local percent=math.clamp(currentDepth/total,0,1)
+  local globe=rect(a,23,82,154,154)
+  dot(globe,0,0,154,DARK)
+  dot(globe,3,3,148,"BF8F49")
+  dot(globe,6,6,142,DARK)
+  local outer=0
+  for i,layer in ipairs(zones) do
+   local radius=62*(1-outer/total)
+   dot(globe,77-radius,77-radius,radius*2,layer[3])
+   outer=layer[1]
   end
   for i=0,11 do
    local r=i*math.pi/6
@@ -1484,13 +1490,16 @@ local function popup()
   local depth=text(a,"",184,99,219,44,29)
   rect(a,201,153,185,14,DARK,6)
   local fill=rect(a,204,156,1,8,CYAN,4)
-  local ratio=text(a,"",184,172,219,27,15,CYAN)
-  local remain=text(a,"",184,201,219,26,15)
+  local ratio=text(a,"",184,169,219,25,15,CYAN)
+  local remain=text(a,"",184,194,219,23,14)
+  local recordLabel=text(a,"",184,221,219,23,14,"FFCF62")
+  recordLabel.Name="PlotRecord"
   refreshCore=function(f)
    pin.Position=off(70,8+62*currentDepth/total)
    locationTitle.Text="현재 깊이  ·  "..zone(currentDepth)
    depth.Text=scaleDepth.format(currentDepth).." km"
-   ratio.Text="최대 진행도  "..percentText.Text
+   ratio.Text="현재 진행도  "..percentText.Text
+   recordLabel.Text="최대 굴착  "..scaleDepth.format(best).." km"
    fill.Visible=f>0;fill.Size=off(179*f,8)
    remain.Text=currentDepth>=total and "지구 중심 도착" or "중심까지 "..scaleDepth.format(total-currentDepth).." km"
   end
@@ -1526,15 +1535,15 @@ local function update()
   currentDepth=d
   best=record
   prev=record
-  local pct=math.clamp(best/total,0,1)
+  local pct=math.clamp(currentDepth/total,0,1)
   flag.Position=off(-80,-9+trackLength*currentDepth/total)
   progressFill.Size=off(130*pct,7);progressFill.Visible=pct>0
-  depthText.Name="CurrentKilometers" percentText.Name="BestPercent"
+  depthText.Name="CurrentKilometers" percentText.Name="CurrentPercent"
   depthText.Text=scaleDepth.format(currentDepth)
   layerText.Text=zone(currentDepth).." · km"
   depthText.TextSize=#depthText.Text>=7 and 12 or #depthText.Text>=6 and 14 or 17
   if #depthText.Text>=8 then depthText.TextSize=11 end
-  percentText.Text=pct==0 and "0%" or pct>=1 and "100%" or pct<.0001 and "<0.01%" or string.format("%.2f%%",math.min(9999,math.round(best*10000/total))/100)
+  percentText.Text=pct==0 and "0%" or pct>=1 and "100%" or pct<.0001 and "<0.01%" or string.format("%.2f%%",math.min(9999,math.round(currentDepth*10000/total))/100)
   if refreshCore then refreshCore(pct) end
  end
  local hum=me.Character and me.Character:FindFirstChildOfClass("Humanoid")
