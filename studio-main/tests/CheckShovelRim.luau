@@ -77,6 +77,46 @@ assert(paid==255 and points[p][1]==140 and points[stone][1]==0)
 block=true
 for i=1,10 do swing() end
 assert(paid==255 and not mine.wear[p])
-return "PASS: rim, exact payout, limited reach, stone resistance, normal cut priority, full bag"
+-- Put the candidate just inside each tier's rounded rim, with no other material in range.
+block=false
+local cases=0
+for id,tool in tools.tools do
+ if tool.row~=2 and tool.row~=3 then continue end
+ for slot,key in {"Terrain_Soil","Terrain_Stone"} do
+  local radius=if slot==1 then tool.soil else tool.rock
+  hit.Position=p+V(radius+.6,1.8,0)
+  points={} paid=0 mine.wear={}
+  cell(p,140,slot)
+  local function strike() excavate(mine,hit,user,tool,false,nil,1) end
+  local required=math.ceil(140*tools.hits(tool,key,6,1)/255)
+  for i=1,required-1 do strike() end
+  assert(paid==0,id.." cleared too soon")
+  strike()
+  assert(paid==140 and points[p][1]==0 and not mine.wear[p],id.." stuck on "..key)
+  strike()
+  assert(paid==140,id.." paid twice")
+  cell(p,140,slot)
+  hit.Position=p+V(radius+3,1.8,0)
+  strike()
+  assert(not mine.wear[p] and paid==140,id.." reached outside its footprint")
+  cases+=1
+ end
+end
+assert(cases>0)
+-- Contact at a four-cell seam observed on a sloping Studio terrain surface.
+hit.Position=V(0,-15.985467,0)
+hit.Normal=V(-.3090467,.6749035,-.6700712)
+for _,id in {"Pick","Drill"} do
+ points={} paid=0 mine.wear={}
+ cell(V(2,-18,-2),74)
+ cell(V(-2,-14,2),62)
+ local tool=tools.tools[id]
+ for i=1,tools.hits(tool,"Terrain_Soil",18,1) do
+  excavate(mine,hit,user,tool,false,nil,1)
+  if paid>0 then break end
+ end
+ assert(paid==74 and points[V(-2,-14,2)][1]==62,id.." slope contact")
+end
+return "PASS: shovel and "..cases.." pick/drill material cases, range, payout, priority, full bag"
 ]==]))
 return run()

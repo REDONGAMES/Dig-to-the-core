@@ -463,7 +463,19 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                         if ticks==0 then continue end
                     elseif not whole then
                         if not liquid then
-                            if limit and distance>limit then continue end
+                            if limit and distance>limit and not finishRim then
+                                -- On steep corners the inward centre can miss the very cell
+                                -- touched by the ray. Only consider a partial cell on that face.
+                                if (spec.row==2 or spec.row==3) and before>0 and before<full then
+                                    local contact=point-pos
+                                    local d=contact.Magnitude
+                                    if d<=limit and math.max(math.abs(contact.X),math.abs(contact.Y),math.abs(contact.Z))<=2.02
+                                        and contact:Dot(hit.Normal)<0 and (not rimDistance or d<rimDistance) then
+                                        rimX,rimY,rimZ,rimDistance=x,y,z,d
+                                    end
+                                end
+                                continue
+                            end
                             if shovel and math.abs(offset:Dot(hit.Normal))>3.5 then continue end
                         end
                         local weight=if liquid then math.clamp((radius+2-distance)/4,0,1)
@@ -472,14 +484,14 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                         if distance<=math.min(radius,math.sqrt(12)) or (not liquid and radius>0
                             and offset.X>-2 and offset.X<=2 and offset.Y>-2 and offset.Y<=2
                             and offset.Z>-2 and offset.Z<=2) then weight=1 end
+                        -- A stalled swing treats the single selected fragment as the target.
+                        if finishRim then weight=1 end
                         if weight<=0 then continue end
                         if not liquid and weight<1 then
                             -- Never refill a previously damaged cell or pay twice for its rim.
                             ticks=before-math.round(full*(1-weight))
-                            if finishRim then
-                                ticks=before
-                            elseif ticks<=0 then
-                                if shovel and before>0 and before<full then
+                            if ticks<=0 then
+                                if (shovel or spec.row==2 or spec.row==3) and before>0 and before<full then
                                     local d=(point-pos).Magnitude
                                     if d<=radius+2 and (not rimDistance or d<rimDistance) then
                                         rimX,rimY,rimZ,rimDistance=x,y,z,d
