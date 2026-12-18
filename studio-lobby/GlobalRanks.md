@@ -16,3 +16,7 @@
 - 채굴장 요약은 DTC_Mine_HUD16_v1의 GlobalTop_v1, 로비는 DTC_LobbyRank_v1의 GlobalTop_v1과 time_사용자ID에 기록한다. 전체 기록을 일괄 조회하지 않는다. 기존 플레이어는 도입 후 접속하고 기록이 반영된 뒤부터 순위에 들어간다.
 - 채굴장 요약 저장은 약 40~50초, 로비 저장 및 조회는 약 60~70초 주기다. 서버 간 갱신에는 여러 주기가 걸릴 수 있다. 로비 체류 시간은 도입 후부터 집계한다.
 - Studio 순위는 메모리에서만 테스트한다. 실제 결제와 실서비스 저장소는 건드리지 않는다. 배포 후 별도 서버 두 곳에서 순위 전파와 재접속, 직접 종료 시 HTTP 반영을 확인한다.
+
+## 부문별 1위 아바타
+
+로비의 ServerScriptService에 RankChampionAvatars.server.luau를 Script로 설치한다. GlobalRankPublisher가 제공하는 GlobalRankings의 첫 번째 기록을 사용하며 Workspace.Aurum.Records.Champions14가 필요하다. 순위가 비어 있으면 이름표에 ‘아직 기록 없음’을 표시한다.
