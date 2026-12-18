@@ -428,9 +428,14 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local limit=manual and tools.cutLimit(spec)
     local footprint=shovel and tools.shovelRadius(spec,hit.Material,scale.Palette.Soil.material)
 
-    for x,plane in ipairs(occupancy) do
+    -- A previous rounded cut can leave every visible voxel at its rim cap.
+    -- Retry just the nearest such voxel if this swing could not damage anything.
+    local rimX,rimY,rimZ,rimDistance
+    local function cutPlane(x,plane,finishRim)
         for y,row in ipairs(plane) do
+            if finishRim and y~=rimY then continue end
             for z,amount in ipairs(row) do
+                if finishRim and z~=rimZ then continue end
                 local liquid=cells.LiquidOccupancy[x][y][z]>0
                 local old=liquid and cells.LiquidOccupancy[x][y][z] or amount
                 local point = origin+V(x-.5,y-.5,z-.5)*4
@@ -471,7 +476,17 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                         if not liquid and weight<1 then
                             -- Never refill a previously damaged cell or pay twice for its rim.
                             ticks=before-math.round(full*(1-weight))
-                            if ticks<=0 then continue end
+                            if finishRim then
+                                ticks=before
+                            elseif ticks<=0 then
+                                if shovel and before>0 and before<full then
+                                    local d=(point-pos).Magnitude
+                                    if d<=radius+2 and (not rimDistance or d<rimDistance) then
+                                        rimX,rimY,rimZ,rimDistance=x,y,z,d
+                                    end
+                                end
+                                continue
+                            end
                         end
                         -- Each voxel has an independent three-second window shared by all miners.
                         local strength=bonus.power*(if liquid then bonus.liquid else 1)
@@ -524,6 +539,10 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                 end
             end
         end
+    end
+    for x,plane in ipairs(occupancy) do cutPlane(x,plane,false) end
+    if rimX and nearest==math.huge then
+        cutPlane(rimX,occupancy[rimX],true)
     end
     if volume>0 then
         terrain:WriteVoxelChannels(region,4,{SolidMaterialIndex=cells.SolidMaterialIndex,
