@@ -22,6 +22,16 @@ do
     bg.Parent = game:GetService("SoundService")
     -- Keep the same Sound so the lobby volume and teleport tweens survive transitions.
     task.spawn(function()
+        -- Wait for the startup overlay, including its final fade, before any track or fallback.
+        local pg = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local startup = game:GetService("ReplicatedFirst"):FindFirstChild("DTCStartup")
+        local overlay = pg:FindFirstChild("DTCStartup")
+        if not overlay and startup and startup.Enabled then
+            overlay = pg:WaitForChild("DTCStartup", 2)
+        end
+        while overlay and overlay.Parent == pg do
+            overlay.AncestryChanged:Wait()
+        end
         local function play(id, index)
             bg:Stop()
             bg.Looped = false

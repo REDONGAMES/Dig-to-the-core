@@ -206,7 +206,7 @@ local function fade(mask,from,to,duration,audio)
         time += step:Wait()
         local a = (1-math.cos(math.pi*math.min(time/duration,1)))/2
         mask.BackgroundTransparency = from+(to-from)*a
-        if audio then audio.Volume = .45*(1-a) end
+        if audio then audio(1-a) end
     until time>=duration
 end
 local function start()
@@ -256,14 +256,32 @@ local function start()
     drill.Volume = 0
     drill.Looped = true
     drill.SoundId = script:GetAttribute("DrillAudioId") or "rbxasset://sounds/DTCBoot/DTCDrill.ogg"
+    drill.PlaybackSpeed = .8
+    local filter = Instance.new("EqualizerSoundEffect")
+    filter.HighGain = -22
+    filter.MidGain = -8
+    filter.Parent = drill
     drill.Parent = gui
+    local music = Instance.new("Sound")
+    music.Name = "LoadingMusic"
+    music.Volume = 0
+    music.Looped = true
+    music.PlaybackSpeed = .94
+    music.SoundId = script:GetAttribute("LoadingMusicId") or (game:GetService("RunService"):IsStudio()
+        and "rbxasset://sounds/DTCFlow/19_Soft_Ascent_Clear.ogg" or "rbxassetid://126287597408414")
+    music.Parent = gui
+    music:Play()
+    local function mixLoading(level)
+        music.Volume = .155 * level
+        drill.Volume = .035 * level
+    end
     if game:GetService("RunService"):IsStudio() or script:GetAttribute("DrillAudioId") then drill:Play() end
     local elapsed,p = 0,0
     while p<1 do
         local dt = step:Wait()
         elapsed += dt
         local ready = game:IsLoaded() and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-        drill.Volume = .45*math.min(1,elapsed/.45)
+        mixLoading(.5-.5*math.cos(math.pi*math.min(1,elapsed/1.5)))
         if elapsed>25 and not ready then break end
         local target = ready and 1 or .94
         p = math.min(target,p+dt/7.3)
@@ -281,7 +299,8 @@ local function start()
     blackout.BackgroundColor3 = Color3.new(0,0,0)
     blackout.ZIndex = 100
     gui:SetAttribute("Phase","FadeOut")
-    fade(blackout,1,0,1.15,drill)
+    fade(blackout,1,0,1.15,mixLoading)
+    music:Stop()
     drill:Stop()
     cover.Visible = false
     task.wait(.32)
