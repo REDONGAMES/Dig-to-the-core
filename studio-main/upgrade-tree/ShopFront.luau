@@ -201,6 +201,38 @@ local function result(panel,W,H,str,ok)
  game.Debris:AddItem(f,2.1)
 end
 local api={}
+-- Grade keys can name a different material where neighbouring strata overlap.
+local surfaceBands=require(storage:WaitForChild("MineSimple14"))
+local function groundImage(key)
+ if key=="Terrain_Lava" or key:match("^Melt%d+$") then return "rbxassetid://73926253540505","Lava" end
+ local depth,suffix=key:match("^Grade(%d+)(%a*)$")
+ depth=tonumber(depth) or 0
+ local kind=key:match("^Terrain_(%a+)$") or (suffix~="" and suffix)
+ local selected
+ for _,band in surfaceBands do
+  if not kind or band.kind==kind then
+   if not selected or band.top<=depth then selected=band end
+  end
+ end
+ return selected.image,selected.kind
+end
+function api.terrainIcon(cell,item)
+ local image,kind=groundImage(item.key)
+ local frame=box(cell,7,3,48,46)
+ frame.Name="TerrainIcon"
+ local liquid=kind=="Liquid" or kind=="Lava"
+ local function sample(x,y,w,h,angle,tint)
+  local thumb=new("ImageLabel",frame,{Name=kind,BackgroundColor3=C(item.hex),BorderSizePixel=0,
+   Image=image,ScaleType=Enum.ScaleType.Crop,ImageColor3=C(tint),Rotation=angle,
+   Position=UDim2.fromScale(x/48,y/46),Size=UDim2.fromScale(w/48,h/46)})
+  new("UICorner",thumb,{CornerRadius=UDim.new(if liquid then .5 else .24,0)})
+  new("UIStroke",thumb,{Color=C(navy),Transparency=.54,Thickness=1,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+ end
+ sample(7,5,34,34,-13,white)
+ sample(3,26,16,15,16,"CECBD2")
+ sample(29,24,16,17,21,"EFECEF")
+ return frame
+end
 function api.close(panel,finish)
  if not panel or not panel.Parent then finish() return end
  tween(panel.UIScale,.12,{Scale=panel.UIScale.Scale*.84})
@@ -460,13 +492,10 @@ function api.render(d)
    if qty>0 then
     local row=box(list,0,count*62,W-43,62,count%2==0 and white or "E8F7F3")
     row.Name=item.key
-    if item.terrain and count<9 then
-     local v=viewport(row,3,1,60,60)
-     v.CurrentCamera.CFrame=CFrame.lookAt(V(4,3,8),Vector3.zero)
-     for i=1,3 do
-      local a=new("Part",v,{Anchored=true,Size=i==1 and V(1.8,1.48,1.5) or V(.76,.67,.81),CFrame=F(i==1 and 0 or (i==2 and -.75 or .73),i==1 and 0 or -.44,i==1 and 0 or .56)*CFrame.Angles(.08,i*.23,.11*i),Color=C(item.hex)})
-      if i==1 then a.Size=V(1.76,1.74,1.77) end
-     end
+    if item.terrain then
+     local icon=api.terrainIcon(row,item)
+     icon.Position=U(7,5)
+     icon.Size=U(54,52)
     else d.ore(row,item) end
     local name,depth=item.label:match("^(.-)%s*·%s*(.+)$")
     label(row,name or item.label,69,4,x1-77,31,19,ink,true)
