@@ -638,7 +638,8 @@ function api.render(d)
   badge(a,lv.."단계",ix,iy+8,83,"1E6994")
   label(a,family.." "..({Iron="철",Gold="금",Diamond="다이아"})[metal].." 시추기",ix+95,iy,iw-97,42,27,ink,true)
   stat(1,"range","굴착 폭",spec.width.."스터드",nextRig and nextRig.width.."스터드")
-  stat(2,"clock","4스터드당",spec.stepTime.."초",nextRig and nextRig.stepTime.."초")
+  local function speed(r) return string.format("%.2f",4/r.stepTime):gsub("%.?0+$","").."스터드/초" end
+  stat(2,"clock","굴착 속도",speed(spec),nextRig and speed(nextRig))
   stat(3,"rig","최대 깊이",spec.maxDepth.."스터드",nextRig and nextRig.maxDepth.."스터드")
   stat(4,"rig","시추 깊이",(rig and rig:GetAttribute("RigDepth") or 0).."스터드").Name="RigDepthLabel"
   if d.owner and nextRig then

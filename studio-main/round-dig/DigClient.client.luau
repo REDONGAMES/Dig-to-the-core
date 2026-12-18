@@ -350,8 +350,10 @@ local function animateRig(plot)
         if arc then arc.Enabled=moving or (depth~=nil and goal>depth) end
         if not moving and goal==depth then continue end
         if depth==nil or goal<depth or goal-depth>4.01 then depth=goal end
-        depth=math.min(goal,depth+dt*4/(rig:GetAttribute("StepTime") or 2))
-        if moving or depth<goal then angle=(angle+dt*5.5)%(2*math.pi) end
+        local stepFraction=dt/(rig:GetAttribute("StepTime") or 2)
+        -- Keep the same number of turns per four-stud cut at every tier.
+        angle=(angle+11*(if moving then stepFraction else math.min(stepFraction,(goal-depth)/4)))%(2*math.pi)
+        depth=math.min(goal,depth+4*stepFraction)
         draw(depth)
     end
 end
