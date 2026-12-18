@@ -94,6 +94,8 @@ local hum=Instance.new("Humanoid",model)
 local beam=helmet.Lens.Emitter.Headlamp
 assert(not beam.Enabled)
 local pos=helmet.Lens.Emitter.Position
+local head=Instance.new("Part",model)
+head.Name="Head"
 local me={Character=model,Site="PlotB",DTCDepth=35,LampPercent=1,GetAttribute=function(self,k) return self[k] end}
 local light=game.StarterPlayer.StarterPlayerScripts.MineHelmetLight.Source
 local a=assert(light:find("local function helmet",1,true))
@@ -102,6 +104,13 @@ local update=assert(loadstring("local me=... "..light:sub(a,b-1).."return helmet
 update(me)
 assert(beam.Enabled and helmet.Lens.Material==Enum.Material.Neon)
 assert((helmet.Lens.Emitter.Position-pos).Magnitude<.0001)
+for _,yaw in {0,1.4,math.pi,-1.8} do
+ head.CFrame=CFrame.fromOrientation(.25,yaw,.1)
+ update(me)
+ assert(beam.Face==Enum.NormalId.Front)
+ assert(helmet.Lens.Emitter.WorldCFrame.LookVector:Dot(head.CFrame.LookVector)>.99999)
+ assert((helmet.Lens.Emitter.Position-pos).Magnitude<.0001)
+end
 me.LampPercent=0 update(me)
 assert(not beam.Enabled and helmet.Lens.Material==Enum.Material.SmoothPlastic)
 me.InfiniteBattery=true update(me) assert(beam.Enabled)

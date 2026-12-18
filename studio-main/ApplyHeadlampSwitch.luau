@@ -80,6 +80,21 @@ patch(scripts.FirstHUD,{
    local tone=infinite and "84ECFF"]=]},
  {'{"LampPercent","InfiniteBattery","DTCDepth"}','{"LampPercent","InfiniteBattery","DTCDepth","LampOff"}'}
 })
+-- Aim the local cone along the avatar's animated head, independent of camera orbit.
+local light=scripts.MineHelmetLight
+local src=edits[light] or light.Source
+local first=src:find(" if enabled and workspace.CurrentCamera then",1,true)
+if first then
+ local last=assert(src:find("\n end\nend\nlocal elapsed",first,true))
+ src=src:sub(1,first-1)..[=[ local head=enabled and ch:FindFirstChild("Head")
+ if head then
+  beam.Face=Enum.NormalId.Front
+  aim.CFrame=CFrame.new(aim.Position)*lens.CFrame.Rotation:Inverse()*head.CFrame.Rotation]=]..src:sub(last)
+ src=src:gsub("follows the player's aim","follows the character's face")
+ assert(loadstring(src))
+ edits[light]=src
+end
+assert(src:find("Inverse()*head.CFrame.Rotation",1,true))
 local count=0
 for target,source in edits do
  target.Source=source
