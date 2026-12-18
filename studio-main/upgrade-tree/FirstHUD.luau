@@ -1210,7 +1210,9 @@ local function workshopPanel()
   bag=function(parent,x,y) pouch(group(parent,x,y,.84),tier) end,
   tier=tier,moveTier=petLab.data.MoveTier,rangeTier=petLab.data.RangeTier,speedTier=petLab.data.SpeedTier,focusTier=petLab.data.FocusTier,rigOwner=petLab.data.RigOwner,ores=ores,used=usedSlots,paid=front.paid,coin=imageIds.Coin,gem=imageIds[currency[2][1]],
   confirm=confirmRig==myRigLevel,owner=owner,gems=gems,rig=rig,center=plot and plot.DigSite.Position,
-  level=owner and myRigLevel or (rig and rig:GetAttribute("RigLevel") or 1),
+  level=owner and (petLab.data.EquippedRig or myRigLevel) or (rig and rig:GetAttribute("RigLevel") or 1),
+  unlocked=myRigLevel,
+  equipRig=function(i) confirmRig=nil send("rigEquip",petLab.data.RigOwner,i) end,
   animate=front.animate,notice=front.notice,ok=front.ok,close=close,send=send,
   selectTab=change,selectRow=function(i) front.row=i change(2) end,
   upRig=function(lv)
@@ -1527,6 +1529,7 @@ local function update()
   local depthLabel=canvas:FindFirstChild("RigDepthLabel",true)
   local plot=workspace.Core52:FindFirstChild(me:GetAttribute("Site") or "")
   local rig=plot and plot:FindFirstChild("VerticalExcavator1")
+  if rig and depthLabel and rig:GetAttribute("RigLevel")==petLab.data.EquippedRig and depthLabel:GetAttribute("PreviewLevel")~=petLab.data.EquippedRig and rig:FindFirstChild("Assembly") then draw() return end
   if rig and depthLabel then depthLabel.Text=(rig:GetAttribute("RigDepth") or 0).."스터드" end
  end
  if not flag then return end

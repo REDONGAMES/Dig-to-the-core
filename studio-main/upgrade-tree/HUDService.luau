@@ -287,7 +287,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
   coolerQuote(pl)
   if api.Cooler(pl)>before then message="냉각기 강화 완료  ·  "..(before+1).."단계" end
   remote:FireClient(pl,"workshopResult",message or "냉각기 단계를 다시 확인해 주세요.")
- elseif op=="rigUpgrade" then
+ elseif op=="rigUpgrade" or op=="rigEquip" then
   local host=api.Host(pl)
   local site=workspace.Core52:FindFirstChild(pl:GetAttribute("Site") or "")
   if not currentCounter(pl,workshops[pl]) or not site or host.UserId~=id
@@ -296,7 +296,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
    remote:FireClient(pl,"workshopResult","현재 부지의 도구 상점을 다시 열어 주세요.")
    return
   end
-  local result=api.UpgradeRig(pl,expected)
+  local result=if op=="rigEquip" then api.EquipRig(pl,expected) else api.UpgradeRig(pl,expected)
   remote:FireClient(pl,"workshopResult",result or "시추기 단계가 바뀌었어요. 다시 확인해 주세요.")
  elseif op=="moveUpgrade" or op=="rangeUpgrade" or ((op=="speedUpgrade" or op=="focusUpgrade") and upgrades[pl]) then
   if not currentCounter(pl,upgrades[pl]) then return end

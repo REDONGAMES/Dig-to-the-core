@@ -158,6 +158,8 @@ local function sync(pl)
  d.PetOwner=(s.host or pl).UserId
  d.RigOwner=active and (s.host or pl).UserId
  d.RigLevel=active and active.home.RigLevel or 1
+ d.EquippedRig=active and active.home.EquippedRig or d.RigLevel
+ d.RigDepths=nil
  pl:SetAttribute("BagVisualTier",if api.IsMineAdmin(pl) then #shop.bags else d.Bag)
  pl:SetAttribute("HUD16State",H:JSONEncode(d))
 end
@@ -593,21 +595,43 @@ function api.GrantReturn(pl)
 end
 function api.RigLevel(pl)
  local d=get(api.Host(pl))
- return d and d.RigLevel or 1
+ return d and (d.EquippedRig or d.RigLevel) or 1
+end
+local function changeRig(d,mine,target)
+ local previous=d.EquippedRig or d.RigLevel or 1
+ local depths=d.RigDepths or {}
+ depths[tostring(previous)]=mine.rigDepth or 0
+ d.RigDepths=depths
+ d.EquippedRig=target
+ mine.rigDepth=depths[tostring(target)] or 0
+end
+local lastSwitch=setmetatable({},{__mode="k"})
+function api.EquipRig(pl,target)
+ local host=api.Host(pl)
+ local d=get(host)
+ local mine=api.Mine(host)
+ if closing or not get(pl) or not d or not mine or api.Host(host)~=host then return end
+ if not integer(target) or not shop.rigs[target] or target>(d.RigLevel or 1) then return "아직 획득하지 않은 단계예요." end
+ if target==api.RigLevel(host) then return "이미 장착한 단계예요." end
+ if os.clock()<(lastSwitch[host] or 0) then return "잠시 후 다시 선택해 주세요." end
+ lastSwitch[host]=os.clock()+.55
+ changeRig(d,mine,target)
+ syncSharedBalance(host)
+ return "시추기 "..target.."단계 장착 완료 · 시추기 옆에서 다시 시작하세요."
 end
 function api.UpgradeRig(pl,expected)
  local host=api.Host(pl)
  local d=get(host)
  local mine=api.Mine(host)
  if closing or not get(pl) or not d or not mine or api.Host(host)~=host then return end
- local level=api.RigLevel(host)
+ local level=d.RigLevel or 1
  local nextRig=shop.rigs[level+1]
  if expected~=level or not nextRig then return end
  local cost=nextRig.gemCost
  if d.Gems<cost then return "공동 보석이 "..(cost-d.Gems).."개 더 필요해요." end
  d.Gems-=cost
+ changeRig(d,mine,level+1)
  d.RigLevel=level+1
- mine.rigDepth=0
  syncSharedBalance(host)
  return "시추기 "..d.RigLevel.."단계 업그레이드 완료 · 시추기 옆에서 다시 시작하세요."
 end

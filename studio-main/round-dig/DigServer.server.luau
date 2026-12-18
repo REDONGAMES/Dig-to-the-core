@@ -375,6 +375,16 @@ local function roundWeight(delta,normal,radius)
     local radial=math.sqrt(delta:Dot(delta)+.42*axial*axial)
     return math.clamp(.5+(radius-radial)/4,0,1)
 end
+-- Signed distance inside the nominal width. Stable across retries and saves.
+local function boreMargin(x,z,y,h)
+    local ax,az=math.abs(x),math.abs(z)
+    local r=h*.58
+    local u,v=math.max(0,ax-h+r),math.max(0,az-h+r)
+    local edge=if u==0 or v==0 then h-math.max(ax,az) else r-math.sqrt(u*u+v*v)
+    local scale=math.max(6,h*.36)
+    local erosion=math.clamp(.38+math.noise(x/scale+.27,z/scale+.71,y/31)*.8+math.noise(x/6,z/6,y/12)*.28,0,1)
+    return edge-math.min(4.6,h*.14)*erosion
+end
 local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local take,commit,sell
     if rigRegion then
@@ -454,11 +464,9 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                     local pending=if previous and now<previous.expires then previous.amount else 0
                     local distance=offset.Magnitude
                     if rigRegion then
-                        -- Integrate the exact square over the voxel grid, including partial
-                        -- edge cells. A stopped rig can resume without paying twice.
-                        local dx=math.clamp(spec.half+2-math.abs(offset.X),0,4)
-                        local dz=math.clamp(spec.half+2-math.abs(offset.Z),0,4)
-                        local keep=math.round(full*(1-dx*dz/16))
+                        local margin=boreMargin(offset.X,offset.Z,point.Y,spec.half)
+                        local cover=math.clamp((margin+2)/4,0,1)
+                        local keep=math.round(full*(1-cover))
                         ticks=math.max(0,before-keep)
                         if ticks==0 then continue end
                     elseif not whole then
@@ -580,14 +588,16 @@ end
 -- The rig cuts one grid-aligned layer, using exactly the same inventory,
 -- archive, depth and deposit transaction as a manual excavation.
 -- Relics use the same oriented box for manual recovery and rig contact.
--- Quarter turns preserve the square cross section. Check the exact cut,
--- not the larger voxel-aligned read region.
+-- Test the closest point on the relic against the rounded cut.
 local function rigContact(m,x,z,half,d)
     for _,e in m.relics or {} do
         if e.collected then continue end
         local delta=e.box:PointToObjectSpace(V(x,-d-2,z)):Abs()
         if delta.Y<=e.half.Y+2 and delta.X<=e.half.X+half and delta.Z<=e.half.Z+half then
-            return e
+            local axis=V(x,-d-2,z)
+            local localPoint=e.box:PointToObjectSpace(axis)
+            local q=e.box:PointToWorldSpace(localPoint:Max(-e.half):Min(e.half))-axis
+            if boreMargin(q.X,q.Z,axis.Y,half)>=0 then return e end
         end
     end
 end

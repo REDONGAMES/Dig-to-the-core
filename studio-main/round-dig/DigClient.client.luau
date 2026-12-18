@@ -286,6 +286,9 @@ local function animateRig(plot)
         local drop=Vector3.yAxis*at
         head:PivotTo(mount-drop)
         bit.CFrame=(home-drop)*CFrame.Angles(0,angle,0)
+        if skin:GetAttribute("Fleet08") then
+            head:PivotTo((mount-drop)*CFrame.Angles(0,angle,0))
+        end
         local top=mount.Position+Vector3.yAxis*(chuck.Size.Y*.48)
         local count=math.ceil(at/segment)
         for i=#pipes,count+1,-1 do pipes[i]:Destroy() pipes[i]=nil end
@@ -865,11 +868,69 @@ do
         p.CFrame=CFrame.lookAt((a+b)*.5,b)
     end
     local active=0
+    local lastRim={}
+    local function rimBurst(axis,spec,kind,tier,camera)
+        local mouth=V(axis.X,0,axis.Z)
+        local radius=spec.width*.5
+        if (camera.CFrame.Position-mouth).Magnitude>105+radius then return end
+        local now=os.clock()
+        if now-(lastRim[mouth] or -1)<.23 then return end
+        lastRim[mouth]=now
+        local wet=kind=="Liquid" or kind=="Lava"
+        local tint=Color3.fromHex(scale.Palette[kind].hex)
+        local rng=Random.new()
+        local phase=rng:NextNumber(0,tau)
+        local folder=Instance.new("Folder")
+        folder.Name="BoreRimFX"
+        folder.Parent=camera
+        game.Debris:AddItem(folder,1.1)
+        local count=if tier>=5 then 3 else 2
+        for i=1,count do
+            local dir=radial(phase+i*tau/count)
+            local pos=mouth+dir*(radius*.95/math.max(.86,math.abs(dir.X),math.abs(dir.Z)))+up*.65
+            local root=piece(folder,"Ejecta",tint,false)
+            root.Transparency=1
+            root.Size=V(.1,.1,.1)
+            root.Position=pos
+            local dust=Instance.new("ParticleEmitter")
+            dust.Name=wet and "Vapour" or "Cuttings"
+            dust.Texture="rbxasset://textures/particles/smoke_main.dds"
+            dust.Rate=0
+            dust.Lifetime=NumberRange.new(.38,.82)
+            dust.Speed=NumberRange.new(4,9)
+            dust.SpreadAngle=Vector2.new(38,38)
+            dust.Acceleration=dir*6+up*3
+            dust.Color=ColorSequence.new(tint,tint:Lerp(Color3.new(1,1,1),.64))
+            dust.Transparency=NumberSequence.new(.43,1)
+            dust.Size=NumberSequence.new(.7,2+tier*.6)
+            dust.RotSpeed=NumberRange.new(-130,130)
+            dust.Parent=root
+            dust:Emit(6+tier)
+            for j=1,3 do
+                local chip=piece(folder,"Chipping",tint:Lerp(Color3.new(),rng:NextNumber(0,.36)),wet)
+                chip.Material=if wet then Enum.Material.Neon else Enum.Material.Slate
+                local size=rng:NextNumber(.12,.32)*(1+tier*.13)
+                chip.Size=V(size,size*.7,size*1.35)
+                chip.CFrame=CFrame.new(pos)*CFrame.Angles(i,j,phase)
+                local velocity=dir*rng:NextNumber(3,9)+up*rng:NextNumber(8,17)+radial(phase+j)*4
+                local start=chip.CFrame
+                local t=0
+                local conn
+                conn=game:GetService("RunService").Heartbeat:Connect(function(dt)
+                    t+=dt
+                    if t>.69 or not chip.Parent then conn:Disconnect() chip:Destroy() return end
+                    chip.CFrame=(start+velocity*t-up*27*t*t)*CFrame.Angles(t*9,0,t*6)
+                    chip.Transparency=math.clamp((t-.37)*3.2,0,1)
+                end)
+            end
+        end
+    end
     local function playCut(point,kind,tier,axis)
         local camera=workspace.CurrentCamera
         local profile=profiles[tier]
         local spec=catalog.rigs[tier]
         if not camera or not profile or not spec or not scale.Palette[kind] then return end
+        if axis then rimBurst(axis,spec,kind,tier,camera) end
         axis=axis or point
         local distance=math.min((camera.CFrame.Position-point).Magnitude,(camera.CFrame.Position-axis).Magnitude)
         if distance>125 then return end

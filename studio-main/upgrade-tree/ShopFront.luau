@@ -123,13 +123,18 @@ local function display(p,id,x,y,d,hero,locked)
  local roll=if not spec then 0 elseif row==4 then 32 elseif row==1 or row==3 then -32 else -23
  local angle=CFrame.Angles(0,0,math.rad(roll))*CFrame.Angles(.17,-.24,0)
  if src.Name:match("^DTC_Cooler") then angle=CFrame.Angles(.16,math.rad(161),0) end
- local chassis=not spec and src:FindFirstChild("Frame",true)
+ local fleet=src:FindFirstChild("Assembly")
+ if fleet and not fleet:GetAttribute("Fleet08") then fleet=nil end
+ local chassis=fleet and fleet.Head.PrimaryPart or not spec and src:FindFirstChild("Frame",true)
  local auger=not spec and src:FindFirstChild("Auger",true)
  local raise=chassis and auger and chassis.Position.Y-3-auger.Position.Y or 0
  if chassis then angle=CFrame.Angles(.24,-.52,0)*chassis.CFrame.Rotation:Inverse() end
  for _,o in src:GetDescendants() do
   if o:IsA("BasePart") and o.Transparency<1 and (spec or o.Name~="DrillShaft") then
-   local copy=o:Clone() copy:ClearAllChildren() copy.Anchored=true local loc=o.CFrame
+   local copy=o:Clone()
+   for _,child in copy:GetChildren() do if not child:IsA("SurfaceAppearance") then child:Destroy() end end
+   copy.Anchored=true local loc=o.CFrame
+   if fleet and o:IsDescendantOf(fleet.Head) then loc=fleet:GetAttribute("ChuckOrigin")*fleet.Head:GetPivot():ToObjectSpace(loc) end
    if not spec and (o.Name=="Auger" or o.Name=="Chuck") then loc+=V(0,raise,0) end
    copy.CFrame=angle*loc copy.Parent=model
   end
@@ -531,7 +536,7 @@ function api.render(d)
  if not gear then return end
  local tab=d.tab
  local tw=(W-53)/4
- for i,name in {"장비 강화","장비 구매","시추기 강화","냉각기 강화"} do
+ for i,name in {"장비 강화","장비 구매","시추기 관리","냉각기 강화"} do
   local on=tab==i
   local cold=i==4
   local f=push(a,"WorkshopTab"..i,16+(i-1)*(tw+7),76,tw,47,on and gold or cold and "C6F1F7" or "DCE7F1",on and "EE891A" or cold and "5AB7C9" or "A2B8CF",function() d.selectTab(i) end)
@@ -632,37 +637,47 @@ function api.render(d)
  if tab==3 then
   local rig=d.rig
   local lv=d.level
-  local spec,nextRig=shop.rigs[lv],shop.rigs[lv+1]
-  local family,metal=spec.variant:match("^(V%d+)_(.+)$")
+  local owned=d.unlocked or lv
+  local spec,nextRig=shop.rigs[lv],shop.rigs[owned+1]
+  local family=({"핸드 카트","트랙 드릴","펌프잭","데릭","카라반","아틀라스","헤일로","오버버든"})[lv]
   stage(rig,math.ceil(lv*.5)+1)
   badge(a,lv.."단계",ix,iy+8,83,"1E6994")
-  label(a,family.." "..({Iron="철",Gold="금",Diamond="다이아"})[metal].." 시추기",ix+95,iy,iw-97,42,27,ink,true)
+  label(a,family.." 시추기",ix+95,iy,iw-97,42,27,ink,true)
   stat(1,"range","굴착 폭",spec.width.."스터드",nextRig and nextRig.width.."스터드")
   local function speed(r) return string.format("%.2f",4/r.stepTime):gsub("%.?0+$","").."스터드/초" end
   stat(2,"clock","굴착 속도",speed(spec),nextRig and speed(nextRig))
   stat(3,"rig","최대 깊이",spec.maxDepth.."스터드",nextRig and nextRig.maxDepth.."스터드")
-  stat(4,"rig","시추 깊이",(rig and rig:GetAttribute("RigDepth") or 0).."스터드").Name="RigDepthLabel"
+  local depth=stat(4,"rig","시추 깊이",(rig and rig:GetAttribute("RigDepth") or 0).."스터드")
+  depth.Name="RigDepthLabel"
+  depth:SetAttribute("PreviewLevel",rig and rig:GetAttribute("RigLevel") or lv)
   if d.owner and nextRig then
-   buy("UpgradeRig",ix,iy+156,iw,58,d.confirm and "강화 확정" or "강화",nextRig.gemCost,"up",function() d.upRig(lv) end)
+   buy("UpgradeRig",ix,iy+156,iw,58,d.confirm and "강화 확정" or (owned+1).."단계 강화",nextRig.gemCost,"up",function() d.upRig(owned) end)
   else maxed(a,ix,iy+160,iw,d.owner and "최대 단계" or "조회 전용") end
   local y=H-148
   local grid=box(a,20,y,124,124,navy,8)
   for i=1,7 do box(grid,i*15+2,2,1,120,"33516C") box(grid,2,i*15+2,120,1,"33516C") end
-  local start=rig and rig:GetAttribute("BitOrigin")
+  local start=d.center and -d.center or (rig and rig:GetAttribute("BitOrigin"))
   local center=d.center
   local function area(r,c)
    local side=r.width*.75
    box(grid,62+(start and center and start.X<center.X and -1 or 1)*r.offset*.75-side/2,62+(start and center and start.Z<center.Z and -1 or 1)*r.offset*.75-side/2,side,side,c,2)
   end
   if nextRig then area(nextRig,gold) end area(spec,"40D1BD")
-  for i=1,8 do box(a,162+(i-1)*(W-184)/8,y+5,(W-184)/8-4,11,i<=lv and "149E94" or i==lv+1 and gold or "C9D8E3",2) end
-  for i,name in {"현재 범위","다음 범위"} do
-   if i==1 or nextRig then
-    box(a,161+(i-1)*123,y+38,16,16,i==1 and "149E94" or gold,3)
-    label(a,name,183+(i-1)*123,y+30,94,30,17,ink,true)
-   end
+  local cols=tall and 4 or 8
+  local slot=(W-180)/cols
+  label(a,"단계 선택   ·   "..owned.."/8 보유",160,y-3,W-180,25,17,ink,true)
+  for i=1,8 do
+   local on=i==lv
+   local available=i<=owned
+   local h=tall and 48 or 65
+   local x=160+(i-1)%cols*slot
+   local topY=y+24+math.floor((i-1)/cols)*50
+   local active=available and not on and d.owner
+   local f=push(a,"EquipRig"..i,x,topY,slot-4,h,on and "3AD5BA" or available and "E8EFF4" or "D7DFE6",on and "12887F" or available and "82ADD1" or "ACB8C1",active and function() d.equipRig(i) end or nil)
+   label(f,i.."단계",3,5,slot-10,tall and 18 or 27,tall and 15 or 19,available and ink or "657689")
+   label(f,on and "장착 중" or not available and "잠김" or d.owner and "장착" or "보유",3,tall and 22 or 32,slot-10,tall and 15 or 21,tall and 12 or 15,on and "064E49" or available and "15588A" or "657689")
   end
-  label(a,not d.owner and "현재 부지를 다시 확인해 주세요" or "공동 보석 "..(d.gems or 0).."개 보유\n"..(nextRig and "강화하면 지표면부터 다시 시추해요" or "부지 중앙에 도달했어요"),160,y+65,W-180,54,19,"97431A",true).TextWrapped=true
+  if not tall then label(a,"단계별 깊이 저장   ·   교체 시 시추 정지   ·   공동 보석 "..(d.gems or 0).."개",160,y+94,W-180,28,17,"74411C",true) end
   return
  end
  local buying=tab==2
