@@ -64,8 +64,8 @@ local cash=shop.cash
 local function restoreSlots(gear,pl)
  shop.normalize(gear)
  if not api.IsMineAdmin(pl) then
-  if gear.active=="Master" then gear.active=gear.slots[2] end
-  table.remove(gear.slots,1)
+  if gear.active=="Master" then gear.active=gear.slots[1] end
+  table.remove(gear.slots)
  end
 end
 local function validTools(tools)
@@ -678,7 +678,6 @@ function api.ToolAction(pl,op,id,expected)
   if op~="toolEquip" then gear.levels[id]=lv+1 end
   gear.active=id
   if op=="toolBuy" then
-   table.insert(gear.slots,id)
    restoreSlots(gear,pl)
   end
  end
@@ -688,8 +687,8 @@ end
 function api.SelectSlot(pl,slot)
  local d=get(pl)
  if not d then return false end
- local id=d.Tools.slots[slot]
- if not id or not d.Tools.levels[id] then return false end
+ local id=shop.quickTool(d.Tools,slot)
+ if not id or (id=="Master" and not api.IsMineAdmin(pl)) then return false end
  if id~=d.Tools.active then
   d.Tools.active=id
   sync(pl)

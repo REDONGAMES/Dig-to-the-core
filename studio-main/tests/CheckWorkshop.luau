@@ -6,6 +6,8 @@ local api=require(server.HUDData)
 local catalog=require(game.ReplicatedStorage.ToolCatalog)
 local p={UserId=-452,Parent=game.Players}
 function p:SetAttribute(key,value) self[key]=value end
+function p:GetAttribute(key) return self[key] end
+function p:GetJoinData() return {} end
 local function state() return game.HttpService:JSONDecode(p.HUD16State) end
 api.load(p)
 assert(not api.UpgradeRig(p,1):find("완료") and api.RigLevel(p)==1)
@@ -45,7 +47,7 @@ assert(api.SelectSlot(p,1) and api.ActiveTool(p)=="Spade")
 for _,id in catalog.order do
  if id=="Master" then continue end
  if id=="Drill" then
-  assert(api.SelectSlot(p,2))
+  assert(not api.SelectSlot(p,4) and api.SelectSlot(p,3))
  elseif id~="Master" then
   api.ToolAction(p,"toolBuy",id)
   local item=catalog.tools[id]
@@ -74,7 +76,7 @@ end
 api.ToolAction(p,"toolEquip","Master")
 assert(state().Tools.active=="Rift" and state().Coins==balance)
 local slots=state().Tools.slots
-assert(table.concat(slots,",")=="PowerSpade,Gravity,Eclipse,Rift")
+assert(table.concat(slots,",")=="PowerSpade,Eclipse,Gravity,Rift")
 for row,track in catalog.tracks do
  for stage,id in track do
   local spec=catalog.tools[id]
@@ -99,7 +101,7 @@ end
 local legacy={active="Pick",slots={"Master","Pick","Drill","Steel","TurboDrill","Spade"},
  levels={Master=1,Pick=4,Steel=2,Drill=2,TurboDrill=3,Spade=1}}
 catalog.normalize(legacy)
-assert(table.concat(legacy.slots,",")=="Master,Steel,TurboDrill,Spade")
+assert(table.concat(legacy.slots,",")=="Spade,Steel,TurboDrill,Master")
 assert(legacy.active=="Steel" and legacy.levels.Steel==4 and not legacy.levels.Pick)
 assert(catalog.offer(legacy.levels,2)=="DiamondPick")
 for i,key in ipairs(slots) do

@@ -133,7 +133,19 @@ function shop.offer(levels,row)
  end
  return track[1]
 end
--- Keep the first slot of each family, its highest model and its best upgrade.
+-- A family always has the same key, even while earlier families are locked.
+function shop.quickKey(id)
+ local item=shop.tools[id]
+ if id=="Master" then return 5 end
+ return item and item.row
+end
+function shop.quickTool(gear,key)
+ if type(key)~="number" or key%1~=0 or key<1 or key>5 then return end
+ for _,id in ipairs(gear.slots) do
+  if shop.quickKey(id)==key and gear.levels[id] then return id end
+ end
+end
+-- Preserve the strongest upgrade and highest model of each family.
 function shop.normalize(gear)
  local levels={Master=gear.levels.Master}
  local best={}
@@ -148,16 +160,11 @@ function shop.normalize(gear)
   if row==1 and not best[row] then best[row]="Spade" level=1 end
   if best[row] then levels[best[row]]=level end
  end
- local slots={"Master"}
- local function add(id)
-  local item=shop.tools[id]
-  local owned=item and best[item.row]
-  if owned and not table.find(slots,owned) then table.insert(slots,owned) end
+ local slots={}
+ for row=1,#shop.tracks do
+  if best[row] then table.insert(slots,best[row]) end
  end
- if type(gear.slots)=="table" then
-  for _,id in ipairs(gear.slots) do add(id) end
- end
- for _,track in ipairs(shop.tracks) do add(track[1]) end
+ table.insert(slots,"Master")
  local active=shop.tools[gear.active]
  gear.active=(active and best[active.row]) or "Master"
  gear.slots,gear.levels=slots,levels

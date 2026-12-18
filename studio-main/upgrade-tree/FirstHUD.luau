@@ -1136,7 +1136,7 @@ local function toolIcon(a,kind,x,y,side)
 end
 local function selectSlot(slot)
  if not equipment or not ui.Enabled or modal or input:GetFocusedTextBox() then return end
- local id=equipment.slots[slot]
+ local id=workshop.quickTool(equipment,slot)
  if id then remote:FireServer("quickSlot",slot) end
 end
 local numericKeys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,
@@ -1155,9 +1155,10 @@ local function hotbar()
  local y=h-(portrait and 140 or compact and 132 or 85)
  local bar=group(canvas,math.floor((w-count*70*zoom)/2),y,zoom)
  bar.Name="ToolSlots"
- for slot,id in ipairs(equipment.slots) do
+ for position,id in ipairs(equipment.slots) do
+  local slot=workshop.quickKey(id)
   local active=equipment.active==id
-  local b=btn(bar,"Slot"..slot,(slot-1)*70,0,65,68,function() selectSlot(slot) end)
+  local b=btn(bar,"Slot"..slot,(position-1)*70,0,65,68,function() selectSlot(slot) end)
   local edge=active and "FFCE4B" or "526C89"
   rect(b,0,2,65,67,"0B1A31",11)
   rect(b,0,0,65,66,edge,11)
