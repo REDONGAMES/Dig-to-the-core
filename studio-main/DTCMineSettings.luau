@@ -4,7 +4,7 @@ local player=game.Players.LocalPlayer
 local sound=game:GetService("SoundService")
 
 local M={tab=1}
-local state={Music=100,Effects=100,Ambient=100,Wallet=true,Slots=true,OwnPet=true,OtherPet=true,Aura=true,Muted=false}
+local state={Music=100,Effects=100,Ambient=100,Wallet=true,Slots=true,OwnPet=true,OtherPet=true,Aura=true,LayerShake=true,LayerLight=true,Muted=false}
 local music=Instance.new("SoundGroup")
 music.Name="DTCMineMusic"
 music.Parent=sound
@@ -100,11 +100,11 @@ function M.draw(canvas,w,h,show,btn,rect,text,dot,obj,group,emblem)
  local close=btn(a,"CloseSettings",426,10,40,38,function()show(nil)end)
  raised(close,1,0,37,34,"FF6868","A5384D",11)
  for _,r in {-45,45} do rect(close,9,15,21,5,white,3,r) end
- for n,s in {"소리","화면 표시"} do
-  local b=btn(a,"Tab"..n,18+(n-1)*226,68,218,36,function() M.tab=n;show("설정") end)
+ for n,s in {"소리","화면 표시","지층 연출"} do
+  local b=btn(a,"Tab"..n,18+(n-1)*150,68,144,36,function() M.tab=n;show("설정") end)
   local active=n==M.tab
-  raised(b,0,0,218,33,active and ink or "D2E6F5",active and "081D38" or "B2CDE3",10)
-  text(b,s,0,0,218,33,17,active and white or ink)
+  raised(b,0,0,144,33,active and ink or "D2E6F5",active and "081D38" or "B2CDE3",10)
+  text(b,s,0,0,144,33,17,active and white or ink)
  end
  local refresh={}
  local function toggle(parent,k,x,y)
@@ -154,6 +154,16 @@ function M.draw(canvas,w,h,show,btn,rect,text,dot,obj,group,emblem)
    end)
   end
   label(a,"전체 음소거",32,254,220,38,16,ink);toggle(a,"Muted",382,257)
+ elseif M.tab==3 then
+  for i,row in {{"LayerShake","진입 연출 흔들림","지층 이름과 장식에 짧은 진동을 더해요."},{"LayerLight","화면 가장자리 빛","지층 색이 화면 양쪽으로 번져요."}} do
+   local y=115+(i-1)*87
+   local card=rect(a,18,y,444,79,white,12)
+   obj("UIStroke",card,{Color=Color3.fromHex("CAD5DE"),Thickness=1})
+   rect(card,12,14,5,51,i==1 and "D67B29" or "009C91",3)
+   label(card,row[2],29,7,309,32,18,ink)
+   label(card,row[3],29,39,326,26,14,"466381")
+   toggle(card,row[1],364,23)
+  end
  else
   for i,row in {{"Wallet","금화와 보석 잔액"},{"Slots","펫 장착 현황"},{"OwnPet","내 펫"},{"OtherPet","다른 플레이어의 펫"},{"Aura","내 오라"}} do
    local y=112+36*(i-1)

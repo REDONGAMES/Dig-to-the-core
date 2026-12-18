@@ -423,6 +423,8 @@ function api.load(pl)
  pl:SetAttribute("LifetimeCoins",data.LifetimeCoins)
  data.Rebirth=rebirth.count(data.Rebirth or data.Rebirths)
  mine.rebirth=data.Rebirth
+ data.LayerSeen=if integer(data.LayerSeen) and data.LayerSeen<=15 then data.LayerSeen else 0
+ pl:SetAttribute("LayerSeen",data.LayerSeen)
  pl:SetAttribute("RebirthCount",data.Rebirth)
  if game:GetService("RunService"):IsStudio() and (not persistent or not session) and (Config.MasterUserId==pl.UserId or (game.GameId==0 and Config.LocalMaster==true)) then
   for id in pets do data.Pets[id]=true end
@@ -518,6 +520,27 @@ local function get(pl)
  end
  return s.d
 end
+-- Acknowledgements are cosmetic and belong to the viewer's current rebirth.
+local layerScale=require(game.ReplicatedStorage.MineScale)
+local arrival=Instance.new("RemoteEvent")
+arrival.Name="LayerArrival"
+arrival.OnServerEvent:Connect(function(pl,layer,cycle)
+ local profile=profiles[pl]
+ if not profile or profile.closing or not pl:GetAttribute("MineReady") or not pl:GetAttribute("Site") then return end
+ local home=profile.home
+ if cycle~=home.Rebirth or not pl.Character or pl.Character:GetAttribute("FocusUntil") then return end
+ local depth=pl:GetAttribute("DTCDepth")
+ if not depth then return end
+ local current=table.find(layerScale.Layers,layerScale.layerAt(depth))
+ if current~=layer or not current then return end
+ local updated=bit32.bor(home.LayerSeen or 0,bit32.lshift(1,current-1))
+ if updated~=home.LayerSeen then
+  home.LayerSeen=updated
+  pl:SetAttribute("LayerSeen",updated)
+ end
+end)
+arrival.Parent=game.ReplicatedStorage
+
 local depthLimit=require(game:GetService("ReplicatedStorage"):WaitForChild("MineScale")).Studs
 -- A guest account is part of the owner's snapshot, alongside the changed terrain.
 -- Only the active wallet is replicated. No invitation survives a server change.
@@ -603,6 +626,8 @@ function api.Rebirth(pl,expected)
  s.dead=nil
  pl:SetAttribute("MineReady",false)
  pl:SetAttribute("RunCoins",fresh.RunCoins)
+ fresh.LayerSeen=0
+ pl:SetAttribute("LayerSeen",0)
  pl:SetAttribute("RebirthCount",fresh.Rebirth)
  pl:SetAttribute("DugVolume",0)
  pl:SetAttribute("BestDigDepth",0)
