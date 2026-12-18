@@ -38,6 +38,7 @@ end
 local function ease(v)
  v=math.clamp(v,0,1) return v*v*(3-2*v)
 end
+local seats,spacing=4,5.2
 local function scene(root,data)
  local vp=new("ViewportFrame",root,{Size=S(1,1),BackgroundTransparency=1,Ambient=C("AC7974"),LightColor=C("FFF1AD"),LightDirection=V(-1,-1,-.7)})
  local camera=new("Camera",vp,{FieldOfView=52})
@@ -73,7 +74,7 @@ local function scene(root,data)
  end end
  local avatars={}
  for i,id in data.party do
-  if i>6 then break end
+  if i>seats then break end
   local p=players:GetPlayerByUserId(id)
   local ch=p and p.Character
   if ch and ch.Parent then
@@ -89,15 +90,16 @@ local function scene(root,data)
    end
   end
  end
- local ledge=rock(V(26,1.8,7),"311E29") ledge.CFrame=F(0,-7.6,12)
- for k=-2,2 do
+ local ledge=rock(V(seats*spacing,1.8,7),"311E29") ledge.CFrame=F(0,-7.6,12)
+ for seat=1,seats do
+  local k=seat-(seats+1)*.5
   local tile=rock(V(5.14,.26,6.66),"332639")
-  tile.CFrame=F(k*5.2,-6.56,12)
+  tile.CFrame=F(k*spacing,-6.56,12)
   local trim=rock(V(4.82,.07,.09),"FF9B2A",true)
-  trim.Material=Enum.Material.Neon trim.CFrame=F(k*5.2,-6.41,15.18)
+  trim.Material=Enum.Material.Neon trim.CFrame=F(k*spacing,-6.41,15.18)
  end
- local rim=rock(V(26,.12,.14),"FFAB28",true) rim.CFrame=F(0,-6.62,15.42)
- for i,m in avatars do m:PivotTo(F((i-(#avatars+1)*.5)*3,-4.07,12)*A(0,math.pi-.24,0)) end
+ local rim=rock(V(seats*spacing,.12,.14),"FFAB28",true) rim.CFrame=F(0,-6.62,15.42)
+ for i,m in avatars do m:PivotTo(F((i-(#avatars+1)*.5)*spacing,-4.07,12)*A(0,math.pi-.24,0)) end
  return function(t)
   local open=ease((t-1.7)/2.2)
   local pull=ease((t-4.3)/5)
@@ -121,7 +123,7 @@ local function scene(root,data)
    v[1].CFrame=F(0,0,-6)*A(0,0,v[4])*A(0,a,0)*F(v[3],math.sin(a*4)*1.5+v[4]*9,0)*A(t,v[2],t*.53)
   end
   for _,v in strata do v[1].CFrame=A(0,0,.44)*A(0,v[2]+t*.3,0)*F(8.4,.24*math.sin(v[2]*6+t),0)*A(.6,0,0) end
-  for i,m in avatars do m:PivotTo(F((i-(#avatars+1)*.5)*3,-4.07,12)*A(0,.3+turn*(math.pi-.45),0)) end
+  for i,m in avatars do m:PivotTo(F((i-(#avatars+1)*.5)*spacing,-4.07,12)*A(0,.3+turn*(math.pi-.45),0)) end
  end,vp
 end
 
@@ -239,9 +241,9 @@ local function play(d,remote,preview)
    text(tile,v[1],4,9,160,22,16,blue)
    text(tile,tostring(v[2]),8,32,152,35,26,i==3 and "95EBEF" or gold,heavy)
   end
-  text(card,"탐사대  ·  "..#d.party.."명",32,413,134,50,19,white)
+  text(card,"탐사대  ·  "..math.min(#d.party,seats).."명",32,413,134,50,19,white)
   for i,id in d.party do
-   if i>7 then break end
+   if i>seats then break end
    local circle=box(card,179+(i-1)*51,417,42,42,"263955",22)
    new("UIStroke",circle,{Color=C(i==1 and gold or blue)})
    local face=new("ImageLabel",circle,{Size=S(1,1),BackgroundTransparency=1,Image="rbxthumb://type=AvatarHeadShot&id="..id.."&w=150&h=150"})
