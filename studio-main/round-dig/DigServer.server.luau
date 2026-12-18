@@ -629,6 +629,12 @@ control.Parent=prompt
     local function configure(tier)
         local spec=tools.rigs[tier]
         local skin=assemble(m.plot,model,tier,spec)
+        -- Assembly moves the skid on each tier change. Keep the switch beside the cooler.
+        local cooler=m.plot:GetAttribute("CoolerMount")
+        if typeof(cooler)=="CFrame" then
+            local towardCenter=math.sign(m.x-cooler.Position.X)
+            mount.WorldPosition=cooler:PointToWorldSpace(V(0,3,-3))+V(8*towardCenter,0,0)
+        end
         head=skin.Head
         home=skin:GetAttribute("BitOrigin")
         socket=skin:GetAttribute("ChuckOrigin")

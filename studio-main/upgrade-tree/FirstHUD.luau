@@ -662,7 +662,9 @@ local function requestFocus()
  local ch=me.Character
  local root=ch and ch:FindFirstChild("HumanoidRootPart")
  local hum=ch and ch:FindFirstChildOfClass("Humanoid")
- if not root or not hum or hum.Health<=0 or root.Anchored or hum.SeatPart or ch:GetAttribute("FocusUntil") then return end
+ local finish=ch and ch:GetAttribute("FocusUntil")
+ if finish then remote:FireServer("cancelFocus",finish) return end
+ if not root or not hum or hum.Health<=0 or root.Anchored or hum.SeatPart then return end
  local state=hum:GetState()
  if state==Enum.HumanoidStateType.Freefall or
   (hum.FloorMaterial==Enum.Material.Air and root.AssemblyLinearVelocity.Y<0

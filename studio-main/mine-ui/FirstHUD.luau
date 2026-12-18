@@ -1,3 +1,4 @@
+-- DTC terrain 256 v1 migration v1
 -- DTC workshop E toggle v1
 -- DTC automatic terrain sales only v1
 -- DTC terrain sale zone v1
@@ -1273,7 +1274,7 @@ local function workshopPanel()
   w=w,h=h,canvas=canvas,sale=false,tab=workshopTab,row=front.row or 1,gear=equipment,admin=unlimited(),
   ore=function(row,item) mineralIcon(group(row,-1,0,1.13),item) end,
   bag=function(parent,x,y) pouch(group(parent,x,y,.84),tier) end,
-  tier=tier,moveTier=petLab.data.MoveTier,rangeTier=petLab.data.RangeTier,speedTier=petLab.data.SpeedTier,focusTier=petLab.data.FocusTier,rigOwner=petLab.data.RigOwner,ores=ores,stock=petLab.data.RigStock,halfCoin=petLab.data.HalfCoin,used=usedSlots,paid=front.paid,coin=imageIds.Coin,gem=imageIds[currency[2][1]],
+  tier=tier,moveTier=petLab.data.MoveTier,rangeTier=petLab.data.RangeTier,speedTier=petLab.data.SpeedTier,focusTier=petLab.data.FocusTier,rigOwner=petLab.data.RigOwner,ores=ores,stock=petLab.data.RigStock,quarterCoin=petLab.data.QuarterCoin,used=usedSlots,paid=front.paid,coin=imageIds.Coin,gem=imageIds[currency[2][1]],
   confirm=confirmRig==myRigLevel,owner=owner,coins=coins,gems=gems,rig=rig,center=plot and plot.DigSite.Position,
   level=owner and (petLab.data.EquippedRig or myRigLevel) or (rig and rig:GetAttribute("RigLevel") or 1),
   unlocked=myRigLevel,

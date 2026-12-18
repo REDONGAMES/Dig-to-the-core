@@ -265,7 +265,7 @@ function shop.focusPercent(tier)
  return math.clamp(tier or 0,0,#shop.focusPrices)*10
 end
 function shop.focusSeconds(depthFraction,tier,pl)
- local base=1.5+10.5*math.clamp(depthFraction,0,1)
+ local base=1.5+78.5*math.clamp(depthFraction,0,1)
  return base*(1-shop.focusPercent(tier)/100)*shop.effects(pl).focus
 end
 function shop.speedPercent(tier)

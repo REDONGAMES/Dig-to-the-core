@@ -18,3 +18,7 @@ MAIN_LOBBY.rbxl은 로컬 원본입니다. 로컬에서 열 때는 AurumLobby1 �
 MAIN_LOBBY-mesh-assets.json은 원본 파일의 SHA-256, 로컬 메시 경로별 SHA-256과 Roblox 자산 ID를 기록합니다. 같은 메시를 쓰는 여러 경로가 하나의 자산 ID를 공유할 수 있습니다. 버전 18에서 새로 가져온 GLB 메시는 로컬 CFrame에 Y축 180도 회전을 한 번 적용했습니다. 이미 정렬된 Studio 모델에는 다시 적용하지 않습니다.
 
 savedVersion은 Studio의 팀 만들기 저장 버전입니다. 공개 서버 배포는 별도 단계입니다.
+
+## Drill ride audio and canyon scenery
+
+In StarterPlayerScripts.Aurum_client, update the DrillDescent ModuleScript and install RideAudio as its child ModuleScript. Keep the existing stage and camera assets. ApplyNorthSandstone is an optional Edit command for the existing Aurum lobby. It skips an already installed NorthSandstone model.

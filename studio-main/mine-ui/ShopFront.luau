@@ -1,3 +1,4 @@
+-- DTC terrain 256 v1 migration v1
 -- DTC ore auto sale and terrain 512 v1
 -- ShopFront | presentation only. Prices and progression come from ToolCatalog.
 local TS=game:GetService("TweenService")
@@ -572,8 +573,8 @@ function api.render(d)
  if d.notice then result(a,W,H,d.notice,d.ok) end
 
  if sale then
-  local total,_,inventory,quantity=ores.terrainSale(d.ores,d.stock,d.halfCoin,game.Players.LocalPlayer)
-  local half=d.halfCoin or 0
+  local total,_,inventory,quantity=ores.terrainSale(d.ores,d.stock,d.quarterCoin,game.Players.LocalPlayer)
+  local half=d.quarterCoin or 0
   local x1=tall and 166 or 285
   local x2=tall and 225 or 394
   local x3=tall and 311 or 568
@@ -607,7 +608,7 @@ function api.render(d)
     label(row,(item.terrain and "지층" or "광물")..((depth or item.depth) and "  ·  "..(depth or item.depth).."스터드" or ""),69,32,x1-73,24,14,"506B79",true)
     local value
     value,half=ores.amount(item,qty,half)
-    fields(box(row,-15,0,W,62),true,qty,if item.price==37.5 then "37.5" else cash.format(item.price),cash.format(value))
+    fields(box(row,-15,0,W,62),true,qty,if item.price==18.75 then "18.75" else cash.format(item.price),cash.format(value))
     count+=1
    end
   end

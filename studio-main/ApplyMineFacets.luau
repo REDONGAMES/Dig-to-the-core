@@ -180,6 +180,28 @@ local function rebuild(chunk,site,origin,detail)
  end
  local key=buffer.tostring(signature)
  if key==chunk.key and chunk.detail==detail then return end
+ -- Refresh stale terrain tiles after a saved shaft replaces the initial soil.
+ -- Only touch an empty client cell, synchronously, once per cleared surface tile.
+ if origin.Y==-32 and not chunk.refreshed and (origin.X-gridBase.X)%64==0 and (origin.Z-gridBase.Z)%64==0 then
+  local empty=true
+  for x=3,8 do
+   for z=3,8 do
+    if density[x][9][z]>0 then empty=false break end
+   end
+   if not empty then break end
+  end
+  if empty then
+   local center=origin+V(18,30,18)
+   local cell=Region3.new(center-V(2,2,2),center+V(2,2,2))
+   local state=terrain:ReadVoxelChannels(cell,4,{"SolidOccupancy","LiquidOccupancy","SolidMaterialIndex"})
+   if state.SolidOccupancy[1][1][1]==0 and state.LiquidOccupancy[1][1][1]==0 and state.SolidMaterialIndex[1][1][1]==0 then
+    local cf,size=CFrame.new(center),V(4,4,4)
+    terrain:FillBlock(cf,size,Enum.Material.Rock)
+    terrain:FillBlock(cf,size,Enum.Material.Air)
+    chunk.refreshed=true
+   end
+  end
+ end
  chunk.detail=detail
  chunk.used=0
  chunk.faces={}

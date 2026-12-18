@@ -400,7 +400,16 @@ local function currentCounter(pl,part)
  local plot=workspace.Core52:FindFirstChild(pl:GetAttribute("Site") or "")
  return plot and part and part:IsDescendantOf(plot) and atCounter(pl,part)
 end
+local cancelledFocus={}
 remote.OnServerEvent:Connect(function(pl,op,id,expected)
+ local active=pl.Character
+ if op=="cancelFocus" or op=="focus" then
+  if active and active:GetAttribute("FocusUntil") then
+   if op=="focus" or id==active:GetAttribute("FocusUntil") then cancelledFocus[active]=true end
+   return
+  end
+  if op=="cancelFocus" then return end
+ end
  if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] then return end
  if pl.Character and pl.Character:GetAttribute("FocusUntil") then return end
  if op=="quickSlot" then
@@ -473,19 +482,23 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
     and state~=Enum.HumanoidStateType.Swimming and state~=Enum.HumanoidStateType.Climbing) then return end
   local feet=root.Position.Y-root.Size.Y/2-hum.HipHeight-(hum.RigType==Enum.HumanoidRigType.R6 and 2 or 0)
   local seconds=require(game.ReplicatedStorage.ToolCatalog).focusSeconds((.25-feet)/mineScale.Studs,api.FocusTier(pl),pl)
-  limits[pl]=os.clock()+seconds
+  local lockUntil=os.clock()+seconds
+  limits[pl]=lockUntil
   root.Anchored=true
   ch:SetAttribute("FocusDuration",seconds)
   ch:SetAttribute("FocusUntil",workspace:GetServerTimeNow()+seconds)
   local ok,err=pcall(function()
    while workspace:GetServerTimeNow()<ch:GetAttribute("FocusUntil") do
     Run.Heartbeat:Wait()
+    if cancelledFocus[ch] then return end
     if pl.Character~=ch or not root.Parent or hum.Health<=0 or pl:GetAttribute("Site")~=plot.Name then return end
    end
    if rules.getOwnedSlot(api.Host(pl).UserId)==plot then
     ch:PivotTo(rules.surfaceCFrame(plot))
    end
   end)
+  cancelledFocus[ch]=nil
+  if limits[pl]==lockUntil then limits[pl]=nil end
   ch:SetAttribute("FocusUntil",nil)
   ch:SetAttribute("FocusDuration",nil)
   if root.Parent then

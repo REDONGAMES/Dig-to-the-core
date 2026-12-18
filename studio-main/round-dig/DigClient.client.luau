@@ -1417,7 +1417,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
     focus.Visible=finish~=nil
     if finish then
         local left=math.max(0,finish-workspace:GetServerTimeNow())
-        focus.Text=string.format("정신집중   %.1f초",left)
+        focus.Text=string.format("복귀 %.1f초  ·  B 취소",left)
         meter.Size=UDim2.new(1-math.clamp(left/(ch:GetAttribute("FocusDuration") or 1),0,1),0,0,3)
     end
     local active=ch and ch:FindFirstChildOfClass("Tool")
