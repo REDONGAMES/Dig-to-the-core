@@ -93,7 +93,7 @@ local function setLiquidView(kind)
     waterKind=kind
     if kind then
         waterDefaults=waterDefaults or {terrain.WaterColor,terrain.WaterTransparency,terrain.WaterReflectance,terrain.WaterWaveSize,terrain.WaterWaveSpeed}
-        terrain.WaterColor=Color3.fromHex(if kind=="Lava" then "CC3911" elseif kind=="DenseIron" then "CE4623" else scale.Palette[kind].hex)
+        terrain.WaterColor=Color3.fromHex(if kind=="Lava" then "E8521B" elseif kind=="DenseIron" then "CE4623" else scale.Palette[kind].hex)
         terrain.WaterTransparency=if kind=="Lava" then 0 else .39
         terrain.WaterReflectance=if kind=="Lava" then 0 else .15
         terrain.WaterWaveSize=if kind=="Lava" then .05 else .20
@@ -140,7 +140,7 @@ do
         gui.ClipsDescendants=true
         local tex=Instance.new("ImageLabel",gui)
         tex.BackgroundTransparency=1
-        tex.Image="rbxassetid://73926253540505"
+        tex.Image=""
         tex.ScaleType=Enum.ScaleType.Tile
         tex.ImageTransparency=.08
         tex.Size=UDim2.fromScale(4,4)
@@ -150,7 +150,71 @@ do
         mask.Transparency=fade
         return {p=p,tex=tex,mask=mask}
     end
+    -- Reuse a bounded set of client-only crust fragments on exposed surfaces.
+    local plates={}
+    local models=game.ReplicatedStorage:FindFirstChild("BagDisplayModels")
+    local stone=models and models:FindFirstChild("Obsidian")
+    local function crust(s,index,seed)
+        local item=plates[index]
+        if not item then
+            local p=stone and stone:Clone() or Instance.new("Part")
+            p:ClearAllChildren()
+            if p:IsA("MeshPart") then p.TextureID="" else p.Shape=Enum.PartType.Ball end
+            p.Transparency=0
+            p.Name="CoolingCrust"
+            p.Anchored=true
+            p.CanCollide=false
+            p.CanTouch=false
+            p.CanQuery=false
+            p.CastShadow=false
+            p.Material=Enum.Material.Basalt
+            local edge=p:Clone()
+            edge.Name="HotEdge"
+            edge.Material=Enum.Material.Basalt
+            edge.Parent=p
+            item={p=p,edge=edge}
+            plates[index]=item
+        end
+        local p,edge=item.p,item.edge
+        local w=.24+seed*2.65
+        local h=.18+seed*1.94
+        p.Size=Vector3.new(w,.26+seed*.26,h)
+        edge.Size=Vector3.new(w+.055,.17,h+.075)
+        p.Color=Color3.fromRGB(50+seed*22,35+seed*7,37+seed*6)
+        edge.Color=Color3.fromRGB(136,36+seed*22,14)
+        item.cf=s.cf*CFrame.new(.62*math.sin(seed*27),.57*math.cos(seed*39),-.42)
+            *CFrame.Angles(-math.pi/2,seed*8,.09*math.sin(seed*32))
+        item.phase=seed*37
+        p.Parent=workspace
+    end
+    local function animateCrust(t)
+        for _,v in plates do
+            local cf=v.cf*CFrame.new(.09*math.cos(t*.49+v.phase),.038*math.sin(t*1.6+v.phase),0)
+            v.p.CFrame=cf
+            v.edge.CFrame=cf*CFrame.new(0,-.085,0)
+        end
+    end
+    local function sparks(anchor)
+        local e=Instance.new("ParticleEmitter")
+        e.Name="Embers"
+        e.Texture="rbxasset://textures/particles/sparkles_main.dds"
+        e.Color=ColorSequence.new(Color3.fromRGB(255,226,87),Color3.fromRGB(255,54,4))
+        e.LightEmission=1
+        e.LightInfluence=0
+        e.Rate=9
+        e.Lifetime=NumberRange.new(.65,1.65)
+        e.Speed=NumberRange.new(1.7,4)
+        e.SpreadAngle=Vector2.new(62,62)
+        e.Acceleration=Vector3.new(.36,1.6,.22)
+        e.Drag=1.1
+        e.Size=NumberSequence.new(.16,0)
+        e.Parent=anchor
+        return e
+    end
+    local glow,source,origin
     local function sample(root)
+        local fragments=0
+        glow,source,origin=nil,nil,nil
         local used=0
         local closest,dist=nil,math.huge
         if root and waterKind then
@@ -191,8 +255,21 @@ do
                         s.p.Size=Vector3.new(width,width*slope,.01)
                         s.tex.TileSize=UDim2.fromOffset(192*period/width,192*s.height/width)
                         local iron=if -pos.Y>=simple14[12].top then simple14[12] else simple14[11]
-                        s.tex.Image=if lava then "rbxassetid://73926253540505" else iron.image
-                        s.tex.ImageTransparency=if lava then .08 else .62
+                        s.tex.Image=if lava then "" else iron.image
+                        s.tex.ImageTransparency=if lava then 1 else .62
+                        s.tex.BackgroundTransparency=if lava then .06 else 1
+                        s.tex.Parent.Brightness=if lava then 1.12 else .98
+                        if lava then
+                            s.tex.Position=UDim2.fromScale(-1.5,-1.5)
+                            s.mask.Offset=Vector2.zero
+                        end
+                        if lava and normal.Y>.76 and n.Y==1 and fragments<90 and d<13 then
+                            local weight=math.clamp(.52+math.noise(pos.X*.37,18.2,pos.Z*.37),0,1)
+                            if weight>.39 then
+                                fragments+=1
+                                crust(s,fragments,weight)
+                            end
+                        end
                         s.p.Name=if lava then "MoltenLava" else "MoltenIron"
                         s.p.Parent=workspace
                     end
@@ -203,6 +280,7 @@ do
                 scan(n,Vector3.yAxis,6,5)
             end
         end
+        for i=#plates,fragments+1,-1 do plates[i].p:Destroy() plates[i]=nil end
         for i=#samples,used+1,-1 do samples[i].p:Destroy() samples[i]=nil end
         if used>0 then
             local s=samples[1]
@@ -214,6 +292,10 @@ do
             light.Brightness=if waterKind=="Lava" then 2.95 else 1.35
             light.Color=Color3.fromRGB(255,87,23)
             light.Range=19
+            local embers=emitter:FindFirstChild("Embers") or sparks(emitter)
+            embers.Enabled=waterKind=="Lava" and dist<16
+            emitter.WorldCFrame=CFrame.new(emitter.WorldPosition)
+            if waterKind=="Lava" then glow,source,origin=light,emitter,closest end
         end
     end
     local frame,rescan=0,0
@@ -227,14 +309,29 @@ do
             sample(ch and ch:FindFirstChild("HumanoidRootPart"))
             rescan=t+(if #samples==0 then .65 else .32)
         end
+        animateCrust(t)
+        if glow then
+            glow.Brightness=1.85+.16*math.sin(t*2.1)+.09*math.sin(t*4.3)
+            glow.Color=Color3.fromRGB(255,98+15*math.sin(t*1.9),22)
+        end
         for _,s in samples do
-            local flow=t*.55
+            local flow=if waterKind=="Lava" then t*.29+.12*math.sin(t*.72) else t*.55
             local wave=math.sin(s.u*.47+(s.v+flow)*.52)
-            local u=((-s.u-width/2)%period)/width
-            local v=(((-s.v-flow)*s.height/period-width/2)%s.height)/width
-            s.tex.Position=UDim2.fromScale(-u,-v)
-            s.mask.Offset=Vector2.new((u+.5)/4-.5,(v+.5)/4-.5)
+            if waterKind=="Lava" then
+                -- Blend broad warm bands in world space, with no tiled crack image.
+                local drift=math.noise(s.u*.146,(s.v+flow)*.09,t*.043)
+                local heat=math.clamp(.48+drift*.92+.16*wave,0,1)
+                s.tex.BackgroundColor3=Color3.fromRGB(239+16*heat,65+104*heat,19+61*heat)
+            else
+                local u=((-s.u-width/2)%period)/width
+                local v=(((-s.v-flow)*s.height/period-width/2)%s.height)/width
+                s.tex.Position=UDim2.fromScale(-u,-v)
+                s.mask.Offset=Vector2.new((u+.5)/4-.5,(v+.5)/4-.5)
+            end
             s.p.CFrame=s.cf*CFrame.new(0,0,-.39-.018*wave)
+        end
+        if source then
+            source.WorldCFrame=CFrame.new(origin.cf.Position+origin.cf.LookVector*.85)
         end
     end)
 end
