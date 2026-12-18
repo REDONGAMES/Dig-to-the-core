@@ -7,6 +7,16 @@ local function section(s,a,b)
  return s:sub(i,assert(s:find(b,i+1,true),b)-1)
 end
 local dig=game.ServerScriptService.DigServer.Source
+assert(dig:find("prompt.Enabled=active~=nil\n",1,true))
+assert(dig:find("active.rigDepth+4>maxDepth",1,true))
+local menu=game.StarterPlayer.StarterPlayerScripts.FacilityMenu.Source
+local reason=assert(loadstring(section(menu,"local function rigLimit","local function open").."return rigLimit"))()
+local rig={RigDepth=796,MaxRigDepth=800,GetAttribute=function(self,key) return self[key] end}
+assert(not reason(rig))
+rig.RigDepth=800
+assert(reason(rig):find("한도"))
+rig.BlockedRelic="test"
+assert(reason(rig):find("유물"))
 local m=Instance.new("ModuleScript")
 m.Source=[==[return function()
 local P=game.Players
@@ -15,6 +25,7 @@ local shop=require(game.ReplicatedStorage.ToolCatalog:Clone())
 local cash=shop.cash
 local api,profiles={},{}
 local function sync() end
+local function trackCoins() end
 local function get(p) return profiles[p].d end
 function api.Host(p) return profiles[p].host or p end
 local function user(id,host,site)
@@ -73,8 +84,8 @@ for tier=1,4 do
  assert(d.Coins==target and api.Cooler(b)==tier+1)
 end
 assert(not api.BuyCooler(owner,5) and api.Cooler(other)==1)
-local pets,mineScale,burnPerSecond,contactHeat={},{Studs=20000},10,{Lava=22,Liquid=30}
-]==]..section(service,"local function tickHeat","local function fail")..[==[
+local pets,mineScale,burnPerSecond={},{Studs=20000},10
+]==]..section(service,"local contactSeconds","local function fail")..[==[
 local function sample(c,contact,heat)
  local state={equipped={},heat=heat or 0,cooling=c}
  local dmg=tickHeat(state,20000,1,contact)
@@ -107,7 +118,7 @@ function terrain:ReadVoxelChannels()
  return {SolidOccupancy=channel(1),SolidMaterialIndex=channel(1),LiquidOccupancy=channel(0)}
 end
 function terrain:WriteVoxelChannels() end
-]==]..section(dig,"local function triangleCut","-- The rig cuts")..[==[
+]==]..section(dig,"local function roundWeight","-- The rig cuts")..[==[
 local mine={x=0,z=0,cx=0,cz=0,wear={},archive={volume=0},plot={Name="PlotA"}}
 local region=Region3.new(V(-8,-8,-8),V(8,-4,8))
 local volume,cleared=excavate(mine,{Position=V(0,-4,0),Normal=Vector3.yAxis},owner,{soil=8,rock=8,half=8},false,region)

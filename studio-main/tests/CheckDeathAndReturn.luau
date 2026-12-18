@@ -35,6 +35,7 @@ local function player(id)
  return p
 end
 local function state(p)return game.HttpService:JSONDecode(p.HUD16State)end
+local grid=require(server.MineArchive:Clone())
 local a=workspace.Core52.PlotA
 local b=workspace.Core52.PlotB
 local model=Instance.new("Model")
@@ -52,6 +53,7 @@ local function run()
  local uid=-712891
  local p=player(uid)
  p.Character=model
+ assert(grid.bindPlot(api.Mine(p),a)==0)
  local src=CFrame.new(-228,-135,-216)*CFrame.Angles(0,.61,0)
  root.CFrame=src
  model.Parent=workspace
@@ -65,11 +67,19 @@ local function run()
  assert(api.save(p,true))
  p=player(uid)
  p.Site="PlotB" p.Character=model
+ assert(grid.bindPlot(api.Mine(p),b)==1)
  root.CFrame=CFrame.new(0,30,0)
  assert(api.ResumePosition(p,b,192),"no return")
- assert((root.Position-Vector3.new(220,-135,-216)).Magnitude<.01 and root.CFrame.LookVector:Dot(src.LookVector)>.999)
+ assert((root.Position-Vector3.new(216,-135,-228)).Magnitude<.01 and root.CFrame.LookVector:Dot((CFrame.Angles(0,-math.pi/2,0)*src).LookVector)>.999)
  assert(not api.ResumePosition(p,b,192))
  assert(state(p).Ores.Iron==1 and not state(p).ReturnSpot)
+ api.TrackPosition(p,model)
+ assert(api.save(p,true))
+ p=player(uid)
+ p.Character=model
+ assert(grid.bindPlot(api.Mine(p),a)==0)
+ assert(api.ResumePosition(p,a,192))
+ assert((root.Position-src.Position).Magnitude<.01 and root.CFrame.LookVector:Dot(src.LookVector)>.999)
  local t2,c2=api.BeginDig(p)
  t2("Terrain_Soil",255*17,2)
  hum.Health=0

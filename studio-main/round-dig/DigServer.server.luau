@@ -119,7 +119,8 @@ local function fillSection(m,top,height)
             if sample then
                 local dx=4*x-radius-2
                 for z=1,width do
-                    local material=sample(dx,4*z-radius-2)
+                    local dz=4*z-radius-2
+                    local material=if m.turn==0 then sample(dx,dz) else sample(archive.offset(m.turn,dx,dz))
                     row[z]=bandSlot(material,depth+2)
                     density[z]=material.liquid and 0 or 1
                     liquid[z]=material.liquid and 1 or 0
@@ -213,6 +214,7 @@ for _,m in ipairs(all) do
     p:GetAttributeChangedSignal("Occupant"):Connect(function()
         if p:GetAttribute("Occupant") ~= "" then return end
         m.owner,m.archive,m.ready=nil,nil,false
+        m.turn=0
         m.flow=nil
         m.wear=nil
         -- The next owner gets fresh ground. Rebuild deeper slices only on demand.
@@ -247,6 +249,7 @@ end)
 -- The profile owns all mutations even after SiteController frees the slot.
 local function restoreMine(m,player,data)
     m.owner,m.archive,m.seed=player,data,data.seed
+    m.turn=archive.bindPlot(data,m.plot)
     m.ready=false
     m.flow=LavaFlow.new(m,archive,scale,terrain)
     m.wear={}
@@ -607,7 +610,7 @@ control.Parent=prompt
         model:SetAttribute("CoinsPerSecond",rate)
         model:SetAttribute("RigMembers",if running then m.rigMembers or 1 else 0)
         prompt.ActionText=if blocked then "유물 회수 필요" elseif running then "시추 정지" else "시추 시작"
-        prompt.Enabled=active~=nil and depth+4<=maxDepth
+        prompt.Enabled=active~=nil
         model:SetAttribute("BlockedRelic",blocked and blocked.artifact)
         model:SetAttribute("Drilling",running)
         model:SetAttribute("RigDepth",depth)

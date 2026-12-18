@@ -1,5 +1,13 @@
 local player=game.Players.LocalPlayer
 local gui=player:WaitForChild("PlayerGui")
+local cash=require(game.ReplicatedStorage:WaitForChild("ToolCatalog")).cash
+local balance
+local function readBalance()
+ local raw=player:GetAttribute("HUD16State")
+ balance=raw and game.HttpService:JSONDecode(raw).Coins
+end
+player:GetAttributeChangedSignal("HUD16State"):Connect(readBalance)
+readBalance()
 local service=game:GetService("ProximityPromptService")
 local rgb=Color3.fromRGB
 local dark=rgb(23,27,43)
@@ -41,7 +49,7 @@ local function preview(view,model,rig)
  local copy=model:Clone()
  if not copy then return end
  for _,v in copy:GetDescendants() do
-  if v:IsA("LuaSourceContainer") or v:IsA("ProximityPrompt") then v:Destroy()
+  if (rig and v.Name=="DrillShaft") or v:IsA("LuaSourceContainer") or v:IsA("ProximityPrompt") then v:Destroy()
   elseif v:IsA("BasePart") then v.Anchored=true end
  end
  if rig and copy:FindFirstChild("Head") and copy:GetAttribute("ChuckOrigin") then
@@ -53,6 +61,13 @@ local function preview(view,model,rig)
  local dir=model:GetPivot():VectorToWorldSpace(Vector3.new(.55,.3,-1).Unit)
  camera.CFrame=CFrame.lookAt(cf.Position+dir*size.Magnitude*1.72,cf.Position)
  view.CurrentCamera=camera
+end
+local function rigLimit(unit)
+ local depth,cap=unit:GetAttribute("RigDepth"),unit:GetAttribute("MaxRigDepth")
+ if unit:GetAttribute("BlockedRelic") then return "유물을 회수한 뒤 시추를 재개하세요." end
+ if depth and cap and depth+4>cap then
+  return if cap>=20000 then "지구 중심에 도달했어요." else "시추 한도 도달 · 도구 상점에서 강화하세요."
+ end
 end
 local function open(p)
  if not shown[p] or current then return end
@@ -89,13 +104,34 @@ local function open(p)
  local knob=box(switch,"Frame",0,5,44,44,paper)
  knob.UICorner.CornerRadius=UDim.new(1,0)
  switch.UICorner.CornerRadius=UDim.new(1,0)
- local running,tier,lastModel,confirm
+ local running,tier,lastModel,confirm,pending
+ if not rig then
+  local notice=box(panel,"TextLabel",20,166,320,55,dark,"")
+  notice.Visible=false
+  notice.TextWrapped=true
+  notice.TextSize=15
+  notice.ZIndex=5
+  local receipt=0
+  local reply=control.OnClientEvent:Connect(function(message)
+   if current~=p or not panel.Parent then return end
+   pending=nil
+   notice.Text=message
+   notice.Visible=true
+   receipt+=1
+   local id=receipt
+   task.delay(3,function()
+    if notice.Parent and receipt==id then notice.Visible=false end
+   end)
+  end)
+  panel.Destroying:Once(function() reply:Disconnect() end)
+ end
  switch.Activated:Connect(function()
-  if plot:GetAttribute("Occupant")==player.Name then control:FireServer(not running) end
+  if plot:GetAttribute("Occupant")==player.Name and not (rig and rigLimit(unit)) then control:FireServer(not running) end
  end)
  extra.Activated:Connect(function()
-  if rig or not p:GetAttribute("CanUpgrade") or plot:GetAttribute("Occupant")~=player.Name then return end
+  if rig or pending or not p:GetAttribute("CanUpgrade") or plot:GetAttribute("Occupant")~=player.Name then return end
   if confirm and confirm.tier==tier and confirm.untilTime>os.clock() then
+   pending=os.clock()
    control:FireServer("upgrade",tier)
    confirm=nil
   else confirm={tier=tier,untilTime=os.clock()+4} end
@@ -114,19 +150,24 @@ local function open(p)
    preview(view,model,rig)
    lastModel=model
   end
+  local reason=rig and rigLimit(unit)
   if rig then
    rows[1].Text=string.format("시추 속도    4 스터드 / %.2f초",attr("StepTime") or 0)
    rows[2].Text="시추 너비    "..tostring(attr("BoreWidth")).." 스터드"
    rows[3].Text=string.format("깊이    %s / %s 스터드",tostring(attr("RigDepth")),tostring(attr("MaxRigDepth")))
-   extra.Text=if attr("BlockedRelic") then "유물 회수 필요" else "총 수익    "..tostring(attr("CoinsPerSecond") or 0).." 코인/초"
+   extra.Text=reason or "총 수익    "..tostring(attr("CoinsPerSecond") or 0).." 코인/초"
   else
    rows[1].Text="정격 냉각 효과    "..(p:GetAttribute("Rated") or 0).."%"
    rows[2].Text="열기 증가 감소    "..(attr("CoolingPercent") or 0).."%"
    rows[3].Text="용암 피해 감소    "..(attr("CoolingPercent") or 0).."%"
-   extra.Text=if confirm and confirm.tier==tier and confirm.untilTime>os.clock() then "다시 눌러 구매 확정 • "..p.ActionText else p.ActionText
+   local price=p:GetAttribute("UpgradeCost")
+   extra.TextColor3=if owner and price and balance and cash.less(balance,price) then rgb(255,94,110) else accent
+   if pending and os.clock()-pending>4 then pending=nil end
+   extra.Text=if pending then "강화 확인 중…" elseif confirm and confirm.tier==tier and confirm.untilTime>os.clock() then "다시 눌러 구매 확정 • "..p.ActionText else p.ActionText
   end
   extra.AutoButtonColor=not rig and owner and p:GetAttribute("CanUpgrade")==true
-  switch.Visible=owner
+  switch.Visible=owner and not reason
+  status.Size=UDim2.fromOffset(if switch.Visible then 192 else 328,54)
   status.Text=(if running then "작동 중" else "정지됨")..(if owner then "" else " · 보기 전용")
   switch.BackgroundColor3=if running then rgb(51,191,58) else rgb(87,92,109)
   knob.Position=UDim2.fromOffset(if running then 71 else 5,5)

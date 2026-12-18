@@ -44,24 +44,32 @@ local function refresh()
   plot:SetAttribute("CoolingPercent",enabled and rate or 0)
   prompt:SetAttribute("Rated",rate)
   prompt:SetAttribute("CanUpgrade",cost~=nil)
+  prompt:SetAttribute("UpgradeCost",cost)
   prompt.ObjectText="냉각기 Lv."..tier.."  ·  열기·용암 피해 −"..rate.."%"
   prompt.ActionText=if cost then "−"..nextRate.."% 강화  ·  "..cash.format(cost).." 코인" else "최대 단계"
   prompt.Enabled=owner~=nil
  end
- local last=0
+ local nextPower,nextUpgrade=0,0
  control.OnServerEvent:Connect(function(pl,desired,tier)
   local root=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
   local hum=pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
   if not hum or hum.Health<=0 or not root or not prompt.Enabled or active(plot)~=pl or (root.Position-point.Position).Magnitude>prompt.MaxActivationDistance then return end
-  if os.clock()-last<.35 then return end
-  last=os.clock()
-  refresh()
+  local now=os.clock()
   if typeof(desired)=="boolean" then
+   if now<nextPower then return end
+   nextPower=now+.35
+   refresh()
    enabled=desired
-  elseif desired=="upgrade" and tier==plot:GetAttribute("CoolerTier") then
+  elseif desired=="upgrade" then
+   if now<nextUpgrade then
+    control:FireClient(pl,"잠시 후 다시 시도하세요.")
+    return
+   end
+   nextUpgrade=now+.35
+   refresh()
    local message=api.BuyCooler(pl,tier)
-   if message then rs.HUD16Action:FireClient(pl,message) end
-  end
+   control:FireClient(pl,message or "냉각기 단계를 다시 확인하세요.")
+  else return end
   refresh()
  end)
  refresh()

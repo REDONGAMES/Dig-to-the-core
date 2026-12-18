@@ -204,8 +204,8 @@ function api.TrackPosition(pl,ch)
  local mode="world"
  local cf=root.CFrame
  if math.abs(delta.X)<=76 and math.abs(delta.Z)<=76 then
-  -- Terrain coordinates do not rotate when moving between plots.
-  cf=cf+(delta-pos)
+  -- Record both position and heading in the saved mine's frame.
+  cf=CFrame.Angles(0,(s.mine.turn or 0)*math.pi/2,0)*(cf+(delta-pos))
   mode="mine"
  elseif math.abs(pos.X-pad.X)<=126 and math.abs(pos.Z-pad.Z)<=126 then
   cf=plot.Owner.CFrame:ToObjectSpace(cf)
@@ -257,6 +257,7 @@ function api.ResumePosition(pl,plot,loaded)
  local pad=plot.DigSite.Position
  if spot[1]=="mine" then
   if math.abs(spot[2])>76 or math.abs(spot[4])>76 or spot[3]< -loaded then return false end
+  target=CFrame.Angles(0,-(s.mine.turn or 0)*math.pi/2,0)*target
   target+=Vector3.new(math.round(pad.X/4)*4,0,math.round(pad.Z/4)*4)
  elseif spot[1]=="yard" then
   target=plot.Owner.CFrame*target
