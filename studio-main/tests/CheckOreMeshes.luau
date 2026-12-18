@@ -10,13 +10,13 @@ for i, ore in ipairs(ores.list) do
     entries[i] = {name=ore.key, pos=center, angle=0, cell=i, scale=1}
 end
 assert(#entries == 100)
-layout.reveal({layouts={[5]=entries}, deposits=deposits}, center, nil)
+layout.reveal({x=0,z=0,layouts={[5]=entries}, deposits=deposits}, center, nil)
 for _, entry in ipairs(entries) do
     local name = ores.byKey[entry.name].mesh
     local original = source:FindFirstChild(name, true)
     local part = assert(entry.model:FindFirstChildWhichIsA("MeshPart"), name)
     assert(part.MeshId ~= "" and part.MeshId == original.MeshId, name)
-    assert(part.Anchored and not part.CanCollide and not part.CanQuery, name)
+    assert(part.Anchored and part.CanCollide and part.CanQuery and not part.CanTouch, name)
     assert(part.CFrame.UpVector:Dot(Vector3.yAxis)>.999 and part.Color==Color3.new(1,1,1), name)
     local ratio=part.Size/original.Size
     assert(math.abs(ratio.X-ratio.Y)<.001 and math.abs(ratio.X-ratio.Z)<.001, name)

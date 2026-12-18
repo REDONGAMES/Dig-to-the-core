@@ -699,12 +699,16 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
         m.archive.volume+=volume
         if whole then
             deposits.sweep(m,top,bottom,player)
-        else
-            deposits.reveal(m,center,player,if rigRegion then spec.half else nil,true,sell)
-            if rigRegion then m.rigIncome,m.rigMembers=commit() end
+        elseif not rigRegion then
+            deposits.reveal(m,center,player,nil,true,sell)
         end
-        hud.RecordDig(player,deepest)
     end
+    -- Even an already hollow layer can contain an uncollected deposit.
+    if rigRegion and cleared then
+        deposits.reveal(m,rigRegion.CFrame.Position,player,spec.half,true,sell)
+    end
+    if rigRegion then m.rigIncome,m.rigMembers=commit() end
+    if volume>0 then hud.RecordDig(player,deepest) end
     return volume,cleared,progress,wet,broken,cutKind,cutPoint,marks and table.concat(marks)
 end
 
@@ -1419,9 +1423,9 @@ local function placeMesh(parent,ore,cf,scale)
     if not template or not template:IsA("MeshPart") then return false end
     local p=template:Clone()
     p.Anchored=true
-    p.CanCollide=false
+    p.CanCollide=true
     p.CanTouch=false
-    p.CanQuery=false
+    p.CanQuery=true
     p.Size=p.Size*(3.6*scale/math.max(p.Size.X,p.Size.Y,p.Size.Z))
     p.Color=Color3.new(1,1,1)
     p.CFrame=cf
@@ -1607,7 +1611,7 @@ function M.generate(m,index,height)
     return entries
 end
 
-local function render(m,e,index)
+local function render(m,e,index,preview)
     if e.template then
         local model=e.template:Clone()
         model:PivotTo(e.box)
@@ -1631,8 +1635,8 @@ local function render(m,e,index)
         local p=Instance.new("Part")
         p.Name=name
         p.Anchored=true
-        p.CanCollide=false
-        p.CanQuery=false
+        p.CanCollide=e.name~="Relic"
+        p.CanQuery=p.CanCollide
         p.CanTouch=false
         p.CastShadow=false
         p.Size=size*e.scale
@@ -1652,9 +1656,9 @@ local function render(m,e,index)
         if part then
             local gem=part:Clone()
             gem.Anchored=true
-            gem.CanCollide=false
+            gem.CanCollide=true
             gem.CanTouch=false
-            gem.CanQuery=false
+            gem.CanQuery=true
             gem.Size*=3.6*e.scale/math.max(gem.Size.X,gem.Size.Y,gem.Size.Z)
             gem.CFrame=base
             gem.Parent=object
@@ -1688,6 +1692,7 @@ local function render(m,e,index)
             end
         end
     end
+    if preview then return object end
     object.Parent=m.deposits
     e.model=object
     e.spawned=true
@@ -1876,7 +1881,47 @@ function M.sweep(m,top,bottom,player)
     if gems>0 then game.ReplicatedStorage.HUD16Action:FireClient(player,"공동 보석 +"..gems) end
 end
 
+-- Separating axes for the square drill cut and each tilted deposit part.
+local axes={Vector3.xAxis,Vector3.yAxis,Vector3.zAxis}
+local function intersectsCut(part,center,half)
+    local cf=part.CFrame
+    local delta=cf.Position-center
+    local h=part.Size*.5
+    local function separated(axis)
+        local localAxis=cf:VectorToObjectSpace(axis):Abs()
+        return math.abs(delta:Dot(axis))>half:Dot(axis:Abs())+h:Dot(localAxis)
+    end
+    for _,axis in axes do
+        if separated(axis) then return false end
+    end
+    for _,axis in axes do
+        local edge=cf:VectorToWorldSpace(axis)
+        if separated(edge) then return false end
+        for _,world in axes do
+            if separated(edge:Cross(world)) then return false end
+        end
+    end
+    return true
+end
+
+local function rigTouches(m,e,index,center,half)
+    -- A rotated 3.6-stud cube fits inside this sphere, including large ores.
+    local gap=((e.pos-center):Abs()-half):Max(Vector3.zero)
+    if gap.Magnitude>math.sqrt(3)*1.8*e.scale then return false end
+    local model=e.model or render(m,e,index,true)
+    local hit=false
+    for _,part in model:GetChildren() do
+        if part:IsA("BasePart") and intersectsCut(part,center,half) then
+            hit=true
+            break
+        end
+    end
+    if not e.model then model:Destroy() end
+    return hit
+end
+
 function M.reveal(m,center,player,rigHalf,fromDig,sell)
+    local cutHalf=if rigHalf then V(rigHalf,2,rigHalf) else nil
     local depth=-center.Y
     for i=math.max(0,math.floor((depth-80)/64)),math.floor((depth+80)/64) do
         local e=m.relics and m.relics[i]
@@ -1888,17 +1933,20 @@ function M.reveal(m,center,player,rigHalf,fromDig,sell)
             for _,e in ipairs(list) do
                 if not e.template and not e.collected then
                     local distance=(e.pos-center).Magnitude
-                    if rigHalf then
-                        local offset=(e.pos-center):Abs()
-                        if math.max(offset.X,offset.Z)>rigHalf or offset.Y>8 then continue end
-                    elseif distance>16 then continue end
+                    if cutHalf then
+                        if player and rigTouches(m,e,i,center,cutHalf) then
+                            award(m,e,i,player,fromDig,sell)
+                        end
+                        continue
+                    end
+                    if distance>16 then continue end
                     e.clear=nil
                     if not e.spawned then
                         render(m,e,i)
                         if m.archive then archive.mark(m.archive,i,e.cell,false) end
                     end
                     if player then
-                        local ready=(rigHalf or distance<=14) and uncovered(e,if rigHalf then e.pos else center)
+                        local ready=distance<=14 and uncovered(e,center)
                         if ready then award(m,e,i,player,fromDig,sell) end
                     end
                 end
