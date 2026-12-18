@@ -51,10 +51,11 @@ local function column(x,z)
   block(F(x,14+s*10.99,z),4.8,.9,4.8,stone,true)
  end
 end
+-- One continuous landing, starting at the back of the last tread.
+block(F(88.125,1.67,0),12.75,2.72,69,stone,true)
 for _,s in {-1,1} do
  column(82,s*9) column(82,s*24) column(82,s*32)
- block(F(87,1.67,s*22),14.98,2.72,24.96,stone,true)
- block(F(87,3.06,s*22),14.97,.13,24.96,gold)
+ block(F(88.125,3.06,s*22),12.74,.13,24.58,gold)
 end
 for i=-5,5 do
  local a=i*pi/8
@@ -71,14 +72,13 @@ for i=1,5 do
  block(F(73.5+1.5*i,.32+.27*i,0),1.5,.54*i,69,stone,true)
  block(F(72.72+1.5*i,.26+.54*i,0),.06,.1,69,trim)
 end
-block(F(87,1.67,0),14.98,2.72,19.98,stone,true)
 for i=1,5 do
  local y=.32+.54*i
  if i<5 then block(F(73.5+1.5*i,y+.025,0),1.49,.05,10,"852D39") end
 end
-block(F(87,3.085,0),14.98,.08,10,"852D39")
+block(F(87.375,3.065,0),14.24,.105,10,"852D39")
 for _,s in {-1,1} do
- block(F(87,3.17,s*4.7),15,.05,.16,gold)
+ block(F(87.375,3.14,s*4.7),14.10,.05,.16,gold)
 end
 local tau=2*pi/32
 local function course(y,r,width,h,c)
@@ -109,30 +109,32 @@ for j=0,5 do
   local inset=block(cf*F(-.91,0,0),.16,len*.74,span*.81,"203F4B")
   inset.Name="Inset"
   if i%2==0 then
-   block(cf*F(.64,0,0),.35,len+.39,.42,gold)
-   block(cf*F(-.66,0,0),.32,len+.35,.46,trim)
+   -- Step the rib widths so adjacent curved sections have distinct side faces.
+   local relief=(j%2)*.09
+   block(cf*F(.64,0,0),.35,len+.39,.42+relief,gold)
+   block(cf*F(-.66,0,0),.32,len+.35,.46+relief,trim)
   end
  end
 end
 course(59.4,7.6,1.65,1.6,gold)
 course(58.9,7.5,2,.25,glow)
-for _,q in {{25.8,1.1,72,stone},{26.55,.4,73,gold},{28,2.6,72,dark},{29.5,.5,73,gold},{30.1,.85,74,stone}} do
- block(F(85,q[1],0),15,q[2],q[3],q[4])
+for _,q in {{25.8,1.1,72,stone},{26.55,.4,73,gold},{28,2.52,72,dark},{29.5,.5,73,gold},{30.1,.85,74,stone}} do
+ block(F(85,q[1],0),15+(q[3]-72)*.22,q[2],q[3],q[4])
 end
 for _,s in {-1,1} do
  local cf=F(85,35.65,18*s)*A(0,s==1 and pi or 0,0)
- block(cf,15,10.35,36,stone,false,"WedgePart")
- block(F(77.39,35.1,s*16)*A(0,s==1 and pi or 0,0),.45,8.3,32,dark,false,"WedgePart")
+ block(cf,14.88,10.35,36,stone,false,"WedgePart")
+ block(F(77.26,35.1,s*16)*A(0,s==1 and pi or 0,0),.45,8.3,32,dark,false,"WedgePart")
  local sl=F(84,36.1,s*18.4)*A(s*.279,0,0)
- block(sl,16,1,38.8,stone)
- block(sl*F(-8.07,0,0),.25,.44,38.85,gold)
+ block(sl,16+s*.12,1,38.8,stone)
+ block(sl*F(-8.07,0,0),.25+s*.06,.44,38.85,gold)
  for j=1,7 do block(F(77.25,28,s*(4+j*4))*A(pi/4,0,0),.6,.92,.92,gold) end
 end
 for _,q in {{77,3.7,gold},{76.8,3.32,jade},{76.6,2.85,dark}} do
  block(F(q[1],35,0),.34,q[2]*2,q[2]*2,q[3]).Shape=Enum.PartType.Cylinder
 end
 for _,s in {-1,1} do
- local f=F(76.26,35,0)*A(s*.75,0,0)
+ local f=F(76.26+s*.09,35,0)*A(s*.75,0,0)
  block(f,.4,4.7,.38,gold)
  block(f*F(0,1.82,0),.48,.58,2.75,stone)
  for j=1,4 do block(F(76.98,34.5-(j-1)*.32,s*(5+j*2))*A(s*.14,0,0),.35,.3,1.65,gold) end
@@ -141,7 +143,7 @@ for _,z in {-28,28} do
  local cf=F(82,20,z)
  block(cf,.24,10,3.6,jade)
  block(cf*F(-.15,0,0)*A(pi/4,0,0),.15,1.8,1.8,gold)
- for _,s in {-1,1} do block(cf*F(-.14,0,s*1.65),.1,10,.11,gold) end
+ for _,s in {-1,1} do block(cf*F(-.14,0,s*1.65),.1,9.82,.11,gold) end
 end
 for _,z in {-30,-10,10,30} do
  local p=block(F(75,22,z),.2,.2,.2,stone)
@@ -172,19 +174,23 @@ cyl(115,2.53,0,18.75,.06,dark)
 cyl(115,2.58,0,17.9,.06,stone)
 for i=0,31 do
  local cf=F(115,2.67,0)*A(0,i*pi/16,0)
- local len=i%2==0 and 11.8 or 7.4
+ -- Keep both halves inside the angular sector even at the narrow end.
+ local inner=5.8
+ local len=(i%2==0 and 14.8 or 10.4)-inner
  block(cf*F(0,0,16.45)*A(0,pi/4,0),1.22,.09,1.22,gold)
  for _,side in {-1,1} do
-  block(cf*F(side*.54,0,-3-len/2)*A(0,0,side*pi/2),.075,1.07,len,side==1 and jade or trim,false,"WedgePart")
+  block(cf*F(side*.255,0,-inner-len/2)*A(0,0,-side*pi/2),.075,.50,len,side==1 and jade or trim,false,"WedgePart")
  end
 end
-cyl(115,2.69,0,3.18,.12,gold)
-cyl(115,2.78,0,2.84,.1,jade)
+cyl(115,2.66,0,5.68,.09,gold)
+cyl(115,2.72,0,5.38,.08,dark)
+cyl(115,2.79,0,3.18,.10,gold)
+cyl(115,2.87,0,2.84,.1,jade)
 local sky=block(F(115,54,0),.2,.2,.2,stone) sky.Transparency=1
 local beam=Instance.new("PointLight",sky) beam.Range=38 beam.Brightness=1.5 beam.Color=Color3.fromHex("FFDFA8")
 local ambient=block(F(115,17,0),.12,.12,.12,stone) ambient.Transparency=1
 local warmth=Instance.new("PointLight",ambient) warmth.Range=33 warmth.Brightness=1.65 warmth.Color=Color3.fromHex("FFE9C4")
-m:SetAttribute("MuseumVersion",2)
+m:SetAttribute("MuseumVersion",3)
 local old=w:FindFirstChild(m.Name)
 if old then old:Destroy() end
 local second=Instance.new('Folder',m) second.Name='Vault'
