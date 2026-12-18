@@ -98,10 +98,29 @@ local head=Instance.new("Part",model)
 head.Name="Head"
 local me={Character=model,Site="PlotB",DTCDepth=35,LampPercent=1,GetAttribute=function(self,k) return self[k] end}
 local light=game.StarterPlayer.StarterPlayerScripts.MineHelmetLight.Source
-local a=assert(light:find("local function helmet",1,true))
+local a=assert(light:find("-- EquipmentShadowV1",1,true))
 local b=assert(light:find("local elapsed",a,true))
-local update=assert(loadstring("local me=... "..light:sub(a,b-1).."return helmet"))(me)
+local owner=Instance.new("LocalScript")
+local update=assert(loadstring("local me,script=... "..light:sub(a,b-1).."return helmet"))(me,owner)
+local tool=Instance.new("Tool",model)
+local handle=Instance.new("Part",tool)
+local bag=Instance.new("Model",model)
+bag.Name="DTCMiningBag"
+local buckle=Instance.new("Part",bag)
+local trim=Instance.new("Part",bag)
+trim.CastShadow=false
 update(me)
+assert(math.abs(beam.Brightness-5.6)<.001 and beam.Shadows)
+assert(not handle.CastShadow and not buckle.CastShadow and head.CastShadow)
+local blade=Instance.new("Part",tool)
+task.wait()
+assert(not blade.CastShadow)
+tool.Parent=nil
+task.wait()
+assert(blade.CastShadow and handle.CastShadow)
+tool.Parent=model
+task.wait()
+assert(not handle.CastShadow)
 assert(beam.Enabled and helmet.Lens.Material==Enum.Material.Neon)
 assert((helmet.Lens.Emitter.Position-pos).Magnitude<.0001)
 for _,yaw in {0,1.4,math.pi,-1.8} do
@@ -115,8 +134,10 @@ me.LampPercent=0 update(me)
 assert(not beam.Enabled and helmet.Lens.Material==Enum.Material.SmoothPlastic)
 me.InfiniteBattery=true update(me) assert(beam.Enabled)
 me.LampOff=true update(me) assert(not beam.Enabled)
+assert(handle.CastShadow and buckle.CastShadow and not trim.CastShadow)
 me.LampOff=false update(me) assert(beam.Enabled)
 me.DTCDepth=0 update(me) assert(not beam.Enabled)
+owner:Destroy()
 model:Destroy()
 
 local day=game.StarterPlayer.StarterPlayerScripts.MineDayNight.Source

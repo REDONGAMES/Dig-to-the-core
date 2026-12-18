@@ -95,6 +95,56 @@ if first then
  edits[light]=src
 end
 assert(src:find("Inverse()*head.CFrame.Rotation",1,true))
+-- Local equipment must not block the beam. Preserve world shadows.
+if not src:find("EquipmentShadowV1",1,true) then
+ local function swap(old,new)
+  local a,b=src:find(old,1,true)
+  assert(a,old)
+  src=src:sub(1,a-1)..new..src:sub(b+1)
+ end
+ swap("local function helmet(p)",[==[-- EquipmentShadowV1: change only the local miner's equipment while the cone is on.
+local tracked
+local added,removed
+local muted={}
+local function restore(part)
+ if muted[part] then
+  muted[part]=nil
+  part.CastShadow=true
+ end
+end
+local function mute(part)
+ if part:IsA("BasePart") and part.CastShadow and
+    (part:FindFirstAncestorOfClass("Tool") or part:FindFirstAncestor("DTCMiningBag")) then
+  muted[part]=true
+  part.CastShadow=false
+ end
+end
+local function followEquipment(character)
+ if tracked==character then return end
+ if tracked then
+  added:Disconnect()
+  removed:Disconnect()
+  for part in muted do restore(part) end
+ end
+ tracked=character
+ if character then
+  added=character.DescendantAdded:Connect(mute)
+  removed=character.DescendantRemoving:Connect(restore)
+  for _,part in character:GetDescendants() do mute(part) end
+ end
+end
+script.Destroying:Connect(function() followEquipment(nil) end)
+local function helmet(p)]==])
+ swap("if not lens then return end","if not lens then if p==me then followEquipment(nil) end return end")
+ swap("if not beam then return end","if not beam then if p==me then followEquipment(nil) end return end")
+ swap("if beam.Enabled~=enabled then beam.Enabled=enabled end",[==[if p==me then
+  followEquipment(enabled and ch or nil)
+  if math.abs(beam.Brightness-5.6)>.001 then beam.Brightness=5.6 end
+ end
+ if beam.Enabled~=enabled then beam.Enabled=enabled end]==])
+ assert(loadstring(src))
+ edits[light]=src
+end
 local count=0
 for target,source in edits do
  target.Source=source
