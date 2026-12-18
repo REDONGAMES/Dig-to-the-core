@@ -248,14 +248,20 @@ function api.close(panel,finish)
  task.delay(.12,finish)
 end
 -- WalletFlightsV1
-local function flight(wallet,gem,amount,origin)
+function api.gemText(amount,oreKey)
+ local ore=oreKey and ores.byKey[oreKey]
+ local digits=tostring(amount):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
+ return (ore and ore.label.."  ·  " or "").."공동 보석 +"..digits
+end
+local gemRows={}
+local function flight(wallet,gem,amount,origin,oreKey)
  if not wallet.Visible or not wallet.Parent.Enabled then return end
  local pane=gem and wallet.Shared or wallet.Personal
  local icon=gem and pane.SharedGem or pane.Coin
  local screen=wallet.Parent.AbsoluteSize
  local size=math.clamp(icon.AbsoluteSize.X*.78,22,44)
  local tint=C(gem and "D7A4FF" or "FFD34D")
- local function center() return icon.AbsolutePosition+icon.AbsoluteSize*.5 end
+ local function center() return icon.AbsolutePosition-wallet.Parent.AbsolutePosition+icon.AbsoluteSize*.5 end
  if typeof(origin)=="Vector3" then
   local view=workspace.CurrentCamera
   local point,visible=view:WorldToViewportPoint(origin)
@@ -283,10 +289,24 @@ local function flight(wallet,gem,amount,origin)
  end
  local pulse=sprite(3)
  pulse.Visible=false
- local label=new("TextLabel",layer,{Name="Gain",Text="+"..cash.format(amount),TextColor3=tint,
+ local label=new("TextLabel",layer,{Name="Gain",Text=gem and api.gemText(amount,oreKey) or "+"..cash.format(amount),TextColor3=tint,
   Font=Enum.Font.BuilderSansExtraBold,TextSize=math.floor(size*.43+9),TextStrokeColor3=C("211831"),
   TextStrokeTransparency=.12,BackgroundTransparency=1,AnchorPoint=Vector2.one*.5,
   Size=U(150,36),Visible=false,ZIndex=4})
+ local row=0
+ if gem then
+  while gemRows[row] do row+=1 end
+  gemRows[row]=label
+  layer.Destroying:Once(function() gemRows[row]=nil end)
+  label.Size=U(math.min(272,screen.X-14),30)
+  label.BackgroundColor3=C("19152F")
+  label.BackgroundTransparency=.12
+  label.TextColor3=C("F3DEFF")
+  new("UICorner",label,{CornerRadius=UDim.new(0,10)})
+  new("UIStroke",label,{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=C("C58AFF"),Thickness=1.4,Transparency=.24})
+  label.TextScaled=true
+  new("UITextSizeConstraint",label,{MaxTextSize=17})
+ end
  local sparkle={}
  for i=1,6 do
   local a=new("Frame",layer,{BackgroundColor3=tint,BorderSizePixel=0,AnchorPoint=Vector2.one*.5,
@@ -334,19 +354,48 @@ local function flight(wallet,gem,amount,origin)
   end
   label.Visible=true
   local fade=math.clamp((last-.48)/.46,0,1)
-  label.Position=U(math.clamp(dest.X+size,75,math.max(75,layer.AbsoluteSize.X-75)),dest.Y+size+22-16*r-10*fade)
+  local half=label.Size.X.Offset*.5
+  label.Position=U(math.clamp(dest.X+size,half,math.max(half,layer.AbsoluteSize.X-half)),dest.Y+size+22-16*r-10*fade+row*28)
+  if gem then
+   local anchor=pane.AbsolutePosition-layer.AbsolutePosition
+   local mid=anchor.X+pane.AbsoluteSize.X*.5
+   label.Position=U(math.clamp(mid,half+5,math.max(half+5,layer.AbsoluteSize.X-half-5)),math.max(22,anchor.Y+pane.AbsoluteSize.Y+24-4*r)+row*36)
+   label.BackgroundTransparency=.12+.88*fade
+   label.UIStroke.Transparency=.24+.76*fade
+  end
   label.TextTransparency=fade label.TextStrokeTransparency=.12+.88*fade
  end)
 end
 
-local pendingGems
-function api.gemFlight(wallet,amount,position)
- if pendingGems then pendingGems.amount+=amount return end
- pendingGems={amount=amount}
- task.delay(.12,function()
-  local total=pendingGems.amount
-  pendingGems=nil
-  if wallet.Parent then flight(wallet,true,total,position) end
+-- Keep separate totals for each ore even when a single strike hits several.
+local waiting={}
+local pending={}
+local draining=false
+function api.gemFlight(wallet,amount,position,oreKey)
+ if type(amount)~="number" or amount<=0 then return end
+ local key=oreKey or "SharedGem"
+ if pending[key] then
+  pending[key].amount+=amount
+  return
+ end
+ local item={key=key,amount=amount,position=position,wallet=wallet}
+ pending[key]=item
+ table.insert(waiting,item)
+ if draining then return end
+ draining=true
+ task.defer(function()
+  while #waiting>0 do
+   if gemRows[0] and gemRows[1] and gemRows[2] and gemRows[3] then
+    task.wait(.08)
+   else
+    local nextItem=table.remove(waiting,1)
+    pending[nextItem.key]=nil
+    if nextItem.wallet.Parent then
+     flight(nextItem.wallet,true,nextItem.amount,nextItem.position,nextItem.key)
+    end
+   end
+  end
+  draining=false
  end)
 end
 function api.payout(wallet,coin,amount,start,finish,origin)

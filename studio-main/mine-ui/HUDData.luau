@@ -1128,7 +1128,11 @@ local function collect(pl,entry,batch,fromDig)
  if entry.name=="SharedGem" then
   -- ChangeCurrency routes gems to the host and syncs all current guests.
   entry.collected=true
-  if api.ChangeCurrency(pl,"Gems",1) then return true end
+  local payout=1
+  if api.ChangeCurrency(pl,"Gems",payout) then
+   entry.gemPayout=payout
+   return true
+  end
   entry.collected=false
   return false
  end
@@ -1150,7 +1154,13 @@ local function collect(pl,entry,batch,fromDig)
   trackCoins(pl,payout)
   d.Coins=balance
   if gems>0 then
-   game.ReplicatedStorage.HUD16Action:FireClient(pl,"gemMined",gems,entry.pos)
+   entry.gemPayout=gems
+   local owner=api.Host(pl)
+   for member,state in profiles do
+    if (member==owner or state.host==owner) and not state.closing and member.Parent==P then
+     game.ReplicatedStorage.HUD16Action:FireClient(member,"gemMined",gems,entry.pos,entry.name)
+    end
+   end
   end
  else return false end
  entry.collected=true

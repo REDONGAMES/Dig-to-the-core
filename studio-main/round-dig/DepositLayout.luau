@@ -709,7 +709,9 @@ local function award(m,e,index,player,fromDig,sell)
         notifyOre(player,e)
     end
     if m.archive then archive.mark(m.archive,index,e.cell,true,e.template~=nil) end
-    if e.name=="SharedGem" and not e.previouslyGranted then game.ReplicatedStorage.HUD16Action:FireClient(player,"gemMined",1,e.pos) end
+    if e.name=="SharedGem" and not e.previouslyGranted and e.gemPayout then
+        game.ReplicatedStorage.HUD16Action:FireClient(player,"gemMined",e.gemPayout,e.pos,e.name)
+    end
     if e.model then e.model:Destroy() e.model=nil end
 end
 
@@ -818,12 +820,12 @@ function M.sweep(m,top,bottom,player)
     local gems=0
     for _,e in batch do
         if e.collected then
-            if e.name=="SharedGem" then gems+=1 else notifyOre(player,e) end
+            if e.name=="SharedGem" then gems+=e.gemPayout or 0 else notifyOre(player,e) end
             archive.mark(m.archive,math.floor(-e.pos.Y/64),e.cell,true)
             if e.model then e.model:Destroy() e.model=nil end
         end
     end
-    if gems>0 then game.ReplicatedStorage.HUD16Action:FireClient(player,"gemMined",gems) end
+    if gems>0 then game.ReplicatedStorage.HUD16Action:FireClient(player,"gemMined",gems,nil,"SharedGem") end
 end
 
 -- Separating axes for the square drill cut and each tilted deposit part.

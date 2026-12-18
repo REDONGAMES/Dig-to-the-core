@@ -1806,17 +1806,17 @@ game:GetService("RunService").Heartbeat:Connect(function()
   show(nil)
  end
 end)
-remote.OnClientEvent:Connect(function(msg,value,position)
+remote.OnClientEvent:Connect(function(msg,value,position,oreKey)
  if msg=="oresMined" then
   front.oreFlight(value)
   return
  end
  if msg=="gemMined" then
   if walletRow.Visible and upper.Enabled then
-   front.module.gemFlight(walletRow,value,position)
+   front.module.gemFlight(walletRow,value,position,oreKey)
    return
   end
-  msg="공동 보석 +"..value
+  msg=front.module.gemText(value,oreKey)
  end
  if msg=="workshopResult" then
   front.pending=nil
