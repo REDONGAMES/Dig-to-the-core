@@ -639,23 +639,42 @@ end
 local finale=Instance.new("RemoteEvent")
 finale.Name="CoreFinale"
 finale.Parent=game.ReplicatedStorage
-local function celebrate(owner,d)
+function api.CheckCore(p,char,hum)
+ local s=profiles[p]
+ if not s or s.closing or not p:GetAttribute("MineReady") then return end
+ local root=char:FindFirstChild("HumanoidRootPart")
+ if not root then return end
+ if root.Position.Y > -rebirth.depth+14 then
+  s.coreCharacter=nil
+  return
+ end
+ if s.coreCharacter==char or hum.FloorMaterial==Enum.Material.Air or hum.Sit then return end
+ local owner=api.Host(p)
+ local plot=workspace.Core52:FindFirstChild(p:GetAttribute("Site") or "")
+ if not plot or plot:GetAttribute("Occupant")~=owner.Name then return end
+ local params=RaycastParams.new()
+ params.FilterType=Enum.RaycastFilterType.Exclude
+ params.FilterDescendantsInstances={char}
+ params.RespectCanCollide=true
+ local reach=root.Size.Y/2+hum.HipHeight+(hum.RigType==Enum.HumanoidRigType.R6 and 2 or 0)+0.65
+ local hit=workspace:Raycast(root.Position,Vector3.new(0,-reach,0),params)
+ if not hit or hit.Instance.Parent~=plot or hit.Instance.Name~="MineBoundary"
+  or hit.Instance.Material~=Enum.Material.Neon or hit.Normal.Y<0.95 then return end
+ local d=get(owner)
+ if not d or api.InFinale(p) then return end
+ s.coreCharacter=char
  local roster={owner.UserId}
- for p,s in profiles do
-  if s.host==owner and p.Parent==P then table.insert(roster,p.UserId) end
+ for member,profile in profiles do
+  if profile.host==owner and member.Parent==P then table.insert(roster,member.UserId) end
  end
  local now=time()
- for p,s in profiles do
-  if (p==owner or s.host==owner) and p.Parent==P and not s.closing then
-   local session=math.max(0,math.floor(now-s.joined))
-   s.finaleUntil=now+30
-   finale:FireClient(p,{
-    depth=rebirth.depth,session=session,total=(s.home.MinePlaySeconds or 0)+session,
-    clears=d.Clears,coins=cash.format(s.home.Coins or 0),gems=cash.format(d.Gems or 0),
-    party=roster,owner=owner.UserId
-   })
-  end
- end
+ local session=math.max(0,math.floor(now-s.joined))
+ s.finaleUntil=now+30
+ finale:FireClient(p,{
+  depth=rebirth.depth,session=session,total=(s.home.MinePlaySeconds or 0)+session,
+  clears=d.Clears,coins=cash.format(s.home.Coins or 0),gems=cash.format(d.Gems or 0),
+  party=roster,owner=owner.UserId
+ })
 end
 function api.InFinale(p)
  local profile=profiles[p]
@@ -679,7 +698,6 @@ function api.RecordDig(pl,depth)
  if depth<=d.BestDepth then return false end
  if depth>=rebirth.depth and d.BestDepth<rebirth.depth then
   d.Clears=math.max(d.Clears or 0,rebirth.count(d.Rebirth))+1
-  task.defer(celebrate,pl,d)
  end
  d.BestDepth=depth
  sync(pl)

@@ -559,6 +559,7 @@ local elapsed=0
       end
      end
      local d=measure(pl)
+     api.CheckCore(pl,s.char,hum)
      api.TickLamp(pl,d,step)
      local contact=moltenContact(s.char,d)
      if pl:GetAttribute("SfxContact")~=contact then pl:SetAttribute("SfxContact",contact) end

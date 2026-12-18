@@ -91,20 +91,9 @@ local function play(gui)
  local title=label(screen,"다시 떠오른 태양",.245,.082,56,"FFFAEA",true)
  local thanks=label(screen,"지구의 핵까지 함께해 주셔서 감사합니다.",.775,.041,25,"FFF0DA")
  local studio=label(screen,"R E D   O N   G A M E S",.865,.024,16,"B9CDE6",true)
- local skip=part(screen,"Skip",1,1,0,0,"11192D",40,"TextButton")
- skip.AnchorPoint=Vector2.one
- skip.Position=UDim2.new(1,-16,1,-16)
- skip.Size=UDim2.fromOffset(102,38)
- skip.BackgroundTransparency=.35
- skip.Modal=true
- skip.Text="건너뛰기"
- skip.Font=Enum.Font.GothamMedium skip.TextSize=15 skip.TextColor3=rgb("F5E9D6")
- Instance.new("UICorner",skip)
  local curtain=part(screen,"Fade",.5,.5,1,1,"000000",45)
  local flash=part(screen,"Flash",.5,.5,1,1,"FFF1CF",25)
  local t=0
- local exit
- skip.Activated:Connect(function() if t>1 and not exit then exit=t end end)
  local tone=Instance.new("Sound")
  tone.SoundId="rbxasset://sounds/electronicpingshort.wav"
  tone.Volume=.14 tone.PlaybackSpeed=.64 tone.Parent=screen
@@ -112,7 +101,7 @@ local function play(gui)
  while gui.Parent do
   t+=run.RenderStepped:Wait()
   local intro=ease(t/.8)
-  local fade=ease((t-(exit or 14))/.8)
+  local fade=ease((t-14)/.8)
   if fade>=1 then break end
   local gather=ease((t-1.2)/4.2)
   local sunrise=ease((t-5.2)/3.4)
@@ -151,7 +140,6 @@ local function play(gui)
   title.Position=UDim2.fromScale(.5,.245+.025*(1-reveal))
   thanks.TextTransparency=1-ease((t-9.8)/1.1)
   studio.TextTransparency=1-ease((t-10.8)/1.1)
-  skip.Visible=t>1 and fade==0
  end
  return gui.Parent~=nil
 end
