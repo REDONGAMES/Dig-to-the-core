@@ -709,7 +709,7 @@ control.Parent=prompt
         local volume,cleared,_,_,_,cutKind,cutPoint=excavate(m,hit,owner,{soil=8,rock=8,half=half},false,region)
         if m.archive~=data or hud.RigLevel(owner)~=level then return end
         if volume>0 and cutKind then
-            rigImpact:FireAllClients(cutPoint+V(0,2,0),cutKind,level)
+            rigImpact:FireAllClients(cutPoint+V(0,2,0),cutKind,level,V(x,-d,z))
         end
         if cleared then data.rigDepth=d+4 end
         if not cleared or data.rigDepth+4>maxDepth then

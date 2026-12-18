@@ -817,18 +817,257 @@ local function impact(point,normal,kind,strong,power)
         end
     end
 end
-remote:WaitForChild("RigImpact").OnClientEvent:Connect(function(point,kind,tier)
-    local power=1.15+tier*.16
-    impact(point,Vector3.yAxis,kind,true,power)
-    -- Smaller follow-through bursts as the bit advances through a four-stud cut.
-    for i=1,3 do
-        task.delay(i*.34,function()
-            local a=i*2.4
-            local offset=Vector3.new(math.cos(a)*power,-i*.8,math.sin(a)*power)
-            impact(point+offset,Vector3.yAxis,kind,false,power*.77)
+-- RigVFX: local, time-limited effects for confirmed cuts only.
+do
+    local V=Vector3.new
+    local up=Vector3.yAxis
+    local tau=math.pi*2
+    local profiles={
+        -- accent, dust streams, fractures, shock fronts, arcs, rotation direction
+        {"E1AC72",1,2,0,0, 1}, -- hand cart
+        {"8ACCF5",2,3,0,0, 1}, -- twin tracks
+        {"FFB64F",2,4,1,0,-1}, -- pumpjack double strike
+        {"80EEFF",4,4,1,0, 1}, -- derrick jets
+        {"FF553B",4,5,1,0,-1}, -- counter-rotating embers
+        {"4DEFFF",4,5,1,2, 1}, -- atlas discharges
+        {"FFE08A",5,6,2,0,-1}, -- halo
+        {"FF9652",6,7,3,4, 1}, -- overburden
+    }
+    local ground=RaycastParams.new()
+    ground.FilterType=Enum.RaycastFilterType.Include
+    ground.FilterDescendantsInstances={terrain}
+    local function radial(a)
+        return V(math.cos(a),0,math.sin(a))
+    end
+    local function floorAt(p)
+        local h=workspace:Raycast(p+up*2,-up*11,ground)
+        if h and h.Material~=Enum.Material.Water and h.Normal.Y>.3 then
+            return h.Position+h.Normal*.105
+        end
+    end
+    local function piece(parent,name,tint,neon)
+        local p=Instance.new("Part")
+        p.Name=name
+        p.Anchored=true
+        p.CanCollide=false
+        p.CanTouch=false
+        p.CanQuery=false
+        p.CastShadow=false
+        p.Material=neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+        p.Color=tint
+        p.Parent=parent
+        return p
+    end
+    local function lineTo(p,a,b,w)
+        p.Size=V(w,w,(a-b).Magnitude+.04)
+        p.CFrame=CFrame.lookAt((a+b)*.5,b)
+    end
+    local active=0
+    local function playCut(point,kind,tier,axis)
+        local camera=workspace.CurrentCamera
+        local profile=profiles[tier]
+        local spec=catalog.rigs[tier]
+        if not camera or not profile or not spec or not scale.Palette[kind] then return end
+        axis=axis or point
+        local distance=math.min((camera.CFrame.Position-point).Magnitude,(camera.CFrame.Position-axis).Magnitude)
+        if distance>125 then return end
+        local wet=kind=="Liquid" or kind=="Lava"
+        local power=1.15+tier*.16
+        impact(point,up,kind,true,power)
+        if active>=4 then return end
+        local near=distance<76 and active<2
+        local duration=spec.stepTime
+        local radius=math.min(spec.width*.39,4+tier*1.8)
+        local tint=Color3.fromHex(scale.Palette[kind].hex)
+        local accent=Color3.fromHex(profile[1])
+        local hot=wet and tint:Lerp(Color3.fromHex("FFCE68"),.42) or accent
+        local rng=Random.new()
+        local phase=rng:NextNumber(0,tau)
+        local fx=Instance.new("Folder")
+        fx.Name="RigCutFX"
+        fx:SetAttribute("Tier",tier)
+        fx.Parent=camera
+        active+=1
+        local connection
+        fx.Destroying:Once(function()
+            if connection then connection:Disconnect() end
+            active-=1
+        end)
+        game.Debris:AddItem(fx,duration+1)
+        local marks,streams,rings,drops={},{},{},{}
+        local function burst(pos)
+            if not wet then
+                fracture(pos,up,1,true,tint,kind)
+            else
+                for i=1,(near and tier+4 or 3) do
+                    local a=phase+i*2.4
+                    local p=piece(fx,"MoltenDrop",hot,true)
+                    p.Position=point
+                    p.Shape=Enum.PartType.Ball
+                    local size=rng:NextNumber(.12,.32)*power
+                    local velocity=radial(a)*rng:NextNumber(4,9)*power+up*rng:NextNumber(8,14)
+                    table.insert(drops,{p,velocity,size})
+                end
+            end
+        end
+        burst(point)
+        if not wet and near then
+            local base=floorAt(point)
+            if base then
+                for i=1,profile[3] do
+                    local a=phase+tau*i/profile[3]
+                    local prev=base
+                    for j=1,4 do
+                        local dir=radial(a+rng:NextNumber(-.32,.32))
+                        local nextPoint=floorAt(point+dir*(radius*j*.225))
+                        if not nextPoint or math.abs(prev.Y-nextPoint.Y)>1.5 then break end
+                        local mid=floorAt((prev+nextPoint)*.5)
+                        if not mid or math.abs(mid.Y-(prev.Y+nextPoint.Y)*.5)>.45 then break end
+                        local p=piece(fx,"RockSplit",tint:Lerp(Color3.new(),.84),false)
+                        lineTo(p,prev,nextPoint,(5-j)*(.033+tier*.004))
+                        table.insert(marks,{p,j*.025,.52})
+                        if j==2 and tier>=3 then
+                            local branch=floorAt(nextPoint+radial(a+.85)*radius*.18)
+                            if branch and math.abs(branch.Y-nextPoint.Y)<.8 then
+                                local twig=piece(fx,"RockSplit",p.Color,false)
+                                lineTo(twig,nextPoint,branch,.085)
+                                table.insert(marks,{twig,.075,.46})
+                            end
+                        end
+                        prev=nextPoint
+                    end
+                end
+            end
+        end
+        for i=1,(near and profile[2] or 1) do
+            local p=piece(fx,"RotorDust",hot,false)
+            p.Transparency=1
+            p.Size=V(.1,.1,.1)
+            p.Position=axis+radial(phase+tau*(i-1)/profile[2])*radius*(tier==4 and .62 or .34)+up*(.4+(tier==4 and 0 or (i%2)*.4))
+            local e=Instance.new("ParticleEmitter")
+            e.Name=wet and "Steam" or "Dust"
+            e.Texture="rbxasset://textures/particles/smoke_main.dds"
+            e.Color=ColorSequence.new(wet and hot or tint:Lerp(Color3.new(1,1,1),.28),tint)
+            e.Transparency=NumberSequence.new(.46,1)
+            e.Size=NumberSequence.new(.65*power,1.65*power)
+            e.Lifetime=NumberRange.new(.2,.36)
+            e.Speed=NumberRange.new(1,3)
+            e.Rate=0
+            e.LightEmission=wet and .6 or .08
+            e.RotSpeed=NumberRange.new(-120,120)
+            e.Parent=p
+            if tier>=4 or wet then
+                local trail=Instance.new("Trail")
+                trail.Color=ColorSequence.new(Color3.new(1,1,1),hot)
+                trail.Transparency=NumberSequence.new(.18,1)
+                trail.LightEmission=.9
+                trail.FaceCamera=true
+                trail.Lifetime=.09+tier*.018
+                for j=0,1 do
+                    local a=Instance.new("Attachment",p)
+                    a.Position=up*(j-.5)*power*.18
+                    trail["Attachment"..j]=a
+                end
+                trail.Parent=p
+            end
+            table.insert(streams,{p,e,phase+tau*(i-1)/profile[2]})
+        end
+        -- Four cubic arcs form each expanding circular wake without a solid disk.
+        for k=1,(near and math.max(wet and 1 or 0,profile[4]) or 0) do
+            local root=piece(fx,"ShockFront",hot,false)
+            root.Transparency=1
+            root.Size=V(.1,.1,.1)
+            local points,beams={},{}
+            for j=1,4 do points[j]=Instance.new("Attachment",root) end
+            for j=1,4 do
+                local beam=Instance.new("Beam")
+                beam.Attachment0=points[j]
+                beam.Attachment1=points[j%4+1]
+                beam.Color=ColorSequence.new(k==2 and Color3.fromHex("D8F8FF") or hot)
+                beam.FaceCamera=true
+                beam.LightEmission=.85
+                beam.Segments=10
+                beam.Enabled=false
+                beam.Parent=root
+                beams[j]=beam
+            end
+            table.insert(rings,{root,points,beams})
+        end
+        if near and not wet then
+            for i=1,profile[5] do
+                local a=phase+tau*i/profile[5]
+                local tip=floorAt(axis+radial(a)*radius*.86)
+                if not tip then continue end
+                local start=axis+up*3
+                local prev=start
+                for j=1,5 do
+                    local dest=start:Lerp(tip,j/5)
+                    if j<5 then dest+=radial(a+1.57)*rng:NextNumber(-1.2,1.2)+up*rng:NextNumber(-.65,.65) end
+                    local p=piece(fx,"Discharge",i%2==0 and Color3.fromHex("CEFFFF") or accent,true)
+                    lineTo(p,prev,dest,.13)
+                    table.insert(marks,{p,(i-1)*.065,.16})
+                    prev=dest
+                end
+            end
+        end
+        for _,m in marks do m[1].Transparency=1 end
+        local time,beat=0,0
+        connection=game:GetService("RunService").RenderStepped:Connect(function(dt)
+            time+=dt
+            if time>=duration+.4 or camera~=workspace.CurrentCamera then
+                connection:Disconnect()
+                fx:Destroy()
+                return
+            end
+            local u=math.min(1,time/duration)
+            local hub=axis-up*(4*u)
+            if beat<3 and u>=(beat+1)*.24 then
+                beat+=1
+                local pos=point-up*(4*u)+radial(phase+beat*2.4)*power
+                impact(pos,up,kind,tier==3 and beat==2,power*.77)
+                if tier==3 and beat==2 and not wet then fracture(pos,up,.7,false,tint,kind) end
+            end
+            for _,m in marks do
+                local t=(time-m[2])/m[3]
+                m[1].Transparency=t<0 and 1 or math.clamp((t-.46)*1.86,0,1)
+            end
+            for i,s in streams do
+                local sign=if (tier==5 or tier==8) and i%2==0 then -1 else 1
+                local a=s[3]+profile[6]*sign*u*(4+tier*.62)
+                local width=if tier==4 then .62 else .34+.43*u
+                local height=if tier==4 then math.sin(u*math.pi)*4 else (i%2)*.4+1.5*u
+                s[1].Position=hub+radial(a)*radius*width+up*(height+.4)
+                s[2].Rate=u<1 and (near and 23 or 12) or 0
+            end
+            for k,r in rings do
+                local t=(time-(k-1)*.12)/math.min(.58,duration*.86)
+                if t>=0 and t<1 then
+                    local rad=radius*(.32+1.05*(1-(1-t)^2))
+                    r[1].Position=hub+up*(.5+(k-1)*.75)
+                    for j,a in r[2] do
+                        local angle=tau*j/4
+                        a.CFrame=CFrame.fromMatrix(radial(angle)*rad,radial(angle+math.pi/2),up)
+                        local beam=r[3][j]
+                        beam.CurveSize0=rad*.552285
+                        beam.CurveSize1=rad*.552285
+                        beam.Width0=power*.15*(1-t)
+                        beam.Width1=beam.Width0
+                        beam.Enabled=true
+                    end
+                else
+                    for _,beam in r[3] do beam.Enabled=false end
+                end
+            end
+            for _,d in drops do
+                local pos=point+d[2]*time-up*22*time*time
+                d[1].Position=pos
+                d[1].Size=Vector3.one*math.max(.01,d[3]*(1-time))
+                d[1].Transparency=math.clamp((time-.33)*4,0,1)
+            end
         end)
     end
-end)
+    remote:WaitForChild("RigImpact").OnClientEvent:Connect(playCut)
+end
 remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,wet,broken,kind)
     if ch and ch~=player.Character then swing(ch,id,interval) end
     if (workspace.CurrentCamera.CFrame.Position-point).Magnitude>110 then return end
