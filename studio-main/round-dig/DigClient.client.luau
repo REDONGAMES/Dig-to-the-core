@@ -363,6 +363,7 @@ local function reset()
     autoTool,autoId,autoMode,autoPoint=nil,nil,nil,nil
 end
 input.WindowFocusReleased:Connect(reset)
+game:GetService("GuiService").MenuOpened:Connect(reset)
 input.TextBoxFocused:Connect(reset)
 player.CharacterAdded:Connect(reset)
 -- Layer poses after Animate, then remove our offsets before the next animation step.
@@ -1448,7 +1449,7 @@ local function strike(ch,tool,target,whole,repeated)
         if player.Character==ch and tool.Parent==ch and tool:GetAttribute("GearId")==id and not ch:GetAttribute("FocusUntil") and gui.Enabled then
             local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
             local root=ch:FindFirstChild("HumanoidRootPart")
-            if root and not (hud and hud:GetAttribute("Modal")) and targetAt(ch,root,target,tool,true)~=nil then remote:FireServer(target) end
+            if root and not (hud and hud:GetAttribute("Modal")) and targetAt(ch,root,target,tool,true)~=nil then remote:FireServer(target,id) end
         end
     end)
 end

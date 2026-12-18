@@ -787,7 +787,7 @@ control.Parent=prompt
 end
 for _,m in all do task.spawn(installRig,m) end
 
-remote.OnServerEvent:Connect(function(player,target)
+remote.OnServerEvent:Connect(function(player,target,strikeId)
     local now = os.clock()
     local due=timers[player] or 0
     local id,level=hud.ActiveTool(player)
@@ -807,6 +807,8 @@ remote.OnServerEvent:Connect(function(player,target)
     if target=="home" or ch:GetAttribute("FocusUntil") then return end
     local tool = ch:FindFirstChildOfClass("Tool")
     if not tool or not tool:IsA("Tool") or not tool:GetAttribute("MasterDig") then return end
+    -- A delayed swing must never use the next tool's power or area.
+    if strikeId~=id or tool:GetAttribute("GearId")~=id then return end
     if typeof(target)~="Vector3" then return end
     local pos = root.Position
     if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF then return end

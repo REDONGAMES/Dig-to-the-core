@@ -1692,6 +1692,8 @@ local function hydrate()
  local d=game.HttpService:JSONDecode(raw)
  if petLab.data.PetOwner~=d.PetOwner and (modal=="펫 뽑기" or modal=="펫 합성") then modal=nil ui:SetAttribute("Modal",nil) end
  if petLab.data.RigOwner~=d.RigOwner or myRigLevel~=(d.RigLevel or 1) then confirmRig=nil end
+ -- GuestBagSwitchV1
+ if petLab.data.PetOwner~=d.PetOwner then hydrated=false end
  petLab.data=d
  equipment=d.Tools
  myRigLevel=d.RigLevel or 1

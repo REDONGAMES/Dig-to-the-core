@@ -486,6 +486,14 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
   if (host~=pl and not api.save(host,false)) or not api.save(pl,false) or not pcall(function() Teleport:TeleportAsync(config.LobbyPlaceId,{pl}) end) then fail(pl) end
  end
 end)
+-- MineExposureResetV1
+local function clearExposure(pl,s)
+ setBurning(s,false)
+ s.heat=0
+ if pl:GetAttribute("Heat")~=0 then pl:SetAttribute("Heat",0) end
+ if pl:GetAttribute("DTCDepth")~=0 then pl:SetAttribute("DTCDepth",0) end
+ if pl:GetAttribute("SfxContact")~=nil then pl:SetAttribute("SfxContact",nil) end
+end
 local function startProfile(pl)
  local function watch(ch)
   local hum=ch:WaitForChild("Humanoid",10)
@@ -526,6 +534,8 @@ local elapsed=0
   for _,pl in ipairs(Players:GetPlayers()) do
    if pl:GetAttribute("Site") then
     api.TrackPosition(pl,pl.Character)
+    local prior=states[pl]
+    if prior and prior.char~=pl.Character then setBurning(prior,false) end
     local s=get(pl)
     local hum=s.char and s.char:FindFirstChildOfClass("Humanoid")
     if hum and hum.Health>0 then
@@ -537,12 +547,13 @@ local elapsed=0
        local pos=zone.CFrame:PointToObjectSpace(root.Position)
        inside=pos.X^2+pos.Z^2<=(zone.Size.X*.5)^2 and pos.Y>=0 and pos.Y<=6
       end
-      if inside and not s.onSalePad then
-       s.onSalePad=true
+      -- GroundedSalePadV1
+      if not inside then
+       s.onSalePad=nil
+      elseif s.onSalePad~=zone and hum.FloorMaterial~=Enum.Material.Air and not hum.Sit then
+       s.onSalePad=zone
        local amount=api.SellAll(pl)
        if amount~=0 then remote:FireClient(pl,"terrainPaid",amount,zone.Position) end
-      else
-       s.onSalePad=inside
       end
      end
      local d=measure(pl)
@@ -562,14 +573,14 @@ local elapsed=0
      elseif d==0 and s.heat<100 and hum.Health<hum.MaxHealth then
       hum.Health=math.min(hum.MaxHealth,hum.Health+REGEN*math.min(step,1))
      end
-     setBurning(s,s.heat>=100 and hum.Health>0)
+     if hum.Health<=0 then clearExposure(pl,s)
+     else setBurning(s,s.heat>=100 and hum.Health>0) end
     else
-     setBurning(s,false)
+     clearExposure(pl,s)
     end
    elseif states[pl] then
-    setBurning(states[pl],false)
+    clearExposure(pl,states[pl])
     states[pl]=nil
-    pl:SetAttribute("Heat",0)
    end
   end
  end)
