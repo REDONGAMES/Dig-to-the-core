@@ -169,6 +169,150 @@ local function coolerQuote(pl)
  pl:SetAttribute("WorkshopCooler",game.HttpService:JSONEncode({tier=tier,rate=rate,price=price,after=after,owner=api.Host(pl)==pl}))
 end
 local upgrades={}
+local function ensureSaleZone(plot)
+ local exchange=plot:FindFirstChild("Ore Exchange")
+ local pad=exchange and exchange:FindFirstChild("Counter pad")
+ if not pad then return end
+ -- Keep the inner edge fixed when expanding from 8 to 12 studs.
+ if not exchange:GetAttribute("SaleShift4") then
+  local parts,frames={},{}
+  local delta=pad.CFrame.LookVector*4
+  for _,part in exchange:GetDescendants() do
+   if part:IsA("BasePart") then
+    table.insert(parts,part)
+    table.insert(frames,part.CFrame+delta)
+   end
+  end
+  workspace:BulkMoveTo(parts,frames,Enum.BulkMoveMode.FireCFrameChanged)
+  exchange:SetAttribute("SaleShift4",true)
+ end
+ local existing=exchange:FindFirstChild("TerrainSaleZone")
+ if existing and existing:GetAttribute("MintSale") then return existing end
+ local zone=Instance.new("Part")
+ zone.Name="TerrainSaleZone"
+ zone.Size=Vector3.new(12,.04,12)
+ zone.Anchored=true
+ zone.CanCollide=false
+ zone.CanTouch=false
+ zone.CanQuery=false
+ zone.CastShadow=false
+ zone.Transparency=1
+ local offset=pad.Size.Z*.5+6.35
+ local sand=plot:FindFirstChild("Dune sand")
+ local ground=if sand then sand.Position.Y+sand.Size.Y*.5 else .05
+ zone.CFrame=pad.CFrame*CFrame.new(0,ground+.025-pad.Position.Y,offset)
+ local surface=Instance.new("SurfaceGui")
+ surface.Name="AutoSale"
+ surface.Face=Enum.NormalId.Top
+ surface.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+ surface.CanvasSize=Vector2.new(512,512)
+ surface.LightInfluence=0
+ surface.MaxDistance=125
+ surface.Parent=zone
+ local disk=Instance.new("Frame")
+ disk.Size=UDim2.fromOffset(500,500)
+ disk.Position=UDim2.fromOffset(6,6)
+ disk.BackgroundColor3=Color3.fromHex("087965")
+ disk.BackgroundTransparency=.34
+ disk.BorderSizePixel=0
+ disk.Parent=surface
+ local corner=Instance.new("UICorner")
+ corner.CornerRadius=UDim.new(.5,0)
+ corner.Parent=disk
+ local stroke=Instance.new("UIStroke")
+ stroke.Color=Color3.fromHex("62FFDA")
+ stroke.Thickness=11
+ stroke.Parent=disk
+ local function ring(parent,scale,width,color,alpha)
+  local f=Instance.new("Frame")
+  f.AnchorPoint=Vector2.new(.5,.5)
+  f.Position=UDim2.fromScale(.5,.5)
+  f.Size=UDim2.fromScale(scale,scale)
+  f.BackgroundTransparency=1
+  f.Parent=parent
+  local c=Instance.new("UICorner",f)
+  c.CornerRadius=UDim.new(.5,0)
+  local line=Instance.new("UIStroke",f)
+  line.Color=Color3.fromHex(color)
+  line.Thickness=width
+  line.Transparency=alpha
+ end
+ disk.BackgroundTransparency=.47
+ disk.BackgroundColor3=Color3.fromHex("00AB80")
+ stroke.Thickness=7
+ ring(disk,.90,34,"36FFBD",.72)
+ ring(disk,.84,4,"CEFFF1",.16)
+ ring(disk,.68,2,"64FFCC",.4)
+ local light=Instance.new("PointLight",zone)
+ light.Color=Color3.fromHex("45FFBB")
+ light.Range=9
+ light.Brightness=1.35
+ local aura=Instance.new("ParticleEmitter")
+ aura.Name="MintRise"
+ aura.Texture="rbxasset://textures/particles/sparkles_main.dds"
+ aura.Color=ColorSequence.new(Color3.fromHex("50FFB1"),Color3.fromHex("DDFFF6"))
+ aura.LightEmission=.85
+ aura.Size=NumberSequence.new(.48,.12)
+ aura.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.18,.12),NumberSequenceKeypoint.new(1,1)})
+ aura.Speed=NumberRange.new(1.4,2.6)
+ aura.Lifetime=NumberRange.new(.9,1.6)
+ aura.Rate=4
+ for i=1,12 do
+  local a=math.pi*i/6
+  local node=Instance.new("Attachment",zone)
+  node.Position=Vector3.new(math.cos(a)*5.4,.08,math.sin(a)*5.4)
+  aura:Clone().Parent=node
+ end
+ aura:Destroy()
+ local sign=Instance.new("BillboardGui")
+ sign.Name="SaleSign"
+ sign.Size=UDim2.fromScale(8,2.6)
+ sign.StudsOffsetWorldSpace=Vector3.new(0,7.5,0)
+ sign.MaxDistance=105
+ sign.LightInfluence=0
+ sign.Parent=zone
+ local panel=Instance.new("Frame",sign)
+ panel.Size=UDim2.fromScale(.95,.73)
+ panel.Position=UDim2.fromScale(.025,.06)
+ panel.BackgroundColor3=Color3.new(1,1,1)
+ panel.BorderSizePixel=0
+ Instance.new("UICorner",panel).CornerRadius=UDim.new(.45,0)
+ local border=Instance.new("UIStroke",panel)
+ border.Color=Color3.fromHex("83FFCC")
+ border.Thickness=2
+ local grad=Instance.new("UIGradient",panel)
+ grad.Color=ColorSequence.new(Color3.fromHex("12655B"),Color3.fromHex("062336"))
+ grad.Rotation=90
+ local function caption(parent,str,x,y,w,h,color)
+  local label=Instance.new("TextLabel",parent)
+  label.Position=UDim2.fromScale(x,y)
+  label.Size=UDim2.fromScale(w,h)
+  label.BackgroundTransparency=1
+  label.Text=str
+  label.Font=Enum.Font.BuilderSansExtraBold
+  label.TextScaled=true
+  label.TextColor3=Color3.fromHex(color)
+  label.TextStrokeColor3=Color3.fromHex("053332")
+  label.TextStrokeTransparency=.28
+  return label
+ end
+ caption(panel,"자동판매",.22,.12,.70,.76,"F1FFFA")
+ local coin=caption(panel,"$",.045,.15,.175,.70,"FFDF77")
+ coin.BackgroundTransparency=0
+ coin.BackgroundColor3=Color3.fromHex("86501B")
+ Instance.new("UICorner",coin).CornerRadius=UDim.new(.5,0)
+ Instance.new("UIStroke",coin).ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+ coin.UIStroke.Color=Color3.fromHex("FFDC73")
+ caption(sign,"▼",.39,.76,.22,.24,"88FFCF")
+ zone:SetAttribute("MintSale",true)
+ if existing then existing:Destroy() end
+ zone.Parent=exchange
+ return zone
+end
+
+local saleZones={}
+-- Older catalogs sell all minerals. Keep their manual counter until terrain sales are installed.
+local terrainSales=type(require(game.ReplicatedStorage:WaitForChild("OreCatalog")).terrainSale)=="function"
 local counters,workshops,nextSwitch={},{},{}
 local function atCounter(pl,root)
  local character=pl.Character
@@ -222,30 +366,34 @@ for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
   end)
   prompt.Parent=bench
  end
- local exchange=plot:FindFirstChild("Ore Exchange")
- local npc=exchange and exchange:FindFirstChild("Appraiser")
- local root=npc and npc:FindFirstChild("HumanoidRootPart")
- if root then
-  local prompt=Instance.new("ProximityPrompt")
-  prompt.Name="AppraiseResources"
-  prompt.Style=Enum.ProximityPromptStyle.Custom
-  prompt.ObjectText="광물 감정사"
-  prompt.ActionText="자원 판매"
-  prompt.KeyboardKeyCode=Enum.KeyCode.E
-  prompt.GamepadKeyCode=Enum.KeyCode.ButtonX
-  prompt.HoldDuration=0
-  prompt.MaxActivationDistance=12
-  prompt.RequiresLineOfSight=false
-  prompt.Triggered:Connect(function(pl)
-   if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] or pl:GetAttribute("Site")~=id or not atCounter(pl,root) then return end
-   workshops[pl]=nil
-   upgrades[pl]=nil
-   counters[pl]=root
-   remote:FireClient(pl,"openExchange",prompt)
-  end)
-  prompt.Parent=root
+ if terrainSales then
+  saleZones[id]=ensureSaleZone(plot)
  else
-  warn("Missing appraiser at "..id)
+  local exchange=plot:FindFirstChild("Ore Exchange")
+  local npc=exchange and exchange:FindFirstChild("Appraiser")
+  local root=npc and npc:FindFirstChild("HumanoidRootPart")
+  if root then
+   local prompt=Instance.new("ProximityPrompt")
+   prompt.Name="AppraiseResources"
+   prompt.Style=Enum.ProximityPromptStyle.Custom
+   prompt.ObjectText="광물 감정사"
+   prompt.ActionText="자원 판매"
+   prompt.KeyboardKeyCode=Enum.KeyCode.E
+   prompt.GamepadKeyCode=Enum.KeyCode.ButtonX
+   prompt.HoldDuration=0
+   prompt.MaxActivationDistance=12
+   prompt.RequiresLineOfSight=false
+   prompt.Triggered:Connect(function(pl)
+    if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] or pl:GetAttribute("Site")~=id or not atCounter(pl,root) then return end
+    workshops[pl]=nil
+    upgrades[pl]=nil
+    counters[pl]=root
+    remote:FireClient(pl,"openExchange",prompt)
+   end)
+   prompt.Parent=root
+  else
+   warn("Missing appraiser at "..id)
+  end
  end
 end
 local function currentCounter(pl,part)
@@ -397,6 +545,22 @@ local elapsed=0
     local s=get(pl)
     local hum=s.char and s.char:FindFirstChildOfClass("Humanoid")
     if hum and hum.Health>0 then
+     local zone=saleZones[pl:GetAttribute("Site")]
+     if zone then
+      local root=s.char:FindFirstChild("HumanoidRootPart")
+      local inside=false
+      if root and pl:GetAttribute("MineReady") and pl:GetAttribute("HUD16State") and not travelling[pl] then
+       local pos=zone.CFrame:PointToObjectSpace(root.Position)
+       inside=pos.X^2+pos.Z^2<=(zone.Size.X*.5)^2 and pos.Y>=0 and pos.Y<=6
+      end
+      if inside and not s.onSalePad then
+       s.onSalePad=true
+       local amount=api.SellAll(pl)
+       if amount~=0 then remote:FireClient(pl,"terrainPaid",amount,zone.Position) end
+      else
+       s.onSalePad=inside
+      end
+     end
      local d=measure(pl)
      api.TickLamp(pl,d,step)
      local contact=moltenContact(s.char,d)
