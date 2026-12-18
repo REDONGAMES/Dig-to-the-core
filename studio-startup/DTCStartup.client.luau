@@ -49,7 +49,7 @@ local function preloadImages()
     task.spawn(function()
         local probes = {}
         for name,id in assets do
-            if studio or lobby or name=="Panorama" or name=="EarthHD" or name=="MinerHD" then
+            if lobby or name=="Panorama" or name=="EarthHD" or name=="MinerHD" then
                 local probe = Instance.new("ImageLabel")
                 probe.Image = id
                 table.insert(probes,probe)
@@ -220,7 +220,7 @@ local function start()
     local bg = image("Panorama")
     local titleHD = image("EarthHD")
     local sprites = image("MinerHD")
-    if lobby or studio then intro() end
+    if lobby then intro() end
     local walls = item("ImageLabel",cover,0,0,1280,720)
     walls.ImageContent = bg
     walls.ScaleType = Enum.ScaleType.Stretch
