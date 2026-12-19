@@ -33,7 +33,11 @@ return function(ui,rect,text,obj,icon,images)
   return obj("UIStroke",p,{Thickness=1.2,Color=rgb(c),Transparency=opacity})
  end
  local function place()
-  for i,r in rows do animate(r.frame,.19,{Position=off(0,(i-1)*82)}) end
+  local y=0
+  for _,r in rows do
+   animate(r.frame,.19,{Position=off(0,y)})
+   y+=r.frame.Size.Y.Offset+6
+  end
  end
  local function remove(r)
   local i=table.find(rows,r)
@@ -55,12 +59,34 @@ return function(ui,rect,text,obj,icon,images)
   value.TextXAlignment=Enum.TextXAlignment.Right
   return value
  end
+ local function insert(r)
+  if #rows>=(ui.AbsoluteSize.Y<510 and 2 or 3) then remove(rows[1]) end
+  local y=0
+  for _,v in rows do y+=v.frame.Size.Y.Offset+6 end
+  r.frame.Position=off(22,y)
+  table.insert(rows,r)
+  animate(r.frame,.2,{GroupTransparency=0})
+  place()
+  return r
+ end
  local function make(kind,ore)
-  local bag=kind=="bag" or kind=="stock"
+  if kind=="bag" then
+   local f=rect(dock,0,0,150,48,nil,nil,nil,nil,"CanvasGroup")
+   f.Name="OrePickup"
+   f.GroupTransparency=1
+   local image=icon(f,ore)
+   image.Position=off(1,1)
+   image.Size=off(46,46)
+   local count=label(f,"",50,2,98,44,24,"FFFFFF")
+   count.Name="Quantity"
+   edge(count,"101A28",.1)
+   return insert({frame=f,kind=kind,qty=0,count=count})
+  end
+  local stock=kind=="stock"
   local sale=kind=="pad"
-  local tint=bag and "66ECCA" or sale and "FFC970" or "9CBFFF"
+  local tint=stock and "66ECCA" or sale and "FFC970" or "9CBFFF"
   local f=rect(dock,18,0,336,76,nil,nil,nil,nil,"CanvasGroup")
-  f.Name=bag and "OrePickup" or sale and "TerrainReceipt" or "OreSalePickup"
+  f.Name=stock and "OrePickup" or sale and "TerrainReceipt" or "OreSalePickup"
   f.GroupTransparency=1
   local p=rect(f,2,2,332,72,"FFFFFF",16)
   obj("UIGradient",p,{Color=ColorSequence.new(rgb("213D57"),rgb("0D182F")),Rotation=25})
@@ -79,27 +105,20 @@ return function(ui,rect,text,obj,icon,images)
   rect(plate,48,12,4,4,"FFFFFF",1,45)
   local title=label(p,"",73,4,162,28,19,"F4FAFF")
   local chip=rect(p,240,7,82,22,tint,7,0,.85)
-  local tag=label(chip,kind=="stock" and "시추기 보관" or kind=="rig" and "시추기 판매" or bag and "가방 획득" or sale and "판매 완료" or "자동 판매",3,0,76,22,13,tint)
+  local tag=label(chip,kind=="stock" and "시추기 보관" or kind=="rig" and "시추기 판매" or sale and "판매 완료" or "자동 판매",3,0,76,22,13,tint)
   tag.TextXAlignment=Enum.TextXAlignment.Center
   local r={frame=f,title=title,kind=kind,qty=0,coins=0,gems=0,tag=tag}
-  if bag then
+  if stock then
    r.count=label(p,"",74,31,98,26,20,tint)
-   r.space=label(p,"",173,31,148,26,14,"C0D9EA")
+   r.space=label(p,"판매대에서 정산",173,31,148,26,14,"C0D9EA")
    r.space.TextXAlignment=Enum.TextXAlignment.Right
-   local track=rect(p,74,59,247,5,"081729",3)
-   r.fill=rect(track,0,0,0,5,tint,3)
   else
    r.coin=currency(p,73,sale and 249 or 111,false)
    if not sale then r.gem=currency(p,190,132,true) end
   end
-  if #rows>=(ui.AbsoluteSize.Y<510 and 2 or 3) then remove(rows[1]) end
-  f.Position=off(22,#rows*82)
-  table.insert(rows,r)
-  animate(f,.2,{GroupTransparency=0})
-  place()
-  return r
+  return insert(r)
  end
- return function(kind,ore,n,coins,gems,used,limit,mixed)
+ return function(kind,ore,n,coins,gems,_used,_limit,mixed)
   local now=os.clock()
   local row
   for _,v in rows do
@@ -111,20 +130,16 @@ return function(ui,rect,text,obj,icon,images)
    row.start=now
   end
   row.qty+=n or 0
-  row.mixed=row.mixed or mixed
-  local name=ore and (ore.label or ore.key) or "가방 · 시추기 정산"
-  row.title.Text=name..(row.mixed and " 외" or "")..((kind=="ore" or kind=="rig") and row.qty>1 and " ×"..digits(row.qty) or "")
+  if kind=="bag" then
+   row.count.Text=digits(row.qty)
+  else
+   row.mixed=row.mixed or mixed
+   local name=ore and (ore.label or ore.key) or "가방 · 시추기 정산"
+   row.title.Text=name..(row.mixed and " 외" or "")..((kind=="ore" or kind=="rig") and row.qty>1 and " ×"..digits(row.qty) or "")
+  end
   if kind=="stock" then
    row.count.Text="+"..digits(row.qty).."개"
-   row.space.Text="판매대에서 정산"
-   row.fill.Parent.Visible=false
-  elseif kind=="bag" then
-   local full=used>=limit
-   row.count.Text="+"..digits(row.qty).."개"
-   row.space.Text=full and "가방 가득 참 · 판매 가능" or limit==math.huge and "가방 무제한" or "남은 공간  "..digits(limit-used).." / "..digits(limit)
-   row.fill.BackgroundColor3=rgb(full and "FFAD67" or "66ECCA")
-   animate(row.fill,.24,{Size=UDim2.new(math.clamp(used/math.max(limit,1),0,1),0,0,5)})
-  else
+  elseif kind~="bag" then
    row.coins=cash.add(row.coins,coins)
    row.coin.Text="+"..cash.format(row.coins)
    row.gems+=gems or 0
