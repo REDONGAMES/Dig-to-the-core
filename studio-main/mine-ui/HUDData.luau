@@ -729,7 +729,7 @@ function api.RecordDig(pl,depth)
  end
  if depth<=d.BestDepth then return false end
  if depth>=rebirth.depth and d.BestDepth<rebirth.depth then
-  d.Clears=math.max(d.Clears or 0,rebirth.count(d.Rebirth))+1
+  d.Clears=(d.Clears or 0)+1
  end
  d.BestDepth=depth
  sync(pl)

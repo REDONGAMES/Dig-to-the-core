@@ -672,6 +672,40 @@ control.Parent=prompt
             mount.WorldPosition=cooler:PointToWorldSpace(V(0,3,-3))+V(8*towardCenter,0,0)
         end
         head=skin.Head
+        -- RigTipAlignmentV1. Fleet rotors have individual mesh origins.
+        if skin:GetAttribute("Fleet08") and skin:GetAttribute("HeadRise")==nil then
+            local low=math.huge
+            for _,part in head:GetDescendants() do
+                if not part:IsA("BasePart") or part.Transparency>=1 then continue end
+                local cf,size=part.CFrame,part.Size
+                local height=math.abs(cf.RightVector.Y)*size.X+math.abs(cf.UpVector.Y)*size.Y+math.abs(cf.LookVector.Y)*size.Z
+                low=math.min(low,cf.Y-height*.5)
+            end
+            if low<math.huge then
+                local rise=.05-low
+                if math.abs(rise)<.001 then rise=0 end
+                local lift=Vector3.yAxis*rise
+                local pivot=skin:GetAttribute("ChuckOrigin")+lift
+                local bitOrigin=skin:GetAttribute("BitOrigin")+lift
+                head:PivotTo(pivot)
+                local hull=head:FindFirstChild("CutterHull")
+                if hull then
+                    -- The final rotor's invisible cylinder originally stopped 31 studs above its tip.
+                    -- Preserve the original upper contact and diameter.
+                    local top=hull.Position.Y+hull.Size.X*.5
+                    local height=top-.05
+                    if height>.01 and math.abs(hull.Size.X-height)>.001 then
+                        hull.Size=V(height,hull.Size.Y,hull.Size.Z)
+                        hull.CFrame=CFrame.new(hull.Position.X,top-height*.5,hull.Position.Z)*hull.CFrame.Rotation
+                    end
+                end
+                skin:SetAttribute("HeadRise",rise)
+                for _,obj in {skin,model} do
+                    obj:SetAttribute("ChuckOrigin",pivot)
+                    obj:SetAttribute("BitOrigin",bitOrigin)
+                end
+            end
+        end
         -- Rebuild with the moving head. The old assembly owns its connection.
         local cf,size=head:GetBoundingBox()
         local chuck=head.Chuck

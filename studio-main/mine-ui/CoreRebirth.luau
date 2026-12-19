@@ -40,7 +40,7 @@ function R.reset(d,fresh)
   fresh[key]=d[key]
  end
  fresh.Rebirth=R.count(d.Rebirth)+1
- fresh.Clears=math.max(d.Clears or 0,fresh.Rebirth)
+ fresh.Clears=d.Clears or 0
  fresh.HighestDepth=math.max(d.HighestDepth or 0,d.BestDepth or 0)
  fresh.RunCoins=0
  fresh.RigLevel=1

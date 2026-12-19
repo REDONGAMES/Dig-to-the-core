@@ -380,6 +380,10 @@ local function animateRig(plot)
     local angle=0
     local depth=nil
     local segment=512
+    -- Fleet08: offsets from the chuck pivot to the visible frame and rotor hub,
+    -- with a small overlap so the pipe stays seated through rotation and travel.
+    local seats={{4.8,5.2},{4.8,6.3},{1.2,7.5},{5.3,8.9},{.6,10.2},{.6,11.7},{.6,16.4},{1.8,3.3}}
+    local seat
     local function draw(at)
         local home=skin:GetAttribute("BitOrigin")
         local mount=skin:GetAttribute("ChuckOrigin")
@@ -389,12 +393,17 @@ local function animateRig(plot)
         if skin:GetAttribute("Fleet08") then
             head:PivotTo((mount-drop)*CFrame.Angles(0,angle,0))
         end
-        local top=mount.Position+Vector3.yAxis*(chuck.Size.Y*.48)
-        local count=math.ceil(at/segment)
+        local upper=if seat then seat[1] else chuck.Size.Y*.48
+        local span=if seat then at+upper+seat[2] else at
+        -- RigTipAlignmentV1. Preserve the fixed machine seat and the rotor's individual insertion length.
+        local rise=skin:GetAttribute("HeadRise") or 0
+        span=math.max(0,span-rise)
+        local top=mount.Position+Vector3.yAxis*(upper-rise)
+        local count=math.ceil(span/segment)
         for i=#pipes,count+1,-1 do pipes[i]:Destroy() pipes[i]=nil end
         for i=1,count do
             local p=pipes[i]
-            local length=math.min(segment,at-(i-1)*segment)
+            local length=math.min(segment,span-(i-1)*segment)
             if not p then
                 p=Instance.new("Part")
                 p.Name="DrillShaft"
@@ -407,7 +416,7 @@ local function animateRig(plot)
                 p.CanQuery=false
                 p.CastShadow=false
                 pipes[i]=p
-            elseif i<count and p.Size.X>=segment then continue end
+            elseif i<count and p.Size.X>=segment+.159 then continue end
             local diameter=chuck.Size.X*.94
             p.Size=Vector3.new(length+.16,diameter,diameter)
             p.CFrame=CFrame.new(top-Vector3.yAxis*((i-1)*segment+length/2))*CFrame.Angles(0,0,math.pi/2)
@@ -429,6 +438,7 @@ local function animateRig(plot)
             table.clear(pipes)
             skin,head,depth=current,movingHead,nil
             local tier=rig:GetAttribute("RigLevel") or 1
+            seat=skin:GetAttribute("Fleet08") and seats[tier] or nil
             if tier>=5 and not bit:FindFirstChild("CuttingArc") then
                 local ice=tier==6 or tier==8
                 local arc=Instance.new("Trail")
@@ -1561,17 +1571,36 @@ local function strike(ch,tool,target,whole,repeated)
     end)
 end
 local function aimAt(root,mode,point)
-    if mode=="mouse" then
-        local camera=workspace.CurrentCamera
-        if not camera or (camera.Focus.Position-camera.CFrame.Position).Magnitude>1 then return mouse.Hit.Position end
-        point=camera.ViewportSize*.5
+    -- MoltenAimV1
+    local camera=workspace.CurrentCamera
+    if not camera then return end
+    local target,direction
+    if mode=="mouse" and (camera.Focus.Position-camera.CFrame.Position).Magnitude>1 then
+        target=mouse.Hit.Position
+    else
+        if mode=="mouse" then point=camera.ViewportSize*.5 end
+        if not point then return end
+        local view=camera:ViewportPointToRay(point.X,point.Y)
+        local params=RaycastParams.new()
+        params.FilterType=Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances={player.Character}
+        local hit=workspace:Raycast(view.Origin,view.Direction*100,params)
+        target=hit and hit.Position
+        direction=view.Direction
     end
-    local view=workspace.CurrentCamera:ViewportPointToRay(point.X,point.Y)
-    local params=RaycastParams.new()
-    params.FilterType=Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances={player.Character}
-    local hit=workspace:Raycast(view.Origin,view.Direction*100,params)
-    return hit and hit.Position
+    if target and (target-root.Position).Magnitude<20 then return target end
+    local depth=-root.Position.Y
+    if (depth>=scale.LavaStart and depth<scale.LavaEnd)
+        or (depth>=scale.Layers[2].bottom-scale.BlendWidth and depth<scale.Layers[3].bottom+scale.BlendWidth) then
+        local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if hum and hum:GetState()==Enum.HumanoidStateType.Swimming then
+            -- A submerged ray can miss or hit a distant wall. Supply a direction
+            -- inside the normal reach check, matching the server's 5-stud cut.
+            local dir=target and (target-root.Position) or direction
+            if dir and dir.Magnitude>.01 then return root.Position+dir.Unit*5 end
+        end
+    end
+    return target
 end
 local function activate(mode,point,touch)
     if not gui.Enabled then return end
