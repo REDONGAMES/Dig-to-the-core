@@ -27,3 +27,9 @@ StarterPlayerScripts에 studio-lobby의 DTCMineSettings를 ModuleScript로, Auru
 - 채굴장에서는 studio-main/mine-ui의 HUDData와 HUDService를 기존 upgrade-tree 버전보다 우선한다. FirstHUD의 자식 ModuleScript로 ShopFront, RelicToast, AncientRelicBook을 적용한다. AncientRelicBook 아래 유물 모델 10종을 유지한다.
 - 채굴장의 RelicRecoveryPrompt는 StarterPlayerScripts에 둔다. MineSimple14, RelicRecipes, ToolCatalog와 round-dig의 MineScale은 ReplicatedStorage에 둔다. DepositLayout과 Geology는 DigServer의 자식 ModuleScript다.
 - 두 맵 모두 편집본을 반영한 뒤 새 플레이 테스트에서 확인한다. 유물은 표면 노출도 70%부터 직접 회수할 수 있다.
+
+## 펫 동행과 뽑기 기계
+
+- 양쪽 맵의 StarterPlayerScripts에 PetCompanions를 LocalScript로 둔다. 채굴장은 studio-main/mine-ui, 로비는 studio-lobby/Collection 소스를 사용한다. 로비의 PetFallback은 PetCompanions 아래 ModuleScript로 둔다.
+- 두 맵에서 ReplicatedStorage의 PetModels와 PetMotion을 유지한다. 크기 조절은 동행용 복제본에만 적용한다.
+- 채굴장 ServerScriptService의 PetStations와 StarterPlayerScripts의 CounterPrompts를 함께 적용한다. ReplicatedStorage의 MineUITheme, PetProgression, ToolCatalog가 필요하다.

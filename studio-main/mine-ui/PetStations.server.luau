@@ -28,6 +28,8 @@ for _,cabinet in plaza:GetChildren() do
  stations[i]=point
  local prompt=Instance.new("ProximityPrompt")
  prompt.Name="OpenPets"
+ prompt:SetAttribute("MachineIndex",i)
+ prompt.Style=Enum.ProximityPromptStyle.Custom
  prompt.ActionText="가격과 확률 보기"
  prompt.ObjectText=spec.name.." 펫 뽑기"
  prompt.MaxActivationDistance=12
