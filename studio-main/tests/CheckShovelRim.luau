@@ -70,14 +70,41 @@ points={} paid=0
 local stone=V(6,-6,2)
 cell(p,140)
 cell(stone,255,2)
-local count=tools.hits(tools.tools.Spade,"Terrain_Stone",6,1)
-for i=1,count-1 do swing() end
-assert(paid==0 and points[p][1]==140 and points[stone][1]==255)
-swing()
-assert(paid==255 and points[p][1]==140 and points[stone][1]==0)
+for i=1,12 do swing() end
+assert(points[stone][1]==255 and not mine.wear[stone],"shovel damaged adjacent stone")
+for _,id in {"Spade","LargeSpade","PowerSpade","Pick"} do
+ for _,d in {6,146,150,298,302} do
+  local target=V(2,-d,2)
+  local tool=tools.tools[id]
+  local shovel=tool.row==1
+  local key=if shovel then "Terrain_Soil" else "Terrain_Stone"
+  local hits=tools.hits(tool,key,d,1)
+  if not shovel then assert(hits==(if d<300 then 2 else 3)) end
+  if shovel and d<300 then
+   assert(hits==(if d<150 or id=="PowerSpade" then 2 elseif id=="Spade" then 4 else 3))
+  end
+  hit.Position=target+V(0,1.8,0)
+  hit.Material=if shovel then scale.Palette.Soil.material else scale.Palette.Stone.material
+  points={} paid=0 mine.wear={}
+  cell(target,255,if shovel then 1 else 2)
+  for i=1,hits do
+   excavate(mine,hit,user,tool,false,nil,1)
+   assert(paid==(if i==hits then 255 else 0),id.." at "..d.." hit "..i)
+  end
+  if shovel then
+   cell(target,255,2)
+   for _=1,12 do excavate(mine,hit,user,tool,false,nil,1) end
+   assert(paid==255 and points[target][1]==255 and not mine.wear[target])
+  end
+ end
+end
+hit.Material=scale.Palette.Soil.material
+hit.Position=p+V(0,1.8,0)
+points={} paid=0 mine.wear={}
+cell(p,255)
 block=true
 for i=1,10 do swing() end
-assert(paid==255 and not mine.wear[p])
+assert(paid==0 and not mine.wear[p])
 -- Put the candidate just inside each tier's rounded rim, with no other material in range.
 block=false
 local cases=0

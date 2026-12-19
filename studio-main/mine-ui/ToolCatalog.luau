@@ -344,6 +344,15 @@ function shop.hits(item,key,depth,level)
    hits=math.min(hits,math.floor(priorSeconds[row]*rates[row][band[2]+1]))
   end
  end
+ -- The first ore band starts at 300. Cap only the intended starter tool families.
+ if (depth or 0)<300 then
+  if row==1 and key=="Terrain_Soil" then
+   local cap=if (depth or 0)<150 then 2 elseif item.stage==1 then 4 else 3
+   hits=math.min(hits,cap)
+  elseif row==2 and key=="Terrain_Stone" then
+   hits=math.min(hits,2)
+  end
+ end
  local minimum=if row==1 and key~="Terrain_Liquid" and key~="Terrain_Lava" then 2 else 1
  return math.max(minimum,math.ceil(hits/boost(level)-1e-9))
 end
@@ -385,7 +394,7 @@ end
 -- DTC equipment purchase prices v1
 -- Final shop prices. The existing upgrade fees are computed before these apply.
 local equipmentPrices={
- LargeSpade=300,
+ LargeSpade=150,
  PowerSpade=1500,
  Pick=2250,
  Pulse=48000,

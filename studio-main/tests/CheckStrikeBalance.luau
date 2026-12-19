@@ -1,6 +1,6 @@
-local tools=require(game.ReplicatedStorage.ToolCatalog)
+local tools=require(game.ReplicatedStorage.ToolCatalog:Clone())
 local rows={
- {"Soil",0,3,5,20,40},{"Soil",150,7,7,25,50},
+ {"Soil",0,2,5,20,40},{"Soil",150,4,7,25,50},
  {"Stone",300,10,3,5,60},{"Stone",950,18,7,6,80},{"Stone",2250,30,10,10,100},
  {"Upper",2500,45,14,10,130},{"Upper",5000,65,22,26,160},
  {"Lower",7250,90,32,29,200},{"Lower",9700,130,48,42,260},{"Lower",11700,180,65,55,300},
