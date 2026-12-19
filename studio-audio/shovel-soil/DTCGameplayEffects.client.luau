@@ -281,8 +281,29 @@ local function take(material,action,n)
  local prefix="DTC_"..material.."_"..action.."_"
  return prefix..string.format("%02d",vary(prefix,n))
 end
+-- Only Roblox bundled clips need compensation. Bank and Studio recordings stay at unity.
+local function bundledGain(name,looped)
+ if looped then
+  local id=tonumber(name:match("^DTC_A(%d+)_Loop$"))
+  if id and id>=746 and id<=753 then return 5.12 end -- rig tiers 1 to 8
+  if id and id>=241 and id<=248 then return 2.08 end -- hand drill
+  if id and id>=233 and id<=237 then return 1.28 end -- contact under load
+  return .32
+ end
+ local material,action=name:match("^DTC_(%a+)_(%a+)_%d+$")
+ if action=="Rig" then return 2.34 end
+ if action=="Hit" or action=="Heavy" or action=="Light" or action=="Break" or action=="Through" then
+  if material=="Stone" or material=="Upper" or material=="Lower" or material=="Iron" then return 3.12 end
+  if material=="Soil" or material=="Sand" or material=="Lava" or material=="Liquid" then return 2.6 end
+ end
+ if action=="Scrape" or action=="Debris" then return 1.04 end
+ return .52
+end
+local function oneShotVolume(vol,gain)
+ return math.min(vol*gain,gain>1 and 2 or .76)
+end
 local function fade(a,v,duration)
- if a:GetAttribute("DTCSoftLoop") then v*=.32 end
+ v*=a:GetAttribute("DTCBundledGain") or 1
  tween:Create(a,TweenInfo.new(duration,Enum.EasingStyle.Sine),{Volume=v}):Play()
 end
 local function create(name,vol,pos,range,looped,isZone)
@@ -296,10 +317,11 @@ local function create(name,vol,pos,range,looped,isZone)
  end
  if not path then return end
  local a=Instance.new("AudioPlayer")
- a.Name=name a.Asset=path a.Volume=looped and 0 or math.min(pitch and vol*.52 or vol,.76) a.Looping=looped
+ local gain=pitch and bundledGain(name,looped) or 1
+ a.Name=name a.Asset=path a.Volume=looped and 0 or oneShotVolume(vol,gain) a.Looping=looped
  if pitch then
   a.PlaybackSpeed=pitch
-  if looped then a:SetAttribute("DTCSoftLoop",true) end
+  if looped then a:SetAttribute("DTCBundledGain",gain) end
  end
  a.Parent=output
  local key=if isZone then "MineGainAmbient" else "MineGainEffects"
@@ -335,8 +357,13 @@ local function create(name,vol,pos,range,looped,isZone)
    if not replacement then return end
    a:Stop()
    a.Asset=replacement a.PlaybackSpeed=speed
-   if looped then a:SetAttribute("DTCSoftLoop",true) end
-   a.Volume*=looped and .32 or .52
+   local fallbackGain=bundledGain(name,looped)
+   if looped then
+    a:SetAttribute("DTCBundledGain",fallbackGain)
+    a.Volume*=fallbackGain
+   else
+    a.Volume=oneShotVolume(vol,fallbackGain)
+   end
    a:Play()
   end)
  end
