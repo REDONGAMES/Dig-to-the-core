@@ -43,7 +43,7 @@ local sakId=script:GetAttribute("SakAudioId")
 if game.PlaceId==101836088541822 and (studio or (tonumber(sakId) or 0)>0) then
  local sound=Instance.new("Sound")
  sound.Name="DTC_Sak"
- sound.SoundId=if (tonumber(sakId) or 0)>0 then "rbxassetid://"..sakId else "rbxasset://sounds/DTCEffects/DTC_Sak.ogg"
+ sound.SoundId=if (tonumber(sakId) or 0)>0 then "rbxassetid://"..sakId else "rbxasset://sounds/DTCEffects/DTC_EarthDig.ogg"
  sound.Parent=musicService
  soilSound=sound
 end
@@ -54,7 +54,7 @@ if game.PlaceId==101836088541822 and (studio or drillId>0) then
  for i=1,5 do
   local s=Instance.new("Sound")
   s.Name="DTC_DrillSoil"..i
-  s.SoundId=if drillId>0 then "rbxassetid://"..drillId else "rbxasset://sounds/DTCEffects/DTC_DrillSoil.ogg"
+  s.SoundId=if drillId>0 then "rbxassetid://"..drillId else "rbxasset://sounds/DTCEffects/DTC_EarthDrill.ogg"
   s.Parent=musicService
   drillPool[i]=s
  end
@@ -132,7 +132,8 @@ local function impact(ch,id,_,_,_,_,_,_,_,kind)
  if kind=="Stone" then stoneImpact(ch,kind) return end
  if not isLocalSoil(ch,kind) then return end
  local gain=musicService:GetAttribute("MineGainEffects") or 1
- if soilAudioReady() then
+ local tool=require(game.ReplicatedStorage.ToolCatalog).tools[id]
+ if soilAudioReady() and tool and tool.row==3 then
   cursor=cursor%#drillPool+1
   local sound=drillPool[cursor]
   local now=os.clock()
@@ -142,7 +143,7 @@ local function impact(ch,id,_,_,_,_,_,_,_,kind)
   sound.Volume=gain*(brush and .72 or .135)
   sound:Stop()
   sound:Play()
- elseif soilSound then
+ elseif soilSound and soilSound.IsLoaded then
   soilSound.Volume=.8*gain
   soilSound:Stop()
   soilSound:Play()
@@ -469,7 +470,7 @@ if mine then
   elseif (progress or 0)<.28 then action,n="Light",3
   elseif (progress or 0)>.76 then action,n="Heavy",3 end
   if kind=="Soil" then
-   if isLocalSoil(ch,kind) and (soilAudioReady() or (soilSound and soilSound.IsLoaded)) then return end
+   if isLocalSoil(ch,kind) and (row==3 and soilAudioReady() or (soilSound and soilSound.IsLoaded)) then return end
    local soilAction=if broken then "Break" elseif action=="Heavy" then "Heavy" elseif action=="Light" then "Light" else "Hit"
    local count=if soilAction=="Break" then 4 elseif soilAction=="Hit" then 5 else 3
    cue(take("Soil",soilAction,count),broken and .38 or .32,pos,60)
