@@ -461,6 +461,96 @@ end
 -- Visual treatment only. Controls retain their existing size and events.
 local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
 local trim={}
+-- Full bag: persistent inventory indicator and one transient receipt.
+function trim.fullMeter(p,x,y,width,height)
+ local rail=rect(p,x,y,width,height,"512D31",5)
+ rail.Name="FullMeter"
+ for i=0,11 do
+  local cell=rect(rail,2+i*(width-3)/12,2,(width-3)/12-1.5,height-4,"FFFFFF",2)
+  skin.fade(cell,i<8 and "FFE583" or "FFAF5B",i<8 and "FFA327" or "FF5A46")
+ end
+ return rail
+end
+function trim.fullPack(b)
+ local plate=rect(b,10,5,244,68,"142A43",15)
+ plate.Name="FullPack"
+ skin.edge(plate,"FFB448",2)
+ skin.fade(plate,"FFFFFF","B6C3D7")
+
+ local disc=dot(plate,5,5,58,"FFBC47")
+ skin.fade(disc,"FFF1A6","F6853A")
+ skin.edge(disc,"FFEEB2",1.5)
+ local icon=group(b,14,9,.94)
+ icon.Name="BagIcon"
+ pouch(icon,tier)
+ local label=text(plate,"가방 가득 참",69,6,91,28,16,"FFDF86")
+ label.TextScaled=true
+ obj("UITextSizeConstraint",label,{MaxTextSize=16})
+ local count=text(plate,usedSlots.." / "..limitText(),162,6,73,28,16,"FFFFFF")
+ count.TextScaled=true
+ obj("UITextSizeConstraint",count,{MaxTextSize=16})
+ trim.fullMeter(plate,70,35,163,12)
+ text(plate,"가방 열기  ›",70,47,163,19,13,"BDEFE8")
+end
+function trim.hideFull()
+ if trim.alert then trim.alert:Destroy() trim.alert=nil end
+end
+function trim.notifyFull()
+ if trim.alert or modal or not ui.Enabled or os.clock()<(trim.nextAlert or 0) then return end
+ trim.nextAlert=os.clock()+6
+ local ts=game:GetService("TweenService")
+ local box=rect(ui,0,0,406,104)
+ trim.alert=box
+ box.Name="BagFullReceipt"
+ box.ZIndex=98
+ box.AnchorPoint=Vector2.new(.5,0)
+ local scale=obj("UIScale",box,{Scale=1})
+ local function fit()
+  scale.Scale=math.clamp(math.min((ui.AbsoluteSize.X-24)/406,ui.AbsoluteSize.Y/480),.45,1)
+ end
+ fit()
+ local resize=ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+ box.Destroying:Once(function() resize:Disconnect() end)
+ local target=UDim2.new(.5,0,.106,12)
+ box.Position=target-UDim2.fromOffset(0,28)
+ rect(box,3,6,400,98,"081524",18,0,.28)
+ local card=rect(box,2,1,402,98,"172E48",17)
+ skin.edge(card,"0B192C",2)
+ local paper=rect(card,4,4,394,90,"FFFFFF",14)
+ skin.fade(paper,"FFFDF3","FFEAC2")
+ local medallion=rect(card,10,10,78,78,"19304A",13)
+ skin.edge(medallion,"FDB33A",2)
+ for i=0,4 do rect(medallion,10+i*14,4,7,6,"FFC954",1,24) end
+ local icon=group(medallion,7,9,1)
+ pouch(icon,tier)
+ local badge=dot(medallion,59,56,24,"DF492F")
+ skin.edge(badge,"FFFADE",2)
+ text(badge,"!",0,-1,24,24,20,"FFFFFF")
+ local title=text(card,"가방이 가득 찼어요",101,9,184,32,21,"182D45")
+ title.TextXAlignment=Enum.TextXAlignment.Left
+ title.TextScaled=true
+ obj("UITextSizeConstraint",title,{MaxTextSize=21})
+ local chip=rect(card,290,12,96,25,"8F3124",8)
+ local qty=text(chip,usedSlots.." / "..limitText(),4,0,88,25,16,"FFFFFF")
+ qty.TextScaled=true
+ obj("UITextSizeConstraint",qty,{MaxTextSize=16})
+ trim.fullMeter(card,101,43,285,12)
+ local pin=dot(card,102,66,14,"00846E")
+ dot(pin,4,4,6,"BCFFDB")
+ local guide=text(card,"광물 감정사 앞 민트색 원에서 판매하세요",123,59,263,28,15,"195B54")
+ guide.TextXAlignment=Enum.TextXAlignment.Left
+ guide.TextScaled=true
+ obj("UITextSizeConstraint",guide,{MaxTextSize=15})
+ ts:Create(box,TweenInfo.new(.3,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Position=target}):Play()
+ ts:Create(badge,TweenInfo.new(.19,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,3,true),{Rotation=13}):Play()
+ task.delay(3.4,function()
+  if trim.alert~=box then return end
+  ts:Create(box,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=UDim2.new(.5,0,0,-120)}):Play()
+  task.wait(.23)
+  if trim.alert==box then trim.hideFull() end
+ end)
+end
+
 do
  local base,slate,muted,accent="101D2B","213446","C0D0DF","6BE2CD"
  local function panel(p,x,y,w,h,alpha,tint,lit)
@@ -607,13 +697,14 @@ end
  if compact then obj("UIScale",bag,{Scale=.76}) end
  local palette=packs[tier]
  local full=usedSlots>=capacity()
- local accent=full and "FF7B69" or palette[2]
+ if full then trim.fullPack(bag) return end
+ local accent=palette[2]
  local bagIcon=group(bag,0,1,1.2)
  bagIcon.Name="BagIcon"
  bagIcon.AnchorPoint=Vector2.one*.5
  bagIcon.Position=off(38.4,39.4)
  pouch(bagIcon,tier)
- local name=text(bag,full and "가방 가득 참" or (palette[1]),77,18,91,25,16,full and "FF9483" or WHITE)
+ local name=text(bag,palette[1],77,18,91,25,16,WHITE)
  name.TextScaled=true
  obj("UITextSizeConstraint",name,{MaxTextSize=16})
  local qty=text(bag,usedSlots.." / "..limitText(),170,18,69,25,16,WHITE)
@@ -1703,14 +1794,18 @@ local function brightPanel()
   rect(a,132,323,314,20,trimColor,4)
   rect(a,135,326,308,14,paper,2)
   local width=math.round(308*math.clamp(usedSlots/cap,0,1))
-  if width>0 then
-   rect(a,135,326,width,14,full and "FF5265" or top,2).Name="CapacityFill"
+  if full then
+   trim.fullMeter(a,133,324,312,18).Name="CapacityFill"
+  elseif width>0 then
+   rect(a,135,326,width,14,top,2).Name="CapacityFill"
 
   end
-  for k=1,9 do rect(a,134+308*k/10,326,1,14,ink,0,0,.68) end
+  if not full then for k=1,9 do rect(a,134+308*k/10,326,1,14,ink,0,0,.68) end end
   if full then
-      rect(a,333,20,84,32,"A54231",4)
-   text(a,"가득 참",333,20,84,32,15,white)
+   local warning=rect(a,329,20,88,32,"FFFFFF",9)
+   skin.fade(warning,"FFEAA1","FFAB3E")
+   skin.edge(warning,"88432A",1.5)
+   text(warning,"가득 참",0,0,88,32,16,"60291D")
   end
  elseif petsOpen then
   if #equipped==0 then
@@ -1893,6 +1988,7 @@ local function update()
  tempFill.BackgroundColor3=color(tone);bulb.BackgroundColor3=color(tone)
 end
 draw=function()
+ if modal then trim.hideFull() end
  refreshCore=nil
  for _,preview in previewCache do preview.Parent=nil end
  if canvas then canvas:Destroy() end
@@ -2009,6 +2105,7 @@ local function hydrate()
    front.queueShower(receipt.amount,me.Character and me.Character:GetPivot().Position,age)
   end
  end
+ local wasFull=hydrated and usedSlots>=capacity()
  gems=d.Gems tier=d.Bag ores=d.Ores owned=d.Pets
  usedSlots=0
  for _,n in ores do usedSlots+=n end
@@ -2020,6 +2117,12 @@ local function hydrate()
   end end
  end
  sync()
+ if not hydrated or usedSlots<capacity() then
+  trim.hideFull()
+  trim.nextAlert=nil
+ elseif not wasFull then
+  trim.notifyFull()
+ end
  if hydrated and ui.Enabled then
   for key,n in ores do
    local gained=n-(before[key] or 0)
@@ -2082,6 +2185,10 @@ remote.OnClientEvent:Connect(function(msg,value,position,oreKey)
   showPickup("pad",nil,nil,value)
   return
 
+ end
+ if type(msg)=="string" and msg:find("가방이 가득",1,true) then
+  if usedSlots>=capacity() then trim.notifyFull() end
+  return
  end
  local notice=text(ui,msg,0,0,1,1,16,WHITE)
  notice.AnchorPoint=Vector2.new(.5,.5)
