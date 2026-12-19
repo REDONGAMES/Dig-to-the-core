@@ -422,10 +422,10 @@ local function turnXZ(x,z,n)
 end
 
 -- A separate random stream keeps existing deposits, relics and gem rolls intact.
-local EARLY_DEPTH=12
+-- Replay the original 256-320 section before filtering so saved cell IDs never shift.
 local function enrich(m,index,entries,height)
     local top=index*64
-    local shallow=math.max(EARLY_DEPTH,top+3.5)
+    local shallow=top+3.5
     local deep=top+height-3.5
     if shallow>=deep then return end
     local rng=Random.new(m.seed*512+index+21000000000000)
@@ -447,7 +447,7 @@ local function enrich(m,index,entries,height)
             if e.name~="SharedGem" then count+=1 end
         end
     end
-    local missing=math.round(1400*math.min(height,top+height-EARLY_DEPTH)/64)-count
+    local missing=math.round(1400*height/64)-count
     if missing<=0 then return end
     local offsets={}
     for x=-1,1 do for z=-1,1 do for y=-1,1 do
@@ -511,7 +511,6 @@ local function generateCanonical(m,index,height)
             angle=rng:NextNumber(0,2*math.pi),cell=400-i}
     end
     if oreCount==0 then
-        enrich(m,index,entries,height)
         m.layouts[index]=entries
         return entries
     end
@@ -548,6 +547,13 @@ local function generateCanonical(m,index,height)
     thinSharedGems(m,index,entries)
     addBonusGems(m,index,entries,oreHeight,height)
     enrich(m,index,entries,height)
+    if index*64<MIN_ORE_DEPTH then
+        local filtered={}
+        for _,e in entries do
+            if e.template or -e.pos.Y>=MIN_ORE_DEPTH then table.insert(filtered,e) end
+        end
+        entries=filtered
+    end
     m.layouts[index]=entries
     return entries
 end
@@ -1002,7 +1008,7 @@ end
 function M.pickupNearby(m,player,origin)
     scanRelics(m,-origin.Y,player,origin)
     local depth=-origin.Y
-    if depth<EARLY_DEPTH-10 then return end
+    if depth<MIN_ORE_DEPTH-10 then return end
     for i=math.max(0,math.floor((depth-10)/64)),math.floor((depth+10)/64) do
         local list=m.layouts[i]
         if not list then continue end
