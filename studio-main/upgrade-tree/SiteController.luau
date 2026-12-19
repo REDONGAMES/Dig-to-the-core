@@ -41,7 +41,9 @@ local function applySpeed(player,hum)
  hum:SetAttribute("MovementRelics",mask)
  local rank=player:GetAttribute("MiningMoveTier") or 0
  hum:SetAttribute("AppliedMoveTier",rank)
- hum.WalkSpeed=base*(1+movementCatalog.movePercent(rank)/100)*(if bit32.btest(mask,1) then 1.1 else 1)+(boost[player] and 8 or 0)
+ local petMove=player:GetAttribute("PetMove") or 0
+ hum:SetAttribute("AppliedPetMove",petMove)
+ hum.WalkSpeed=base*(1+petMove/100)*(1+movementCatalog.movePercent(rank)/100)*(if bit32.btest(mask,1) then 1.1 else 1)+(boost[player] and 8 or 0)
 end
 sprint.OnServerEvent:Connect(function(player,held)
  if typeof(held)~="boolean" or not player:GetAttribute("Site") then return end
@@ -273,7 +275,7 @@ while task.wait(.05) do
      break
     end
    end
-   if hum:GetAttribute("AppliedMoveTier")~=(pl:GetAttribute("MiningMoveTier") or 0) or riding~=(boost[pl]==true) or hum:GetAttribute("MovementRelics")~=(pl:GetAttribute("PlotRelicMask") or 0) then
+   if hum:GetAttribute("AppliedPetMove")~=(pl:GetAttribute("PetMove") or 0) or hum:GetAttribute("AppliedMoveTier")~=(pl:GetAttribute("MiningMoveTier") or 0) or riding~=(boost[pl]==true) or hum:GetAttribute("MovementRelics")~=(pl:GetAttribute("PlotRelicMask") or 0) then
     boost[pl]=riding or nil
     applySpeed(pl,hum)
    end

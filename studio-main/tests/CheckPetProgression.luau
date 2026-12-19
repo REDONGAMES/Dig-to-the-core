@@ -45,7 +45,7 @@ assert(lab.fuse(d,"pet0",2))
 local http=game.HttpService
 d=http:JSONDecode(http:JSONEncode(d))
 local r,v=lab.best(d,"pet0")
-assert(lab.valid(d) and r==3 and v==9 and d.Equipped[1]=="pet0" and d.PetStyles.pet0=="Core")
+assert(lab.valid(d) and r==3 and v==5.4 and d.Equipped[1]=="pet0" and d.PetStyles.pet0=="Core")
 for i=1,5 do lab.add(d,"pet29") end
 assert(not lab.fuse(d,"pet29",6))
 assert(not lab.valid({Pets=d.Pets,PetStacks={pet29={["1"]=5}}}))
@@ -66,7 +66,7 @@ for i,spec in ipairs(lab.machines) do
 end
 local factory=module("return function(petLab,cash,d) local api={} local function get()return d end local function sync()end\n"..section(server.HUDData.Source,"local randomPet=Random.new()","function api.GrantPet").."return api end")
 local api=factory(lab,cash,d)
-assert(api.PetPower({}).pet0==9)
+assert(api.PetPower({}).pet0==5.4)
 d.Coins=price*2
 local rev=d.PetRevision
 assert(api.PetAction({},"draw",1,0,rev))
@@ -107,8 +107,10 @@ local function mock(parent)
 end
 local names={}
 local function button(_,name)names[name]=true return mock(canvas) end
+local sample={{}}
+for i=0,29 do table.insert(sample[1],{"pet"..i,"Pet "..i}) end
 local function render(mode)
- panel.draw(mode,canvas,375,640,mock,mock,button,mock,function(parent)return Instance.new("TextLabel",parent)end,function(kind,parent,props) local o=Instance.new(kind,parent) for k,v in props or {} do o[k]=v end return o end,mock,{{{"pet0","Cat"}}},{})
+ panel.draw(mode,canvas,375,640,mock,mock,button,mock,function(parent)return Instance.new("TextLabel",parent)end,function(kind,parent,props) local o=Instance.new(kind,parent) for k,v in props or {} do o[k]=v end return o end,mock,sample,{})
 end
 render("펫 뽑기")
 panel.pick("pet0",render)
