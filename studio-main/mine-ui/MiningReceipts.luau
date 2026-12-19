@@ -13,12 +13,12 @@ return function(ui,rect,text,obj,icon,images)
  local dock=rect(ui,0,0,336,0)
  dock.Name="MiningReceipts"
  dock.ZIndex=80
- dock.AnchorPoint=Vector2.new(.5,0)
+ dock.AnchorPoint=Vector2.new(1,0)
  local scale=obj("UIScale",dock,{Scale=1})
  local function resize()
   local size=ui.AbsoluteSize
   scale.Scale=math.clamp(math.min((size.X-24)/336,size.Y/600),.62,1.08)
-  dock.Position=UDim2.fromScale(size.X>880 and .71 or .5,size.X>880 and .34 or .56)
+  dock.Position=UDim2.new(1,-12,0,12)
  end
  resize()
  ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
@@ -35,7 +35,7 @@ return function(ui,rect,text,obj,icon,images)
  local function place()
   local y=0
   for _,r in rows do
-   animate(r.frame,.19,{Position=off(0,y)})
+   animate(r.frame,.19,{Position=off(336-r.frame.Size.X.Offset,y)})
    y+=r.frame.Size.Y.Offset+6
   end
  end
@@ -45,7 +45,7 @@ return function(ui,rect,text,obj,icon,images)
   table.remove(rows,i)
   place()
   local f=r.frame
-  animate(f,.23,{Position=f.Position+off(36,-6),GroupTransparency=1})
+  animate(f,.23,{Position=f.Position+off(-14,-6),GroupTransparency=1})
   game.Debris:AddItem(f,.25)
  end
  local function currency(p,x,w,gem)
@@ -63,16 +63,17 @@ return function(ui,rect,text,obj,icon,images)
   if #rows>=(ui.AbsoluteSize.Y<510 and 2 or 3) then remove(rows[1]) end
   local y=0
   for _,v in rows do y+=v.frame.Size.Y.Offset+6 end
-  r.frame.Position=off(22,y)
+  r.frame.Position=off(336-r.frame.Size.X.Offset-14,y)
   table.insert(rows,r)
   animate(r.frame,.2,{GroupTransparency=0})
   place()
   return r
  end
  local function make(kind,ore)
-  if kind=="bag" then
+  if kind=="bag" or kind=="stock" then
    local f=rect(dock,0,0,150,48,nil,nil,nil,nil,"CanvasGroup")
    f.Name="OrePickup"
+   f.BackgroundTransparency=1
    f.GroupTransparency=1
    local image=icon(f,ore)
    image.Position=off(1,1)
@@ -82,11 +83,31 @@ return function(ui,rect,text,obj,icon,images)
    edge(count,"101A28",.1)
    return insert({frame=f,kind=kind,qty=0,count=count})
   end
-  local stock=kind=="stock"
-  local sale=kind=="pad"
-  local tint=stock and "66ECCA" or sale and "FFC970" or "9CBFFF"
+  if kind=="ore" or kind=="rig" then
+   local f=rect(dock,0,0,282,54,nil,nil,nil,nil,"CanvasGroup")
+   f.Name="OreSalePickup"
+   f.BackgroundTransparency=1
+   f.GroupTransparency=1
+   local image=icon(f,ore)
+   image.Position=off(1,2)
+   image.Size=off(50,50)
+   local name=label(f,ore and (ore.label or ore.key) or "",56,0,222,25,19,"FFFFFF")
+   name.Name="OreName"
+   edge(name,"0A101E",.04).Thickness=1.8
+   local function amount(x,id,c)
+    local mark=obj("ImageLabel",f,{BackgroundTransparency=1,Position=off(x,26),Size=off(26,26),Image=id,ScaleType=Enum.ScaleType.Fit})
+    local value=label(f,"",x+29,25,83,28,20,c)
+    local stroke=edge(value,"0A101E",.04)
+    stroke.Thickness=1.8
+    return value,mark
+   end
+   local coin,coinMark=amount(56,images.Coin,"FFDA78")
+   local gem,gemMark=amount(168,images.SharedGem,"E2C3FF")
+   return insert({frame=f,kind=kind,qty=0,coins=0,gems=0,coin=coin,gem=gem,coinMark=coinMark,gemMark=gemMark})
+  end
+  local tint="FFC970"
   local f=rect(dock,18,0,336,76,nil,nil,nil,nil,"CanvasGroup")
-  f.Name=stock and "OrePickup" or sale and "TerrainReceipt" or "OreSalePickup"
+  f.Name="TerrainReceipt"
   f.GroupTransparency=1
   local p=rect(f,2,2,332,72,"FFFFFF",16)
   obj("UIGradient",p,{Color=ColorSequence.new(rgb("213D57"),rgb("0D182F")),Rotation=25})
@@ -105,17 +126,10 @@ return function(ui,rect,text,obj,icon,images)
   rect(plate,48,12,4,4,"FFFFFF",1,45)
   local title=label(p,"",73,4,162,28,19,"F4FAFF")
   local chip=rect(p,240,7,82,22,tint,7,0,.85)
-  local tag=label(chip,kind=="stock" and "시추기 보관" or kind=="rig" and "시추기 판매" or sale and "판매 완료" or "자동 판매",3,0,76,22,13,tint)
+  local tag=label(chip,"판매 완료",3,0,76,22,13,tint)
   tag.TextXAlignment=Enum.TextXAlignment.Center
   local r={frame=f,title=title,kind=kind,qty=0,coins=0,gems=0,tag=tag}
-  if stock then
-   r.count=label(p,"",74,31,98,26,20,tint)
-   r.space=label(p,"판매대에서 정산",173,31,148,26,14,"C0D9EA")
-   r.space.TextXAlignment=Enum.TextXAlignment.Right
-  else
-   r.coin=currency(p,73,sale and 249 or 111,false)
-   if not sale then r.gem=currency(p,190,132,true) end
-  end
+  r.coin=currency(p,73,249,false)
   return insert(r)
  end
  return function(kind,ore,n,coins,gems,_used,_limit,mixed)
@@ -130,20 +144,28 @@ return function(ui,rect,text,obj,icon,images)
    row.start=now
   end
   row.qty+=n or 0
-  if kind=="bag" then
-   row.count.Text=digits(row.qty)
-  else
+  if kind=="bag" or kind=="stock" then
+   row.count.Text=(kind=="stock" and "+" or "")..digits(row.qty)
+  elseif row.title then
    row.mixed=row.mixed or mixed
    local name=ore and (ore.label or ore.key) or "가방 · 시추기 정산"
    row.title.Text=name..(row.mixed and " 외" or "")..((kind=="ore" or kind=="rig") and row.qty>1 and " ×"..digits(row.qty) or "")
   end
-  if kind=="stock" then
-   row.count.Text="+"..digits(row.qty).."개"
-  elseif kind~="bag" then
+  if kind~="bag" and kind~="stock" then
    row.coins=cash.add(row.coins,coins)
    row.coin.Text="+"..cash.format(row.coins)
    row.gems+=gems or 0
-   if row.gem then row.gem.Text=row.gems>0 and "+"..digits(row.gems) or "—" end
+   if row.gem then
+    local paid=row.coins~=0 and row.coins~="0"
+    row.coin.Visible=paid
+    row.coinMark.Visible=paid
+    row.gem.Visible=row.gems>0
+    row.gemMark.Visible=row.gems>0
+    local x=paid and 168 or 56
+    row.gemMark.Position=off(x,26)
+    row.gem.Position=off(x+29,25)
+    row.gem.Text="+"..digits(row.gems)
+   end
   end
   if row.timeout then task.cancel(row.timeout) end
   row.timeout=task.delay(kind=="bag" and 1.85 or 2.65,function()remove(row)end)

@@ -20,6 +20,11 @@ for _,kind in {"bag","pad","stock","ore","rig"} do
  local show=build(ui,rect,text,obj,shop.terrainIcon,{SharedGem="",Coin=""})
  show(kind,if kind=="pad" then nil else stone,1,50,2,1,10)
  local dock=ui.MiningReceipts
+ assert(dock.AnchorPoint==Vector2.new(1,0) and dock.Position==UDim2.new(1,-12,0,12))
+ if kind=="ore" or kind=="rig" then
+  local sale=dock.OreSalePickup
+  assert(sale.BackgroundTransparency==1 and sale.OreName.Text==stone.label)
+ end
  if kind=="bag" then
   show(kind,stone,2,nil,nil,3,10)
   local f=dock.OrePickup
