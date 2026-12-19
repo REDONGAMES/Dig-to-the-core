@@ -49,6 +49,15 @@ function S.attach(pl,pg,mine,cue,loop,zone,watch,connect,at,engine)
    end)
    return true
   end
+  if name:match("^Language_") then cue(522,.13,nil,nil,nil,.35) return true end
+  if name=="ConfirmSwitch" or name=="KeepRailgun" then cue(name=="KeepRailgun" and 504 or 502,.11) return true end
+  if b:FindFirstAncestor("PlotAccessMenu") then
+   if name=="닫기" or name=="×" then cue(504,.12)
+   elseif name=="목록 삭제" or name=="내보내기" then cue(520,.11)
+   elseif name:match("^서버 인원") or name:match("^화이트리스트") or name:match("^방문자") then cue(512,.105)
+   else cue(501,.085) end
+   return true
+  end
   local id=names[name]
   if name:match("^Tab%d") or name:match("^Branch") then id=767
   elseif name:match("^Grade") or name:match("^Fuse_") then cue(443,.12,nil,nil,"Slot"..math.clamp(tonumber(name:match("^Grade(%d+)")) or 1,1,5)) return true
@@ -147,6 +156,11 @@ function S.attach(pl,pg,mine,cue,loop,zone,watch,connect,at,engine)
     local reveal=require(game.ReplicatedStorage.PetReel).duration
     cue(422,.14,nil,nil,nil,.35)
     after(.12,423,.14)
+    -- Follow the 16-slot reel's easing, leaving space before the grade reveal.
+    for _,slot in {3,6,9,11,13,14} do
+     after(reveal*(.055+.945*(1-(1-slot/16)^(1/2.35))),424,.065)
+    end
+    after(reveal-.55,425,.11)
     after(reveal-.33,426,.18)
     after(reveal,427+math.clamp(grade or 1,1,6),.26)
    end
@@ -199,13 +213,15 @@ function S.attach(pl,pg,mine,cue,loop,zone,watch,connect,at,engine)
   workspace.DescendantAdded:Connect(champion)
  end
  local function inspect(o)
+  if o.Name=="RailgunWarning" and o:IsA("GuiButton") then cue(520,.22,nil,nil,nil,1) return end
   if o:IsA("ScreenGui") then
-   if o.Name=="RebirthCinema" then cue(496,.14)
+   if o.Name=="PlotAccessMenu" or o.Name=="DTCLanguage" then cue(505,.11,nil,nil,nil,.32)
+   elseif o.Name=="RebirthCinema" then cue(496,.14)
    elseif o.Name=="PartyTransfer" then cue(pl:GetAttribute("MineArrival")=="Failed" and 521 or 109,.15) end
   elseif o.Name=="RigPanel" or o.Name=="CoolerPanel" then
    cue(505,.12)
    o.Destroying:Once(function() cue(506,.10) end)
-  elseif o:IsA("TextLabel") and o:FindFirstAncestor("CoreRebirthUI") and o.Text:find("되돌릴") then cue(520,.16,nil,nil,nil,1.2)
+  elseif o:IsA("TextLabel") and o:FindFirstAncestor("CoreRebirthUI") and (o.Text:find("되돌릴") or o.Text:find("cannot be undone",1,true) or o.Text:find("无法撤销",1,true)) then cue(520,.16,nil,nil,nil,1.2)
   end
  end
  pg.DescendantAdded:Connect(inspect)

@@ -183,7 +183,7 @@ function m.open(first)
   name.Font=Enum.Font.BuilderSansExtraBold
   local secondary=({ko={"한국어","영어","중국어 간체"},en={"Korean","English","Simplified Chinese"},zh={"韩语","英语","简体中文"}})[lang()]
   local sub=secondary and secondary[i] or v[3]
-  if sub==v[2] then sub=({"Korean","영어","Simplified Chinese"})[i] end
+  if sub==v[2] then sub=({"Korean","EN","Simplified Chinese"})[i] end
   label(row,88,46,226,23,sub,15,"B6CDE0",true)
   local badge=frame(row,314,26,50,29,tint,9)
   badge.BackgroundTransparency=.89

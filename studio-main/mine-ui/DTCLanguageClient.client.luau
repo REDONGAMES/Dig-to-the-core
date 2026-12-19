@@ -32,7 +32,11 @@ local function attach(o,field)
  local function sync()
   local v=o[field]
   if v==r.last then return end
-  if not v:find("[\234-\237][\128-\191][\128-\191]") and not r.cap then r.raw=nil r.last=nil return end
+  if field=="Text" and o:IsA("TextButton") and (v:find("[\234-\237][\128-\191][\128-\191]") or o:GetAttribute("DTCSourceCaption")) then
+   -- Sound routing reads the original caption, independent of the selected locale.
+   o:SetAttribute("DTCSourceCaption",v~="" and v or nil)
+  end
+  if not v:find("[\234-\237][\128-\191][\128-\191]") and not r.cap and translate(v,"zh")==v then r.raw=nil r.last=nil return end
   for _,pl in game.Players:GetPlayers() do if v==pl.DisplayName or v==pl.Name then r.raw=nil r.last=nil return end end
   r.raw=v
   apply(o,field,r)
@@ -41,7 +45,10 @@ local function attach(o,field)
  sync()
 end
 local function inspect(o)
- if o:IsA("ProximityPrompt") then
+ if o:IsA("Tool") then
+  attach(o,"ToolTip")
+ elseif o:IsA("ProximityPrompt") then
+  o.AutoLocalize=false
   attach(o,"ObjectText") attach(o,"ActionText")
  elseif o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
   if o:FindFirstAncestor("Chat") or o:FindFirstAncestor("ExperienceChat") or o:FindFirstAncestor("TextChatService") or o:FindFirstAncestor("DTCLanguage") or o:FindFirstAncestor("ChooseLanguage") or o:FindFirstAncestor("BubbleChat") then return end
@@ -65,7 +72,7 @@ end)
 p:GetAttributeChangedSignal("DTCTransferLanguage"):Connect(function()
  if not touched then p:SetAttribute("DTCSelectedLanguage",p:GetAttribute("DTCTransferLanguage")) end
 end)
-for _,root in {pg,workspace} do
+for _,root in {pg,workspace,p:FindFirstChildOfClass("Backpack")} do
  root.DescendantAdded:Connect(inspect)
  task.spawn(function()
   for i,o in root:GetDescendants() do
@@ -74,6 +81,12 @@ for _,root in {pg,workspace} do
   end
  end)
 end
+p.ChildAdded:Connect(function(child)
+ if child:IsA("Backpack") then
+  child.DescendantAdded:Connect(inspect)
+  for _,o in child:GetChildren() do inspect(o) end
+ end
+end)
 if lobby then
  local boot=pg:FindFirstChild("DTCStartup") or pg:WaitForChild("DTCStartup",3)
  if boot and boot.Parent then repeat task.wait() until not boot.Parent end

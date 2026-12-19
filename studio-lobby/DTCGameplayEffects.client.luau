@@ -75,14 +75,16 @@ local ambience=.5
 local moving=false
 local studioPack=false
 if studio then
- local probe=Instance.new("AudioPlayer")
- probe.Asset="rbxasset://sounds/DTCEffects/DTC_A501_Cue.ogg"
- probe.Parent=output
- local untilTime=os.clock()+5
- repeat task.wait(.04) until probe.IsReady or os.clock()>untilTime
- local ok=probe.IsReady
- probe:Destroy()
- studioPack=ok
+ -- A missing local sound pack must not delay initial menu or language events.
+ task.spawn(function()
+  local probe=Instance.new("AudioPlayer")
+  probe.Asset="rbxasset://sounds/DTCEffects/DTC_A501_Cue.ogg"
+  probe.Parent=output
+  local untilTime=os.clock()+5
+  repeat task.wait(.04) until probe.IsReady or not probe.Parent or os.clock()>untilTime
+  studioPack=probe.IsReady
+  probe:Destroy()
+ end)
 end
 local function asset(name)
  if remoteIds[name] then return "rbxassetid://"..remoteIds[name] end
@@ -104,6 +106,7 @@ local function take(material,action,n)
  return prefix..string.format("%02d",vary(prefix,n))
 end
 local function fade(a,v,duration)
+ if a:GetAttribute("DTCSoftLoop") then v*=.32 end
  tween:Create(a,TweenInfo.new(duration,Enum.EasingStyle.Sine),{Volume=v}):Play()
 end
 local function create(name,vol,pos,range,looped,ambient)
@@ -111,7 +114,10 @@ local function create(name,vol,pos,range,looped,ambient)
  if not path then return end
  local a=Instance.new("AudioPlayer")
  a.Name=name a.Asset=path a.Volume=looped and 0 or math.min(pitch and vol*.52 or vol,.76) a.Looping=looped
- if pitch then a.PlaybackSpeed=pitch end
+ if pitch then
+  a.PlaybackSpeed=pitch
+  if looped then a:SetAttribute("DTCSoftLoop",true) end
+ end
  a.Parent=output
  local source=a
  do
@@ -141,6 +147,19 @@ local function create(name,vol,pos,range,looped,ambient)
   game.Debris:AddItem(a,16)
  end
  engine.start(a,region)
+ -- Studio can have a partial OGG install. Reuse the same fader and emitter on a miss.
+ if studioPack and not pitch and not region and not a.IsReady then
+  task.delay(looped and .8 or .24,function()
+   if not a.Parent or a.IsReady then return end
+   local replacement,_,speed=engine.bundled(name,looped)
+   if not replacement then return end
+   a:Stop()
+   a.Asset=replacement a.PlaybackSpeed=speed
+   if looped then a:SetAttribute("DTCSoftLoop",true) end
+   a.Volume*=looped and .32 or .52
+   a:Play()
+  end)
+ end
  return a,anchor
 end
 local effectsBoost=1.14
@@ -199,7 +218,7 @@ local function buttons(b)
  if not b:IsA("GuiButton") then return end
  b.MouseEnter:Connect(function() if b.Name=="Dialog" or b.Name=="Backdrop" then return end cue(b:FindFirstAncestor("SiteSelect") and 134 or 500,.055,nil,nil,nil,.12) end)
  b.Activated:Connect(function()
-  local label=b:IsA("TextButton") and b.Text or ""
+  local label=b:GetAttribute("DTCSourceCaption") or (b:IsA("TextButton") and b.Text or "")
   if extra.button(b,label) then return end
   local id=({Close=504,UpgradeRig=388,Back=504,Next=382,Prev=382})[b.Name]
   if b.Name=="일괄 판매" then id=374

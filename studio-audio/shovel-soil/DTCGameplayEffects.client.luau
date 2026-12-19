@@ -251,14 +251,16 @@ local ambience=.5
 local moving=false
 local studioPack=false
 if studio then
- local probe=Instance.new("AudioPlayer")
- probe.Asset="rbxasset://sounds/DTCEffects/DTC_A501_Cue.ogg"
- probe.Parent=output
- local untilTime=os.clock()+5
- repeat task.wait(.04) until probe.IsReady or os.clock()>untilTime
- local ok=probe.IsReady
- probe:Destroy()
- studioPack=ok
+ -- A missing local sound pack must not delay initial menu or language events.
+ task.spawn(function()
+  local probe=Instance.new("AudioPlayer")
+  probe.Asset="rbxasset://sounds/DTCEffects/DTC_A501_Cue.ogg"
+  probe.Parent=output
+  local untilTime=os.clock()+5
+  repeat task.wait(.04) until probe.IsReady or not probe.Parent or os.clock()>untilTime
+  studioPack=probe.IsReady
+  probe:Destroy()
+ end)
 end
 local function asset(name)
  if remoteIds[name] then return "rbxassetid://"..remoteIds[name] end
@@ -280,6 +282,7 @@ local function take(material,action,n)
  return prefix..string.format("%02d",vary(prefix,n))
 end
 local function fade(a,v,duration)
+ if a:GetAttribute("DTCSoftLoop") then v*=.32 end
  tween:Create(a,TweenInfo.new(duration,Enum.EasingStyle.Sine),{Volume=v}):Play()
 end
 local function create(name,vol,pos,range,looped,isZone)
@@ -294,7 +297,10 @@ local function create(name,vol,pos,range,looped,isZone)
  if not path then return end
  local a=Instance.new("AudioPlayer")
  a.Name=name a.Asset=path a.Volume=looped and 0 or math.min(pitch and vol*.52 or vol,.76) a.Looping=looped
- if pitch then a.PlaybackSpeed=pitch end
+ if pitch then
+  a.PlaybackSpeed=pitch
+  if looped then a:SetAttribute("DTCSoftLoop",true) end
+ end
  a.Parent=output
  local key=if isZone then "MineGainAmbient" else "MineGainEffects"
  local fader=Instance.new("AudioFader")
@@ -321,6 +327,19 @@ local function create(name,vol,pos,range,looped,isZone)
   game.Debris:AddItem(a,16)
  end
  engine.start(a,region)
+ -- Studio can have a partial OGG install. Reuse the same fader and emitter on a miss.
+ if studioPack and not pitch and not region and not a.IsReady then
+  task.delay(looped and .8 or .24,function()
+   if not a.Parent or a.IsReady then return end
+   local replacement,_,speed=engine.bundled(name,looped)
+   if not replacement then return end
+   a:Stop()
+   a.Asset=replacement a.PlaybackSpeed=speed
+   if looped then a:SetAttribute("DTCSoftLoop",true) end
+   a.Volume*=looped and .32 or .52
+   a:Play()
+  end)
+ end
  return a,anchor
 end
 local effectsBoost=1.14
@@ -379,7 +398,7 @@ local function buttons(b)
  if not b:IsA("GuiButton") then return end
  b.MouseEnter:Connect(function() if b.Name=="Dialog" or b.Name=="Backdrop" then return end cue(b:FindFirstAncestor("SiteSelect") and 134 or 500,.055,nil,nil,nil,.12) end)
  b.Activated:Connect(function()
-  local label=b:IsA("TextButton") and b.Text or ""
+  local label=b:GetAttribute("DTCSourceCaption") or (b:IsA("TextButton") and b.Text or "")
   if extra.button(b,label) then return end
   local id=({Close=504,UpgradeRig=388,Back=504,Next=382,Prev=382})[b.Name]
   if b.Name=="일괄 판매" then id=374
@@ -402,6 +421,17 @@ local function charReady(ch)
  local part=ch:WaitForChild("HumanoidRootPart",12)
  if not hum or not part or player.Character~=ch then return end
  root=part listener.Parent=part
+ if mine then
+  watch(ch,"DiveSuit",function(on,old)
+   if player.Character~=ch or hum.Health<=0 or (not on and not old) then return end
+   cue(387,.18,nil,nil,on and "On" or "Off")
+  end)
+  watch(ch,"DiveShield",function(on,old)
+   if player.Character~=ch or hum.Health<=0 or not ch:GetAttribute("DiveSuit") then return end
+   if on then cue(255,.13,nil,nil,nil,1.2)
+   elseif old then cue(254,.11,nil,nil,nil,1.2) end
+  end)
+ end
  local high=nil
  hum.StateChanged:Connect(function(_,state)
   if not root or root~=part then return end
@@ -474,7 +504,7 @@ if mine then
    cue(ore,.27)
    if count>=3 then cue(319,.13,nil,nil,nil,.55) end
   elseif terrain then cue(321,.11,nil,nil,nil,.42) end
-  local cap=catalog.capacity[d.Bag] or math.huge
+  local cap=gear.capacity(d.Bag,player)
   if d.Tools and prev.Tools and d.Tools.levels and prev.Tools.levels then
    for tool,level in d.Tools.levels do
     local old=prev.Tools.levels[tool]
@@ -483,7 +513,7 @@ if mine then
   end
   if d.Bag>prev.Bag then cue(369)
   else
-   if used>=cap and before<cap then cue(367)
+   if used>=cap and before<cap then cue(367,.25,nil,nil,nil,.7)
    elseif used>=cap*.9 and before<cap*.9 then cue(366,.16) end
   end
   -- Multiple payouts can arrive in one snapshot. Exclude only the rig's share.
@@ -625,6 +655,14 @@ if mine then
  connect("HUD16Action",function(msg,value,position,oreKey)
   if msg=="rigRelicFound" or msg=="relicExposure" or msg=="relicRecovered" then
    relicEvent(msg,value,position,oreKey)
+  elseif msg=="rigReceipt" then return -- Passive rig earnings are visual only.
+  elseif msg=="oresMined" and type(value)=="table" then
+   local coins=(tonumber(value.total) or 0)>0
+   if coins and os.clock()-(last.oreSale or -1)>.33 then
+    last.oreSale=os.clock()
+    local first=value.items and value.items[1]
+    cue(first and ids[first.key] or 375,.13,nil,nil,nil,.33)
+   end
   elseif msg=="terrainPaid" then
    if tonumber(value) and tonumber(value)>0 then cue(375,.28) end
   elseif msg=="openUpgradeTree" then cue(380,.17)
@@ -635,12 +673,28 @@ if mine then
   elseif msg=="openExchange" then cue(372)
   elseif msg=="openWorkshop" then cue(380)
   elseif type(msg)~="string" then return
-  elseif msg:find("가방이 가득") then cue(368)
+  elseif msg:find("가방이 가득") then
+   if os.clock()-(last[stem(367)] or -6)>2 then cue(368,.13,nil,nil,nil,5) end
   elseif msg:find("회수 후") then cue(757)
   elseif msg:find("유물을 회수") then cue(330,.12)
   elseif msg:find("실패") or msg:find("없어요") then cue(521) end
  end)
- connect("MineVisits",function(op) cue(({sent=145,offer=146,expired=105,far=521,busy=521})[op]) end)
+ local visitTones={
+  ["새 방문자가 입장했어요."]=146,["방문자를 내보냈어요."]=153,
+  ["권한 설정을 저장했어요."]=522,["화이트리스트에 등록했어요."]=145,
+  ["화이트리스트에서 삭제했어요."]=504,["공개 범위를 변경했어요."]=508,
+  ["저장 실패 · 설정을 다시 확인해 주세요."]=521,["내 부지로 돌아간 뒤 변경해 주세요."]=144,
+  ["이미 서버를 떠난 플레이어예요."]=521,["이미 등록된 플레이어예요."]=513,
+  ["해당 부지에 방문할 권한이 없어요."]=144,["내 부지에 방문자가 있거나 지금은 이동할 수 없어요."]=521,
+ }
+ connect("MineVisits",function(op,packet)
+  if op=="entry" then cue(packet=="denied" and 144 or 523,.14,nil,nil,nil,2)
+  elseif op=="notice" then cue(146,.16,nil,nil,nil,1.5)
+  elseif op=="state" and type(packet)=="table" then
+   local id=visitTones[packet.message]
+   if id then cue(id,id==522 and .095 or .16,nil,nil,nil,.5) end
+  end
+ end)
  watch(player,"VisitingUserId",function(v) cue(v and 148 or 156) end)
  watch(player,"Site",function(site) if site then cue(136) end end)
  watch(player,"MineReady",function(v) if v then cue(138,.2) end end)

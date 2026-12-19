@@ -1,4 +1,141 @@
 local d={
+["가방 열기  ›"]={"Open bag  ›","打开背包  ›"},
+["광물 감정사 앞 민트색 원에서 판매하세요"]={"Sell in the mint circle by the appraiser.","到矿物鉴定师前的薄荷绿圆圈出售"},
+["확률표 열기  ›"]={"View odds  ›","查看概率  ›"},
+["자동"]={"Auto","自动"},
+["상점 이용 중"]={"Shopping","正在购物"},
+["직접 판매 +"]={"Manual sales +","手动出售收益 +"},
+["광석 코인 2배 확률 +"]={"Chance of double ore coins +","矿石金币翻倍概率 +"},
+["온도 상승 −"]={"Heat gain −","升温速度 −"},
+["시추 수익 +"]={"Rig earnings +","钻机收益 +"},
+["채굴 속도 +"]={"Mining speed +","采矿速度 +"},
+["이동 속도 +"]={"Move speed +","移动速度 +"},
+["가방 용량 +"]={"Bag capacity +","背包容量 +"},
+["복귀 시간 −"]={"Return time −","返回时间 −"},
+["냉각 속도 +"]={"Cooling rate +","冷却速度 +"},
+["(합산 한도"]={"(total cap","(叠加上限"},
+["같은 펫은 보유한 최고 등급의 효과가 적용돼요."]={"For duplicate pets, only the highest grade counts.","同一种宠物只生效最高品级的加成。"},
+["등장 등급"]={"Possible grades","可获得品级"},
+["한 마리당"]={"Per pet","每只"},
+["곧 만나요!"]={"Coming soon!","敬请期待！"},
+["획득 완료"]={"Obtained","已获得"},
+["획득 완료!"]={"Obtained!","已获得！"},
+["마리 보유"]={"owned","只"},
+["현재 열기"]={"Current heat","当前热量"},
+["화상 위험"]={"Burn risk","灼伤风险"},
+["레일건을 빼면 잠수복도 벗겨져요."]={"Unequipping the railgun removes your suit.","卸下轨道炮后，潜水服也会脱下。"},
+["외핵 냉각이 멈추고 열기가 100%에 도달하면 화상을 입어요."]={"Outer core cooling will stop. At 100% heat, you take burn damage.","外核冷却将停止。热量达到 100% 时会受到灼伤。"},
+["변경할 도구   /"]={"Switch to   /","切换工具   /"},
+["레일건 유지"]={"Keep railgun","保留轨道炮"},
+["구매하고 교체"]={"Buy & equip","购买并装备"},
+["도구 교체"]={"Switch tool","切换工具"},
+["부지 권한 관리"]={"Plot access","地块权限管理"},
+["나만"]={"Only me","仅自己"},
+["화이트리스트"]={"Allowlist","白名单"},
+["서버 전체"]={"Everyone","全服"},
+["나만 채굴할 수 있어요. 첫 등록 시 화이트리스트 모드로 바뀌어요."]={"Only you can mine. Adding someone switches to Allowlist.","只有你能采矿。首次添加玩家后将切换为白名单。"},
+["Roblox 친구만 방문할 수 있어요. 저장된 명단은 유지돼요."]={"Only Roblox friends may visit. Your list stays saved.","仅 Roblox 好友可以访问。白名单会保留。"},
+["등록된 사람만 방문해 함께 채굴할 수 있어요."]={"Only players on your list may visit and mine with you.","仅白名单中的玩家可来访并一起采矿。"},
+["현재 서버의 모든 플레이어가 방문해 채굴할 수 있어요."]={"Anyone on this server may visit and mine with you.","本服所有玩家均可来访并一起采矿。"},
+["서버와 연결 중…"]={"Connecting…","正在连接服务器…"},
+["이름 또는 @사용자 이름 검색"]={"Search name or @username","搜索昵称或 @用户名"},
+["서버 확인 중…"]={"Checking server…","正在查询服务器…"},
+["·  한 번 더 눌러 확정"]={"·  Tap again to confirm","·  再按一次确认"},
+["·  오프라인"]={"·  Offline","·  离线"},
+["·  방문 중"]={"·  Visiting","·  来访中"},
+["방문 중인 부지"]={"Current plot","当前访问的地块"},
+["내보내기"]={"Remove","请离"},
+["친구 방문"]={"Visit friend","访问好友"},
+["방문하기"]={"Visit","访问"},
+["방문 제한"]={"Restricted","限制访问"},
+["준비 중"]={"Not ready","准备中"},
+["목록 삭제"]={"Unlist","移出名单"},
+["+ 추가"]={"+ Add","+ 添加"},
+["삭제"]={"Remove","删除"},
+["검색 결과가 없어요."]={"No players found.","未找到玩家。"},
+["같은 서버에 다른 플레이어가 없어요."]={"You're the only player on this server.","本服暂无其他玩家。"},
+["서버 목록에서 + 추가를 눌러 등록하세요."]={"Select + Add in the Players tab to allow someone.","在服务器玩家列表中点“+ 添加”即可加入白名单。"},
+["현재 내 부지에 방문자가 없어요."]={"No one is visiting your plot.","你的地块暂无访客。"},
+["저장 중"]={"Saving","保存中"},
+["자동 저장"]={"Autosave","自动保存"},
+["임시 세션 · 저장 불가"]={"Temporary · Saving off","临时会话 · 无法保存"},
+["다른 부지에서 채굴 중"]={"Mining on another plot","正在其他地块采矿"},
+["내 부지로 돌아가면 권한을 변경할 수 있어요."]={"Return to your plot to edit access.","回到自己的地块即可更改权限。"},
+["내 부지로 복귀"]={"Return to my plot","返回我的地块"},
+["서버 인원"]={"Players","服务器玩家"},
+["방문자"]={"Visitors","访客"},
+["방문자는 채굴과 공동 보석 사용이 가능해요. 코인은 각자 정산돼요."]={"Visitors can mine and spend shared gems. Coins are separate.","访客可以采矿和使用共享宝石。金币单独结算。"},
+["설정  ›  부지 권한 관리"]={"Settings  ›  Plot access","设置  ›  地块权限管理"},
+["새 방문자가 입장했어요."]={"A visitor joined your plot.","有新访客进入了你的地块。"},
+["권한 변경으로 복귀했어요."]={"Access changed. You're back on your plot.","权限已更改，已返回自己的地块。"},
+["방문 권한이 변경되어 내 부지로 돌아왔어요."]={"Your access changed. You returned to your plot.","访问权限已更改，你已返回自己的地块。"},
+["내 부지로 돌아왔어요."]={"You're back on your plot.","已返回自己的地块。"},
+["권한 설정을 저장했어요."]={"Plot access saved.","地块权限已保存。"},
+["저장 실패 · 설정을 다시 확인해 주세요."]={"Couldn't save. Check your settings and try again.","保存失败。请检查设置后重试。"},
+["내 부지로 돌아간 뒤 변경해 주세요."]={"Return to your plot before making changes.","请先返回自己的地块再更改。"},
+["공개 범위를 변경했어요."]={"Access mode changed.","访问范围已更改。"},
+["화이트리스트에서 삭제했어요."]={"Removed from the allowlist.","已从白名单中移除。"},
+["이미 서버를 떠난 플레이어예요."]={"That player has left the server.","该玩家已离开服务器。"},
+["이미 등록된 플레이어예요."]={"That player is already on your list.","该玩家已在白名单中。"},
+["화이트리스트에 등록했어요."]={"Added to the allowlist.","已加入白名单。"},
+["방문자를 내보냈어요."]={"Visitor removed.","访客已离开。"},
+["해당 부지에 방문할 권한이 없어요."]={"You don't have access to this plot.","你没有该地块的访问权限。"},
+["내 부지에 방문자가 있거나 지금은 이동할 수 없어요."]={"You have visitors or can't travel right now.","你的地块有访客，或暂时无法移动。"},
+["방문 중 · 설정에서 내 부지로 돌아갈 수 있어요."]={"Visiting · Return to your plot from Settings.","访问中 · 可在设置中返回自己的地块。"},
+["아직 준비중입니다"]={"Coming soon","敬请期待"},
+["잠수복은 외핵에서만 효과가 있어요. 일반 용암은 여전히 뜨거워요!"]={"Your suit only works in the outer core. Ordinary lava still burns!","潜水服只在外核生效。普通熔岩依然会灼伤你！"},
+["일반 용암에 닿으면 온도가 바로 100이 돼요!"]={"Touching regular lava instantly raises heat to 100!","碰到普通熔岩时温度会立刻升至 100！"},
+["외핵에서 잠수복을 입으면 열기가 초당 1%씩 내려가요."]={"Wear your suit in the outer core to cool down by 1% per second.","在外核穿上潜水服，热量每秒降低 1%。"},
+["지상에서 온도가 0이 되면 체력이 다시 차요."]={"Health regenerates once you cool to zero at the surface.","回到地表并降温到 0 后，生命值会开始恢复。"},
+["유물은 70%만 드러내도 회수할 수 있어요!"]={"Expose 70% of a relic to recover it!","露出遗物的 70% 即可回收！"},
+["광물은 표면을 80% 이상 드러내면 캘 수 있어요."]={"Expose at least 80% of a mineral to mine it.","露出矿物表面的 80% 后即可开采。"},
+["유물에 걸린 시추기는 회수 후 직접 다시 켜세요."]={"If a relic stops your rig, recover it and restart the rig manually.","钻机因遗物停机后，回收遗物并手动重启钻机。"},
+["환생해도 회수한 유물의 효과는 남아요!"]={"Relic bonuses carry over after rebirth!","转生后仍会保留已回收遗物的加成！"},
+["공동 보석은 금 한 개에 +72, 다이아몬드 한 개에 +540!"]={"Each gold ore gives 72 shared gems. Each diamond gives 540!","每块金矿可获得 72 颗共享宝石，每颗钻石可获得 540 颗！"},
+["노아의 방주를 회수하면 열기가 15% 느리게 올라요."]={"Recover Noah's Ark to slow heat gain by 15%.","回收诺亚方舟可使升温速度降低 15%。"},
+["트로이 목마를 회수하면 도구 위력이 15% 올라요."]={"Recover the Trojan Horse for 15% more tool power.","回收特洛伊木马可使工具威力提高 15%。"},
+["메갈로돈을 회수하면 시추 수익이 20% 늘어요!"]={"Recover the Megalodon to earn 20% more from drilling!","回收巨齿鲨可使钻探收益提高 20%！"},
+["파라오의 무덤을 회수하면 판매 금액이 10% 올라요."]={"Recover the Pharaoh's Tomb to boost sales by 10%.","回收法老之墓可使出售收益提高 10%。"},
+["자동판매가 다시 필요하면 발판을 벗어났다가 밟으세요."]={"To sell again, step off the pad and back on.","离开出售平台后再次踏上即可重新自动出售。"},
+["포세이돈의 삼지창은 액체 채굴력을 20% 높여요."]={"Poseidon's Trident boosts liquid extraction power by 20%.","波塞冬三叉戟可使液体开采力提高 20%。"},
+["GAME TIP"]={"GAME TIP","游戏提示"},
+["CORE REACHED"]={"CORE REACHED","抵达地核"},
+["T R U E   E N D I N G    /    3 0"]={"T R U E   E N D I N G    /    3 0","真结局    /    3 0"},
+["HADAL-08    /    보호 해제"]={"HADAL-08    /    Shield off","HADAL-08    /    解除防护"},
+["일반용암"]={"Regular lava","普通熔岩"},
+["님의 부지에 방문할 수 있어요."]={" invited you to their plot.","的地块现可访问。"},
+["/   등록"]={"/   Listed","/   白名单"},
+["명   /   방문"]={"  /   Visiting","人   /   访客"},
+["·  현재"]={"·  Owned","·  持有"},
+["시추 속도    4 스터드 /"]={"Drill rate    4 studs /","钻速    4 格 /"},
+["보호 해제"]={"Shield off","解除防护"},
+["확률표 열기"]={"View odds","查看概率"},
+["자동 저장 중"]={"Autosaving","自动保存中"},
+["발굴 완료"]={"Excavation complete","挖掘完成"},
+["ENERGY CORE"]={"ENERGY CORE","能源核心"},
+["Tool Works"]={"Tool Works","工具工坊"},
+["Twin steel head"]={"Twin steel head","双钢钻头"},
+["MAX"]={"MAX","已满"},
+["다른 부지를 방문 중이에요"]={"Visiting another plot","正在访问其他地块"},
+["내 부지로 돌아가면 환생 조건을 확인할 수 있어요."]={"Return to your plot to check rebirth goals.","返回自己的地块后即可查看转生条件。"},
+["공개 범위를"]={"Change access","更改访问范围"},
+["(으)로 변경"]={"Switch to","切换为"},
+["열기 및 용암 피해"]={"Heat and lava damage","升温与熔岩伤害"},
+["표면 노출"]={"Surface exposed","表面露出"},
+["자원 판매"]={"Sell resources","出售资源"},
+["광물 감정사"]={"Mineral appraiser","矿物鉴定师"},
+["공동 보석 사용"]={"Spend shared gems","使用共享宝石"},
+["영어"]={"English","英语"},
+["중국어 간체"]={"Simplified Chinese","简体中文"},
+["출입 권한이 없어요"]={"Access denied","没有进入权限"},
+["부지 주인에게 방문 허용을 요청하세요."]={"Ask the plot owner for permission to visit.","请联系地块主人，申请访问权限。"},
+["방문 메뉴로 입장하세요"]={"Use the visit menu","请通过菜单访问"},
+["설정 › 부지 권한 관리에서 방문을 선택하세요."]={"Choose Visit in Settings › Plot access.","请在设置 › 地块权限管理中选择访问。"},
+["설정의 부지 권한 관리에서 함께 채굴할 친구를 추가할 수 있어요."]={"Add friends under Settings › Plot access to mine together.","在设置 › 地块权限管理中添加好友，即可一起采矿。"},
+["새싹 펫 뽑기"]={"Rookie pet draw","新手宠物抽取"},
+["수정 펫 뽑기"]={"Crystal pet draw","水晶宠物抽取"},
+["왕관 펫 뽑기"]={"Crown pet draw","皇冠宠物抽取"},
+["열기·용암 피해"]={"Heat & lava damage","升温与熔岩伤害"},
 ["마우스 잠금 해제"]={"Unlock cursor","解锁鼠标"},
 ["마우스 다시 잠금"]={"Lock cursor","锁定鼠标"},
 ["충전 중"]={"Charging","充电中"},
@@ -141,7 +278,7 @@ local d={
 ["다른 플레이어의 펫"]={"Other players’ pets","其他玩家的宠物"},
 ["다시 불러오기"]={"Reload","重新加载"},
 ["다음 등급  ·"]={"Next tier ·","下一等级 ·"},
-["다음 보상까지   %02d:%02d:%02d"]={"Next reward in","下次奖励倒计时"},
+["다음 보상까지   %02d:%02d:%02d"]={"Next reward in %02d:%02d:%02d","下次奖励倒计时 %02d:%02d:%02d"},
 ["다이아몬드"]={"Diamond","钻石"},
 ["다이옵테이스"]={"Dioptase","翠铜矿"},
 ["닫기"]={"Close","关闭"},
@@ -164,7 +301,7 @@ local d={
 ["라쿤"]={"Raccoon","浣熊"},
 ["래브라도라이트"]={"Labradorite","拉长石"},
 ["로드나이트"]={"Rhodonite","蔷薇辉石"},
-["로벅스로 구매할 수 있는 장비를 준비하고 있어요."]={"Robux gear coming soon.Robux ","装备即将推出"},
+["로벅스로 구매할 수 있는 장비를 준비하고 있어요."]={"Robux gear coming soon.","可用 Robux 购买的装备即将推出。"},
 ["루비"]={"Ruby","红宝石"},
 ["리튬운모"]={"Lepidolite","锂云母"},
 ["리튬휘석"]={"Spodumene","锂辉石"},
@@ -533,10 +670,10 @@ local d={
 ["가방 획득"]={"Collected","入包"},
 ["가방과 코인은 각자 따로 받아요"]={"Separate bags and earnings","背包和金币各自独立"},
 ["가방과 코인은 이 부지에 따로 저장돼요"]={"Bag and coins saved separately here","背包和金币在此单独保存"},
-["가방이 가득 찼어요. 광물 감정사에게 지형을 판매해 주세요."]={"Bag full. Sell terrain at the appraiser.","背包已满，请找鉴定师出售地层"},
+["가방이 가득 찼어요. 광물 감정사에게 지형을 판매해 주세요."]={"Bag full. Sell your materials at the appraiser.","背包已满。请找矿物鉴定师出售材料。"},
 ["감람암"]={"Peridotite","橄榄岩"},
 ["강철 편심축"]={"Steel eccentric shaft","钢制偏心轴"},
-["강화 · 도구 구매"]={"Upgrade · Buy tools","强化与购买工具"},
+["강화 · 도구 구매"]={"Upgrades & tools","强化与购买工具"},
 ["강화 삽"]={"Reinforced shovel","强化铲"},
 ["강화 연구소"]={"Upgrade lab","强化研究所"},
 ["강화 확인 중…"]={"Checking upgrade…","确认强化中…"},
@@ -831,7 +968,7 @@ local d={
 ["지구의 핵"]={"Earth’s core","地核"},
 ["지구의 핵까지 함께해 주셔서 감사합니다."]={"Thank you for digging to the core with us.","感谢你与我们一起挖到地核。"},
 ["지상 도착"]={"Surface reached","已到地表"},
-["지상 복귀"]={"Return up","返回地表"},
+["지상 복귀"]={"Return to surface","返回地表"},
 ["지층"]={"Layer","地层"},
 ["지층 색이 화면 양쪽으로 번져요."]={"Tint screen edges with layer colors.","屏幕边缘显示地层颜色"},
 ["지층 연출"]={"Layer FX","地层特效"},
@@ -843,7 +980,7 @@ local d={
 ["진행도"]={"Progress","进度"},
 ["착용"]={"Wear","穿戴"},
 ["채굴 간격"]={"Dig interval","采矿间隔"},
-["채굴 반경 +"]={"Dig radius +","采矿半径 +"},
+["채굴 반경 +"]={"Mining radius +","采矿半径 +"},
 ["채굴 배낭"]={"Mining pack","采矿背包"},
 ["채굴 범위"]={"Dig range","采矿范围"},
 ["채굴 속도"]={"Dig speed","采矿速度"},
@@ -1016,11 +1153,91 @@ for key in d do
  table.insert(buckets[head],key)
 end
 for _,a in buckets do table.sort(a,function(a,b) return #a>#b end) end
+-- Whole phrases keep counts, player names and unit order intact.
+local function formatLine(s,i)
+ local en=i==1
+ local head,depth,tail=s:match("^(%d+)단계%s*·%s*([%d,]+)스터드%s*·%s*(.+)$")
+ if head and d[tail] then return (en and "Tier "..head.." · "..depth.." studs" or "第"..head.."阶段 · "..depth.."格").." · "..d[tail][i] end
+ local bonus,cost=s:match("^−(%d+)%% 강화%s*·%s*(.-) 코인$")
+ if bonus then return en and "Upgrade to −"..bonus.."% · "..cost.." coins" or "强化至 −"..bonus.."% · "..cost.." 金币" end
+ local board,place=s:match("^(.-)%s*·%s*(%d+)위$")
+ if board and d[board] then return d[board][i]..(en and "  ·  #"..place or "  ·  第"..place.."名") end
+ local base,num=s:match("^(.-)%s*(%d+)단계$")
+ if num and base~="" then
+  local prefix=base:gsub("%s*·$","")
+  if prefix=="현재" or prefix=="다음" then return en and (prefix=="현재" and "Current" or "Next").." · Tier "..num or (prefix=="현재" and "当前" or "下一级").." · 第"..num.."阶段" end
+  if d[prefix] then
+   return d[prefix][i]..(base:find("·") and "  ·  " or " ")..(en and "Tier "..num or "第"..num.."阶段")
+  end
+ end
+ local stage,action=s:match("^시추기 (%d+)단계 (.-) 완료 · 시추기 옆에서 다시 시작하세요%.$")
+ if stage then
+  if en then return "Tier "..stage.." rig "..(action=="장착" and "equipped" or "upgraded")..". Restart it at the rig." end
+  return "已"..(action=="장착" and "装备" or "升级至")..stage.."级钻机。请到钻机旁重新启动。"
+ end
+ local cool,reduction=s:match("^냉각기 (%d+)단계 · 열기 및 용암 피해 (%d+)%% 감소$")
+ if cool then return en and "Tier "..cool.." cooler · Heat and lava damage −"..reduction.."%" or cool.."级冷却器 · 升温与熔岩伤害降低 "..reduction.."%" end
+ local slots,price=s:match("^도구 상점에서 ([%d,]+)칸으로 확장%s*·%s*(.-) 코인$")
+ if slots then return en and "Tool shop · "..slots.." slots for "..price.." coins" or "工具商店 · 花费 "..price.." 金币扩容至 "..slots.." 格" end
+ local bag,space=s:match("^가방 Lv%.(%d+)%s*·%s*([%d,]+)칸으로 늘어났어요%.$")
+ if bag then return en and "Bag Lv."..bag.." · "..space.." slots available" or "背包 Lv."..bag.." · 已扩容至 "..space.." 格" end
+ local missing=s:match("^공동 보석이 ([%d,]+)개 더 필요해요%.$")
+ if missing then return en and "You need "..missing.." more shared "..(missing=="1" and "gem." or "gems.") or "还需 "..missing.." 颗共享宝石。" end
+ local ore,qty=s:match("^(.-) 외%s*(.*)$")
+ if ore and d[ore] then return d[ore][i]..(en and " & more" or "等")..(qty~="" and " "..qty or "") end
+ local state,n,g=s:match("^(.-)%s*/%s*등록%s*(%d+)명%s*/%s*방문%s*(%d+)명$")
+ if state and d[state] then
+  return d[state][i]..(en and "   /   Listed "..n.."   /   Visiting "..g or "   /   白名单 "..n.."   /   访客 "..g)
+ end
+ local mode=s:match("^공개 범위를 (.-)%(으%)로 변경")
+ if mode and d[mode] then
+  return (en and "Switch to "..d[mode][i] or "切换为"..d[mode][i])..(s:find("확정") and "  "..d["·  한 번 더 눌러 확정"][i] or "")
+ end
+ local who=s:match("^(@[%w_]+) 삭제")
+ if who then return (en and "Remove " or "移除 ")..who.."  "..d["·  한 번 더 눌러 확정"][i] end
+ who=s:match("^(.-)님의 부지에 방문할 수 있어요%.$")
+ if who then return en and "You can now visit "..who.."'s plot." or "现在可以访问 "..who.." 的地块。" end
+ who=s:match("^(.-)님의 파티$")
+ if who then return who..d["님의 파티"][i] end
+ local prefix,name,amount=s:match('^(.-)(<font color="#91EDFF">.-</font>)님이 (<font color="#FFD36C">.-)로벅스</font>를 후원하였습니다!$')
+ if name then
+  if prefix~="" then prefix=prefix:gsub("미리보기",d["미리보기"][i]) end
+  return prefix..name..(en and " donated " or " 捐赠了 ")..amount.." Robux</font>!"
+ end
+ local count=s:match("^누적 (%d+)일$")
+ if count then return en and ("Total: "..count..(count=="1" and " day" or " days")) or "累计 "..count.." 天" end
+ count=s:match("^이번 부지에서 ([%d,]+)스터드까지 굴착해 주세요%.$")
+ if count then return en and "Dig to "..count.." studs on this plot." or "请在这块地挖到 "..count.." 格深。" end
+ count=s:match("^이번 회차에 코인 (.-)을 획득해 주세요%.$")
+ if count then return en and "Earn "..count.." coins this run." or "本轮需获得 "..count.." 金币。" end
+ count=s:match("^(%d+)번째 환생 조건$")
+ if count then return en and "Rebirth "..count.." goals" or "第 "..count.." 次转生条件" end
+ count=s:match("^(%d+)회차로 환생할까요%?$")
+ if count then return en and "Start rebirth "..count.."?" or "进行第 "..count.." 次转生？" end
+ count=s:match("^(%d+)번째 환생 완료")
+ if count then return (en and "Rebirth "..count.." complete" or "第 "..count.." 次转生完成")..(s:find("새 칭호") and (en and "   ·   New title" or "   ·   获得新称号") or "") end
+ count=s:match("^미리보기%s*·%s*(%d+)회")
+ if count then return (en and "Preview   ·   Rebirth "..count or "预览   ·   第 "..count.." 次转生")..(s:find("새 칭호") and (en and "   ·   New title" or "   ·   获得新称号") or "") end
+ count=s:match("^환생%s*·%s*(%d+)회$")
+ if count then return (en and "Rebirths  ·  " or "转生  ·  ")..count end
+ local rank,left=s:match("^다음 등급%s*·%s*(.-)까지 (%d+)회$")
+ if rank and d[rank] then return en and left.." more to reach "..d[rank][i] or "距离"..d[rank][i].."还需 "..left.." 次" end
+ local pet,total=s:match("^(.-)%s*·%s*현재 (%d+)마리 보유$")
+ if pet and d[pet] then return d[pet][i]..(en and "  ·  Owned: " or "  ·  持有 ")..total end
+ count=s:match("^대기 시간 (%d+)%% 단축$")
+ if count then return en and "Cooldown reduced by "..count.."%" or "等待时间缩短 "..count.."%" end
+ local a,b=s:match("^기본 ([%d.]+)초%s*→%s*적용 ([%d.]+)초$")
+ if a then return en and "Base "..a.."s   →   Now "..b.."s" or "基础 "..a.."秒   →   当前 "..b.."秒" end
+end
 local function translate(s,lang)
- if lang=="ko" or not s:find("[\234-\237][\128-\191][\128-\191]") then return s end
+ if lang=="ko" then return s end
+ if d[s] then return d[s][lang=="zh" and 2 or 1] end
+ if not s:find("[\234-\237][\128-\191][\128-\191]") then return s end
  local i=lang=="zh" and 2 or 1
  local clean=s:match("^%s*(.-)%s*$")
  if d[clean] then return d[clean][i] end
+ local phrase=formatLine(clean,i)
+ if phrase then return phrase end
  local day=clean:match("^(%d+)%s*일차$")
  if day then return i==1 and "Day "..day or "第"..day.."天" end
  local tier=clean:match("^(%d+)단계$")
