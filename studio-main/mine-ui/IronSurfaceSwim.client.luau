@@ -1,3 +1,4 @@
+local guard=require(script.Parent:WaitForChild("IronClearance"))
 -- Local character physics: allow a shallow swimming draft, but no diving.
 local run=game:GetService("RunService")
 local player=game.Players.LocalPlayer
@@ -7,6 +8,10 @@ local upper=scale.Layers[2].bottom-scale.BlendWidth
 local lower=scale.Layers[3].bottom+scale.BlendWidth
 local up=Vector3.yAxis
 local draft=.34
+local ironWalls=RaycastParams.new()
+ironWalls.FilterType=Enum.RaycastFilterType.Include
+ironWalls.FilterDescendantsInstances={terrain}
+ironWalls.IgnoreWater=false
 
 -- Inspect only the column under the root. A cut immediately removes support.
 -- Never use water above an empty cell as a floor.
@@ -49,6 +54,43 @@ local function controller()
             lastWater,age,fallSpeed=nil,1,0
         end
         local v=root.AssemblyLinearVelocity
+        local swept=guard.body(lastPos,pos)
+        if (swept-pos).Magnitude>.001 then
+            v=Vector3.new(if math.abs(swept.X-pos.X)>.001 then 0 else v.X,
+                if math.abs(swept.Y-pos.Y)>.001 then 0 else v.Y,
+                if math.abs(swept.Z-pos.Z)>.001 then 0 else v.Z)
+            pos=swept
+        end
+        -- Sweep the swimmer's shoulders and the eye line separately. The
+        -- underwater root alone cannot distinguish a floor from a side wall.
+        if lastPos then
+            local delta=pos-lastPos
+            local flat=Vector3.new(delta.X,0,delta.Z)
+            if flat.Magnitude>.0001 then
+                local x,z=lastPos.X,lastPos.Z
+                local function slide(axis,travel)
+                    if math.abs(travel)<.0001 then return travel end
+                    local unit=axis*math.sign(travel)
+                    local allowed=math.abs(travel)
+                    local origin=Vector3.new(x,math.min(pos.Y,lastPos.Y),z)
+                    for _,level in {.96,1.85,2.40} do
+                        local hit=workspace:Raycast(origin+up*level,unit*(allowed+1.74),ironWalls)
+                        if hit and hit.Material==Enum.Material.Water then
+                            allowed=math.min(allowed,math.max(0,hit.Distance-1.74))
+                        end
+                    end
+                    return allowed*math.sign(travel)
+                end
+                local dx=slide(Vector3.xAxis,flat.X)
+                x+=dx
+                local dz=slide(Vector3.zAxis,flat.Z)
+                z+=dz
+                if math.abs(dx-flat.X)>.0001 or math.abs(dz-flat.Z)>.0001 then
+                    v=Vector3.new(if math.abs(dx-flat.X)>.0001 then 0 else v.X,v.Y,if math.abs(dz-flat.Z)>.0001 then 0 else v.Z)
+                    pos=Vector3.new(x,pos.Y,z)
+                end
+            end
+        end
         -- Treat the sides and underside of liquid cells as boundaries, even
         -- if the centre of the character has not entered water yet.
         local base=(pos/4):Floor()*4
@@ -59,26 +101,26 @@ local function controller()
         if lastPos then
             for i=1,3 do for k=1,3 do
                 local a,b=base.X+4*(i-2),base.Z+4*(k-2)
-                if x<=a-1.32 or x>=a+5.32 or z<=b-1.32 or z>=b+5.32 then continue end
+                if x<=a-1.72 or x>=a+5.72 or z<=b-1.72 or z>=b+5.72 then continue end
                 for j=1,3 do
                     local fill=near[i][j][k]
                     if fill<=.01 then continue end
                     local low=base.Y+4*(j-2)
                     local high=low+fill*4
-                    if high<=y+.78 or low>=y+2.38 then continue end
-                    if lastPos.Y>=high-.68 and y<lastPos.Y then continue end
+                    if high<=y+.78 or low>=y+2.70 then continue end
+                    if lastPos.Y>=high-.68 and y<lastPos.Y and lastPos.X>=a and lastPos.X<a+4 and lastPos.Z>=b and lastPos.Z<b+4 then continue end
                     contact=true
                     if lastPos.Y<low-.65 and y>=lastPos.Y and lastPos.X>=a and lastPos.X<a+4 and lastPos.Z>=b and lastPos.Z<b+4 then
-                        y=math.min(y,low-2.38)
+                        y=math.min(y,low-2.70)
                         vy=math.min(0,vy)
-                    elseif lastPos.X<a and x>=a-1.32 then
-                        x=a-1.32 vx=math.min(0,vx)
-                    elseif lastPos.X>=a+4 and x<=a+5.32 then
-                        x=a+5.32 vx=math.max(0,vx)
-                    elseif lastPos.Z<b and z>=b-1.32 then
-                        z=b-1.32 vz=math.min(0,vz)
-                    elseif lastPos.Z>=b+4 and z<=b+5.32 then
-                        z=b+5.32 vz=math.max(0,vz)
+                    elseif lastPos.X<a and x>=a-1.72 then
+                        x=a-1.72 vx=math.min(0,vx)
+                    elseif lastPos.X>=a+4 and x<=a+5.72 then
+                        x=a+5.72 vx=math.max(0,vx)
+                    elseif lastPos.Z<b and z>=b-1.72 then
+                        z=b-1.72 vz=math.min(0,vz)
+                    elseif lastPos.Z>=b+4 and z<=b+5.72 then
+                        z=b+5.72 vz=math.max(0,vz)
                     end
                 end
             end end
@@ -117,6 +159,7 @@ local function controller()
         end
         lastWater=height
         fallSpeed=if height then 0 else math.max(0,-v.Y)
+        pos=guard.body(lastPos,pos)
         local correction=pos-root.Position
         local frame=root.CFrame
         local tilt=frame.UpVector
