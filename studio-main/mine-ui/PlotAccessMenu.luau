@@ -220,7 +220,60 @@ local function toast(msg)
  ts:Create(f,TweenInfo.new(.2),{Position=UDim2.fromScale(.5,.14)}):Play()
  game:GetService("Debris"):AddItem(layer,4)
 end
+local accessCopy={
+ ko={"출입 권한이 없어요","부지 주인에게 방문 허용을 요청하세요.","방문 메뉴로 입장하세요","설정 › 부지 권한 관리에서 방문을 선택하세요."},
+ en={"Access denied","Ask the plot owner for permission to visit.","Use the visit menu","Choose Visit in Settings › Plot Access."},
+ zh={"没有进入权限","请联系地块主人，申请访问权限。","请通过菜单访问","请在设置 › 地块权限管理中选择访问。"},
+}
+local function showAccess(kind)
+ local previous=pg:FindFirstChild("PlotEntryNotice")
+ if previous then previous:Destroy() end
+ local layer=Instance.new("ScreenGui")
+ layer.Name="PlotEntryNotice" layer.DisplayOrder=14510 layer.ResetOnSpawn=false layer.AutoLocalize=false
+ local denied=kind=="denied"
+ local accent=denied and "FFAB62" or "62EFDC"
+ local card=Instance.new("CanvasGroup")
+ card.Size=off(392,84) card.AnchorPoint=Vector2.new(.5,0)
+ card.Position=UDim2.new(.5,0,.085,-16) card.GroupTransparency=1
+ card.BackgroundColor3=C("FFFFFF") card.Parent=layer
+ Instance.new("UICorner",card).CornerRadius=UDim.new(0,17)
+ grad(card,denied and "412632" or "163D47","0C172B")
+ edge(card,accent,.22)
+ local badge=box(card,15,14,54,54,"0E1728",16)
+ edge(badge,accent,.5)
+ local arc=box(badge,18,11,18,24,nil,10)
+ edge(arc,accent,0).Thickness=3
+ if not denied then arc.Position=off(22,8) end
+ local lock=box(badge,12,23,30,21,accent,6)
+ box(lock,12,5,6,6,"192136",4)
+ box(lock,14,9,2,7,"192136",1)
+ local title=label(card,84,10,296,30,"",24,"FFE7CE")
+ local hint=label(card,84,41,296,28,"",18,"EDF0FA")
+ local function refresh()
+  local t=accessCopy[me:GetAttribute("DTCSelectedLanguage") or me:GetAttribute("DTCTransferLanguage")] or accessCopy.ko
+  title.Text=t[denied and 1 or 3]
+  hint.Text=t[denied and 2 or 4]
+ end
+ refresh()
+ local track=box(card,18,79,356,3,"414154",2)
+ local bar=box(track,0,0,356,3,accent,2)
+ local scale=Instance.new("UIScale",card)
+ layer.Parent=pg
+ local function fit() scale.Scale=math.clamp((layer.AbsoluteSize.X-24)/392,.4,1) end
+ fit()
+ layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+ local lang=me:GetAttributeChangedSignal("DTCSelectedLanguage"):Connect(refresh)
+ layer.Destroying:Connect(function() lang:Disconnect() end)
+ ts:Create(card,TweenInfo.new(.22),{Position=UDim2.fromScale(.5,.085),GroupTransparency=0}):Play()
+ ts:Create(bar,TweenInfo.new(3.6,Enum.EasingStyle.Linear),{Size=off(0,3)}):Play()
+ task.delay(3.6,function()
+  if not layer.Parent then return end
+  ts:Create(card,TweenInfo.new(.2),{GroupTransparency=1}):Play()
+  game:GetService("Debris"):AddItem(layer,.22)
+ end)
+end
 remote.OnClientEvent:Connect(function(op,packet)
+ if op=="entry" then showAccess(packet) return end
  if op=="notice" then toast(packet) return end
  if op~="state" then return end
  if not gui then

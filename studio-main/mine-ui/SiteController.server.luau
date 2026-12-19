@@ -168,6 +168,23 @@ local function allowed(owner,guest)
  end
  return false
 end
+local nextEntryNotice=setmetatable({}, {__mode="k"})
+local function explainEntry(pl,plot)
+ local owner=players:FindFirstChild(plot:GetAttribute("Occupant") or "")
+ if not owner or owner==pl or not owner:IsA("Player") then return end
+ local now=os.clock()
+ if now<(nextEntryNotice[pl] or 0) then return end
+ nextEntryNotice[pl]=now+4
+ -- Friendship lookup can yield. Never block the gate loop.
+ task.spawn(function()
+  local rev=revisions[owner]
+  local access=allowed(owner,pl)
+  if pl.Parent==players and owner.Parent==players and revisions[owner]==rev
+   and plot:GetAttribute("Occupant")==owner.Name and activeSlot(pl)~=plot then
+   visits:FireClient(pl,"entry",access and "visit" or "denied")
+  end
+ end)
+end
 -- Friendship lookups can yield. Keep permission changes and evictions independent
 -- of the roster, and never replace a newer response with an older one.
 local pendingRoster={}
@@ -293,8 +310,12 @@ visits.OnServerEvent:Connect(function(pl,op,id)
   send(pl,"방문자를 내보냈어요.")
  elseif op=="visit" then
   local rev=revisions[other]
-  if not ready(other) or hud.Host(other)~=other or not allowed(other,pl) or rev~=revisions[other] then
-   send(pl,"해당 부지에 방문할 권한이 없어요.") return
+  if not ready(other) or hud.Host(other)~=other then send(pl) return end
+  local permitted=allowed(other,pl)
+  if rev~=revisions[other] then send(pl) return end
+  if not permitted then
+   if pl.Parent==players then visits:FireClient(pl,"entry","denied") end
+   send(pl) return
   end
   if not ready(pl) or not ready(other) or hud.Host(pl)~=pl or hud.Host(other)~=other or hasGuests(pl) or not hud.Visit(pl,other) then
    send(pl,"내 부지에 방문자가 있거나 지금은 이동할 수 없어요.") return
@@ -406,6 +427,7 @@ while task.wait(.05) do
      end
     elseif plotRules.areaAt(p.DigSite, pos) ~= nil then
      ch:PivotTo(p.Owner.CFrame*CFrame.new(0,-15,21))
+     explainEntry(pl,p)
     end
    end
   end
