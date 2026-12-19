@@ -1149,6 +1149,30 @@ function front.bagPickup(key,gained)
   front.oreFlight({items={{key=key}}})
  end
 end
+function front.rigReceipt(packet)
+ if packet.site~=me:GetAttribute("Site") or not ui.Enabled then return end
+ local function display(items,kind)
+  local first,qty,types=nil,0,0
+  local icons={}
+  for key,n in items do
+   local ore=catalog.goodsByKey[key]
+   if not ore or n<=0 then continue end
+   if not first or n>items[first.key] then first=ore end
+   qty+=n
+   types+=1
+   if #icons<3 then table.insert(icons,{key=key}) end
+  end
+  if not first then return end
+  front.oreFlight({items=icons})
+  showPickup(kind,first,qty,packet.total,packet.gems,nil,nil,types>1)
+ end
+ display(packet.stock,"stock")
+ display(packet.ores,"rig")
+ if walletRow.Visible and upper.Enabled then
+  if packet.total~=0 then front.module.payout(walletRow,imageIds.Coin,packet.total) end
+  if packet.gems>0 then front.module.gemFlight(walletRow,packet.gems,nil,"SharedGem") end
+ end
+end
 function front.salePickup(batch)
  front.oreFlight(batch)
  local first=batch.items[1]
@@ -1248,6 +1272,7 @@ local function hotbar()
  local y=h-(portrait and 140 or compact and 132 or 85)
  local bar=group(canvas,math.floor((w-count*70*zoom)/2)-(compact and not portrait and (input.TouchEnabled and 25 or 12) or 0),y,zoom)
  bar.Name="ToolSlots"
+ require(game.ReplicatedStorage:WaitForChild("DiveSuitHUD"))(canvas,w,h,y,compact,portrait,remote,rect,text,obj)
  for position,id in ipairs(equipment.slots) do
   local slot=workshop.quickKey(id)
   local active=equipment.active==id
@@ -1800,6 +1825,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
  end
 end)
 remote.OnClientEvent:Connect(function(msg,value,position,oreKey)
+ if msg=="rigReceipt" then front.rigReceipt(value) return end
  if msg=="oresMined" then
   front.salePickup(value)
   return

@@ -19,7 +19,7 @@ local function get(pl)
   pl:SetAttribute("Heat",0)
  end
  local count=pl:GetAttribute("RebirthCount")
- if s.rebirth~=count then s.heat=0 s.rebirth=count end
+ if s.rebirth~=count then s.heat=0 s.rebirth=count s.suitSite=nil end
  s.equipped=api.Equipped(pl)
  s.petPower=api.PetPower(pl)
  local _,percent=api.Cooler(pl)
@@ -138,6 +138,37 @@ local function tickHeat(s,d,dt,contact)
  return burnPerSecond*burningTime*math.max(0,1-resist/100)*(if contact=="Lava" or contact=="Liquid" then factor else 1)
 end
 
+local suitTools=require(game.ReplicatedStorage.ToolCatalog).tracks[4]
+local function setDiveSuit(pl,wanted)
+ if typeof(wanted)~="boolean" or not pl:GetAttribute("MineReady") then return end
+ local ch=pl.Character
+ local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+ if not hum or hum.Health<=0 then return end
+ local s=get(pl)
+ if os.clock()<(s.nextSuit or 0) then return end
+ if wanted then
+  local tool=ch:FindFirstChildOfClass("Tool")
+  local key,level=api.ActiveTool(pl)
+  if not tool or not tool:GetAttribute("MasterDig") or not table.find(suitTools,key)
+   or tool:GetAttribute("GearId")~=key or not level or level<1 then return end
+  s.suitSite=pl:GetAttribute("Site")
+ end
+ s.nextSuit=os.clock()+.35
+ ch:SetAttribute("DiveSuit",wanted)
+ if not wanted then ch:SetAttribute("DiveShield",false) end
+end
+local function suitHeat(pl,s,d,dt,contact)
+ local ch=s.char
+ if ch:GetAttribute("DiveSuit") and (s.suitSite~=pl:GetAttribute("Site") or not pl:GetAttribute("MineReady")) then
+  ch:SetAttribute("DiveSuit",false)
+ end
+ local protected=ch:GetAttribute("DiveSuit")==true and contact~="Lava"
+  and (contact=="Liquid" or mineScale.layerAt(d).liquid==true)
+ if ch:GetAttribute("DiveShield")~=protected then ch:SetAttribute("DiveShield",protected) end
+ -- Only remove the liquid contact boost. Depth heat and overheating still apply.
+ if protected and contact=="Liquid" then contact=nil end
+ return if api.InFinale(pl) then 0 else tickHeat(s,d,dt,contact)
+end
 local function fail(pl)
  travelling[pl]=nil
  if pl.Parent then remote:FireClient(pl,"이동하지 못했어요. 잠시 후 다시 시도하세요.") end
@@ -387,6 +418,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
  end
  if not pl:GetAttribute("Site") or not pl:GetAttribute("HUD16State") or travelling[pl] then return end
  if pl.Character and pl.Character:GetAttribute("FocusUntil") then return end
+ if op=="diveSuit" then setDiveSuit(pl,id) return end
  if op=="quickSlot" then
   if type(id)~="number" or id%1~=0 or id<1 or id>10 then return end
   local ch=pl.Character
@@ -490,6 +522,10 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
 end)
 -- MineExposureResetV1
 local function clearExposure(pl,s)
+ if s.char and s.char:GetAttribute("DiveSuit") then
+  s.char:SetAttribute("DiveSuit",false)
+  s.char:SetAttribute("DiveShield",false)
+ end
  setBurning(s,false)
  s.heat=0
  if pl:GetAttribute("Heat")~=0 then pl:SetAttribute("Heat",0) end
@@ -563,7 +599,7 @@ local elapsed=0
      api.TickLamp(pl,d,step)
      local contact=moltenContact(s.char,d)
      if pl:GetAttribute("SfxContact")~=contact then pl:SetAttribute("SfxContact",contact) end
-     local damage=if api.InFinale(pl) then 0 else tickHeat(s,d,step,contact)
+     local damage=suitHeat(pl,s,d,step,contact)
      pl:SetAttribute("Heat",math.floor(s.heat))
      pl:SetAttribute("DTCDepth",d)
      if damage>0 then

@@ -412,7 +412,7 @@ local function animateRig(plot)
     local skin,head,bit,chuck
     local pipes={}
     local angle=0
-    local depth=nil
+    local depth,previousGoal,feedStart,feedTime
     local segment=512
     -- Fleet08: offsets from the chuck pivot to the visible frame and rotor hub,
     -- with a small overlap so the pipe stays seated through rotation and travel.
@@ -432,10 +432,7 @@ local function animateRig(plot)
         end
         local upper=if seat then seat[1] else chuck.Size.Y*.48
         local span=if seat then at+upper+seat[2] else at
-        -- RigTipAlignmentV1. Preserve the fixed machine seat and the rotor's individual insertion length.
-        local rise=skin:GetAttribute("HeadRise") or 0
-        span=math.max(0,span-rise)
-        local top=mount.Position+Vector3.yAxis*(upper-rise)
+        local top=mount.Position+Vector3.yAxis*upper
         local count=math.ceil(span/segment)
         for i=#pipes,count+1,-1 do pipes[i]:Destroy() pipes[i]=nil end
         for i=1,count do
@@ -474,6 +471,8 @@ local function animateRig(plot)
             for _,p in pipes do p:Destroy() end
             table.clear(pipes)
             skin,head,depth=current,movingHead,nil
+            previousGoal,feedStart,feedTime=nil,nil,0
+            angle=0
             local tier=rig:GetAttribute("RigLevel") or 1
             seat=skin:GetAttribute("Fleet08") and seats[tier] or nil
             if tier>=5 and not bit:FindFirstChild("CuttingArc") then
@@ -508,12 +507,24 @@ local function animateRig(plot)
             if (console.WorldPosition-pos).Magnitude>.08 then console.WorldPosition=pos end
         end
         if not moving and goal==depth then continue end
-        -- RigDepth is already the committed floor. Do not replay the cut a second time.
+        local step=math.max(.01,rig:GetAttribute("StepTime") or 2)
         if moving then
-            local stepFraction=dt/(rig:GetAttribute("StepTime") or 2)
-            angle=(angle+11*stepFraction)%(2*math.pi)
+            angle=(angle+math.min(18,11/step)*dt)%(2*math.pi)
         end
-        depth=goal
+        -- Only blend one confirmed cut. Snap on load, equipment changes and network catch-up.
+        if goal~=previousGoal then
+            feedStart=if seat and depth and goal>depth and goal-depth<=4.01 then depth else nil
+            previousGoal=goal
+            feedTime=0
+        end
+        if feedStart then
+            feedTime+=dt
+            local u=math.min(1,feedTime/math.min(.24,step*.78))
+            depth=feedStart+(goal-feedStart)*u*u*(3-2*u)
+            if u>=1 then feedStart=nil depth=goal end
+        else
+            depth=goal
+        end
         draw(depth)
     end
 end

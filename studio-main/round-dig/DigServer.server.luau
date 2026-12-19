@@ -745,38 +745,53 @@ control.Parent=prompt
             mount.WorldPosition=cooler:PointToWorldSpace(V(0,3,-3))+V(8*towardCenter,0,0)
         end
         head=skin.Head
-        -- RigTipAlignmentV1. Fleet rotors have individual mesh origins.
-        if skin:GetAttribute("Fleet08") and skin:GetAttribute("HeadRise")==nil then
-            local low=math.huge
+        -- Keep the chuck seated. Fit the cutter between the drive and the first voxel.
+        if skin:GetAttribute("Fleet08") then
+            local mount=skin:GetAttribute("ChuckOrigin")
+            local low,high=math.huge,-math.huge
+            local blades={}
             for _,part in head:GetDescendants() do
-                if not part:IsA("BasePart") or part.Transparency>=1 then continue end
-                local cf,size=part.CFrame,part.Size
-                local height=math.abs(cf.RightVector.Y)*size.X+math.abs(cf.UpVector.Y)*size.Y+math.abs(cf.LookVector.Y)*size.Z
-                low=math.min(low,cf.Y-height*.5)
+                if part:IsA("BasePart") and part.Transparency<1 then
+                    table.insert(blades,part)
+                    low=math.min(low,part.Position.Y-part.Size.Y*.5)
+                    high=math.max(high,part.Position.Y+part.Size.Y*.5)
+                end
             end
-            if low<math.huge then
-                local rise=.05-low
-                if math.abs(rise)<.001 then rise=0 end
-                local lift=Vector3.yAxis*rise
-                local pivot=skin:GetAttribute("ChuckOrigin")+lift
-                local bitOrigin=skin:GetAttribute("BitOrigin")+lift
-                head:PivotTo(pivot)
-                local hull=head:FindFirstChild("CutterHull")
-                if hull then
-                    -- The final rotor's invisible cylinder originally stopped 31 studs above its tip.
-                    -- Preserve the original upper contact and diameter.
-                    local top=hull.Position.Y+hull.Size.X*.5
-                    local height=top-.05
-                    if height>.01 and math.abs(hull.Size.X-height)>.001 then
-                        hull.Size=V(height,hull.Size.Y,hull.Size.Z)
-                        hull.CFrame=CFrame.new(hull.Position.X,top-height*.5,hull.Position.Z)*hull.CFrame.Rotation
-                    end
+            if high>low then
+                local tip=-4.25
+                local span=mount.Y-tip
+                local ratio=span/(high-low)
+                for _,part in blades do
+                    local cf=part.CFrame
+                    local y=tip+(cf.Y-low)*ratio
+                    part.Size=V(part.Size.X,part.Size.Y*ratio,part.Size.Z)
+                    part.CFrame=cf+Vector3.yAxis*(y-cf.Y)
                 end
-                skin:SetAttribute("HeadRise",rise)
-                for _,obj in {skin,model} do
-                    obj:SetAttribute("ChuckOrigin",pivot)
-                    obj:SetAttribute("BitOrigin",bitOrigin)
+                local middle=mount-Vector3.yAxis*(span*.5)
+                local hull=head.CutterHull
+                hull.Size=V(span,hull.Size.Y,hull.Size.Z)
+                hull.CFrame=middle*CFrame.Angles(0,0,math.pi/2)
+                head.Auger.Size=V(head.Auger.Size.X,span,head.Auger.Size.Z)
+                head.Auger.CFrame=middle
+                for _,obj in {skin,model} do obj:SetAttribute("BitOrigin",middle) end
+                -- Overlap both the telescoping shaft and the moving rotor hub.
+                local diameter=head.Chuck.Size.X
+                local function sleeve(name,offset,height,width,tint)
+                    local p=Instance.new("Part")
+                    p.Name=name
+                    p.Anchored=true
+                    p.CanCollide=false
+                    p.CanQuery=false
+                    p.CanTouch=false
+                    p.Shape=Enum.PartType.Cylinder
+                    p.Material=Enum.Material.Metal
+                    p.Color=tint
+                    p.Size=V(height,width,width)
+                    p.CFrame=(mount-Vector3.yAxis*offset)*CFrame.Angles(0,0,math.pi/2)
+                    p.Parent=head
                 end
+                sleeve("DriveSleeve",diameter*.27,diameter*.82,diameter*1.32,Color3.fromRGB(67,81,95))
+                sleeve("DriveRing",diameter*.06,diameter*.14,diameter*1.42,Color3.fromRGB(198,175,112))
             end
         end
         -- Rebuild with the moving head. The old assembly owns its connection.

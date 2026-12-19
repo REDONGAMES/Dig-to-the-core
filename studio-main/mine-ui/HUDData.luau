@@ -1025,6 +1025,49 @@ local function splitCoins(amount,n)
  share=share:gsub("^0+","")
  return if #share<15 then tonumber(share) or 0 else share,extra
 end
+-- Both manual and rig ore sales use this per-unit shared gem table.
+local oreGems={
+ Quartz=5, Calcite=5, Gypsum=5, Halite=5, Sulfur=5, Agate=5, Jasper=5,
+ Copper=10, Malachite=10, Turquoise=10, Muscovite=10,
+ Biotite=25, Pyrite=25, Magnetite=25, Iron=25,
+ Chalcopyrite=35, Galena=35, Sphalerite=35, Fluorite=35,
+ Silver=50, Obsidian=50, Azurite=50, Amethyst=50,
+ Lapis=100, Gold=100,
+ Serpentine=150, Tremolite=150, Chromite=150, Spinel=150,
+ Peridot=200, Apatite=200, Prehnite=200, Epidote=200, TigersEye=200, Garnet=200, Barite=200, Aragonite=200, Celestite=200, Sodalite=200, Opal=200, Chrysocolla=200,
+ Rhodonite=400, Rhodochrosite=400, Labradorite=400, Moonstone=400, Bornite=400, Cassiterite=400, Amazonite=400, Aquamarine=400,
+ Emerald=750, Andalusite=750, Kyanite=750, Iolite=750, Jadeite=750, Diamond=750,
+ Lepidolite=1200, Spodumene=1200, BlackTourmaline=1200, Topaz=1200, Tanzanite=1200, Hemimorphite=1200, Pyromorphite=1200,
+ Vanadinite=2500, Dioptase=2500, Ruby=2500, Cinnabar=2500, Realgar=2500, Orpiment=2500, Shattuckite=2500, Sapphire=2500, Crocoite=2500, Wulfenite=2500, Morganite=2500, Heliodor=2500,
+ Chrysoberyl=5000, Zircon=5000, Rutile=5000, Mithril=5000,
+ Orichalcum=10000, LevitationStone=10000, Stibnite=10000, Bismuth=10000,
+ Cobaltite=20000, Ilmenite=20000, Dilithium=20000, Molybdenite=20000, Energon=20000, KyberCrystal=20000,
+ Kryptonite=40000, Vibranium=40000, Wolframite=40000, Scheelite=40000,
+ Platinum=75000, Beskar=75000, Uru=75000, Unobtanium=75000,
+ Adamantium=150000, Arkenstone=150000,
+ Silmaril=300000,
+ RedStoneOfAja=500000,
+}
+
+-- Aggregate visuals only. Balances and inventory are committed immediately.
+local function rigReceipt(pl,owner,site,gains,stock,coins,gems)
+ local state=profiles[pl]
+ local packet=state.rigReceipt
+ if not packet or packet.host~=owner.UserId or packet.site~=site then
+  packet={host=owner.UserId,site=site,total=0,gems=0,ores={},stock={}}
+  state.rigReceipt=packet
+  task.delay(.65,function()
+   if state.rigReceipt~=packet then return end
+   state.rigReceipt=nil
+   if profiles[pl]~=state or state.closing or pl.Parent~=P or api.Host(pl)~=owner or pl:GetAttribute("Site")~=site then return end
+   game.ReplicatedStorage.HUD16Action:FireClient(pl,"rigReceipt",packet)
+  end)
+ end
+ packet.total=cash.add(packet.total,coins)
+ packet.gems+=gems
+ for key,n in gains do packet.ores[key]=(packet.ores[key] or 0)+n end
+ for key,n in stock do packet.stock[key]=(packet.stock[key] or 0)+n end
+end
 function api.BeginRig(owner,site)
  local d=get(owner)
  if not d or api.Host(owner)~=owner or owner:GetAttribute("Site")~=site then return end
@@ -1039,6 +1082,7 @@ function api.BeginRig(owner,site)
  local terrain={}
  local remainder=table.clone(d.RigRemainder or {})
  local gains={}
+ local shared=0
  local unit=oreCatalog.volumePerUnit*255
  local function take(key,ticks,depth)
   key=oreCatalog.harvestKey(key,depth)
@@ -1051,7 +1095,11 @@ function api.BeginRig(owner,site)
  local done=false
  local function sell(entry)
   if done or entry.collected or entry.template or not oreCatalog.byKey[entry.name] then return false end
-  gains[entry.name]=(gains[entry.name] or 0)+(entry.units or 1)
+  local n=entry.units or 1
+  local gems=(oreGems[entry.name] or 0)*n
+  if not integer(d.Gems+shared+gems) then return false end
+  shared+=gems
+  gains[entry.name]=(gains[entry.name] or 0)+n
   entry.collected=true
   return true
  end
@@ -1060,19 +1108,25 @@ function api.BeginRig(owner,site)
   done=true
   d.RigRemainder=remainder
   -- Rotate indivisible terrain units separately from the automatic ore payout.
+  local stored={}
+  for _,pl in party do stored[pl]={} end
   local cursor=d.RigStockRotation or 0
   for key,n in terrain do
    local each,extra=math.floor(n/#party),n%#party
    for i,pl in party do
     local qty=each+(if (i-1-cursor)%#party<extra then 1 else 0)
     local stock=profiles[pl].d.RigStock
-    if qty>0 then stock[key]=(stock[key] or 0)+qty end
+    if qty>0 then stock[key]=(stock[key] or 0)+qty stored[pl][key]=qty end
    end
    cursor=(cursor+extra)%#party
   end
   d.RigStockRotation=cursor
   local share,extra=splitCoins(oreCatalog.quote(gains),#party)
   local total=0
+  -- Credit the host once, before syncing any member's shared balance.
+  if shared>0 then
+   if integer(d.Gems+shared) then d.Gems+=shared else shared=0 end
+  end
   local first=d.RigRotation or 0
   d.RigRotation=(first+extra)%#party
   for i,pl in party do
@@ -1084,7 +1138,10 @@ function api.BeginRig(owner,site)
     trackCoins(pl,value)
     wallet.Coins=cash.add(wallet.Coins,value)
    end
-   if value~=0 or next(terrain) then sync(pl) end
+   if value~=0 or shared>0 or next(stored[pl]) then
+    sync(pl)
+    rigReceipt(pl,owner,site,gains,stored[pl],value,shared)
+   end
   end
   return total,#party
  end
@@ -1149,29 +1206,6 @@ function api.SellAll(pl,expected)
  sync(pl)
  return payout
 end
--- Shared gems per unit of manually collected ore. Rig stock is sold separately.
-local oreGems={
- Quartz=5, Calcite=5, Gypsum=5, Halite=5, Sulfur=5, Agate=5, Jasper=5,
- Copper=10, Malachite=10, Turquoise=10, Muscovite=10,
- Biotite=25, Pyrite=25, Magnetite=25, Iron=25,
- Chalcopyrite=35, Galena=35, Sphalerite=35, Fluorite=35,
- Silver=50, Obsidian=50, Azurite=50, Amethyst=50,
- Lapis=100, Gold=100,
- Serpentine=150, Tremolite=150, Chromite=150, Spinel=150,
- Peridot=200, Apatite=200, Prehnite=200, Epidote=200, TigersEye=200, Garnet=200, Barite=200, Aragonite=200, Celestite=200, Sodalite=200, Opal=200, Chrysocolla=200,
- Rhodonite=400, Rhodochrosite=400, Labradorite=400, Moonstone=400, Bornite=400, Cassiterite=400, Amazonite=400, Aquamarine=400,
- Emerald=750, Andalusite=750, Kyanite=750, Iolite=750, Jadeite=750, Diamond=750,
- Lepidolite=1200, Spodumene=1200, BlackTourmaline=1200, Topaz=1200, Tanzanite=1200, Hemimorphite=1200, Pyromorphite=1200,
- Vanadinite=2500, Dioptase=2500, Ruby=2500, Cinnabar=2500, Realgar=2500, Orpiment=2500, Shattuckite=2500, Sapphire=2500, Crocoite=2500, Wulfenite=2500, Morganite=2500, Heliodor=2500,
- Chrysoberyl=5000, Zircon=5000, Rutile=5000, Mithril=5000,
- Orichalcum=10000, LevitationStone=10000, Stibnite=10000, Bismuth=10000,
- Cobaltite=20000, Ilmenite=20000, Dilithium=20000, Molybdenite=20000, Energon=20000, KyberCrystal=20000,
- Kryptonite=40000, Vibranium=40000, Wolframite=40000, Scheelite=40000,
- Platinum=75000, Beskar=75000, Uru=75000, Unobtanium=75000,
- Adamantium=150000, Arkenstone=150000,
- Silmaril=300000,
- RedStoneOfAja=500000,
-}
 local function collect(pl,entry,batch,fromDig)
  local d=get(pl)
  if not d or entry.collected then return false end

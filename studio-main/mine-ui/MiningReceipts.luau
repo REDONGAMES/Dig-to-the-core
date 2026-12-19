@@ -56,7 +56,7 @@ return function(ui,rect,text,obj,icon,images)
   return value
  end
  local function make(kind,ore)
-  local bag=kind=="bag"
+  local bag=kind=="bag" or kind=="stock"
   local sale=kind=="pad"
   local tint=bag and "66ECCA" or sale and "FFC970" or "9CBFFF"
   local f=rect(dock,18,0,336,76,nil,nil,nil,nil,"CanvasGroup")
@@ -79,7 +79,7 @@ return function(ui,rect,text,obj,icon,images)
   rect(plate,48,12,4,4,"FFFFFF",1,45)
   local title=label(p,"",73,4,162,28,19,"F4FAFF")
   local chip=rect(p,240,7,82,22,tint,7,0,.85)
-  local tag=label(chip,bag and "가방 획득" or sale and "판매 완료" or "자동 판매",3,0,76,22,13,tint)
+  local tag=label(chip,kind=="stock" and "시추기 보관" or kind=="rig" and "시추기 판매" or bag and "가방 획득" or sale and "판매 완료" or "자동 판매",3,0,76,22,13,tint)
   tag.TextXAlignment=Enum.TextXAlignment.Center
   local r={frame=f,title=title,kind=kind,qty=0,coins=0,gems=0,tag=tag}
   if bag then
@@ -113,8 +113,12 @@ return function(ui,rect,text,obj,icon,images)
   row.qty+=n or 0
   row.mixed=row.mixed or mixed
   local name=ore and (ore.label or ore.key) or "가방 · 시추기 정산"
-  row.title.Text=name..(row.mixed and " 외" or "")..(kind=="ore" and row.qty>1 and " ×"..digits(row.qty) or "")
-  if kind=="bag" then
+  row.title.Text=name..(row.mixed and " 외" or "")..((kind=="ore" or kind=="rig") and row.qty>1 and " ×"..digits(row.qty) or "")
+  if kind=="stock" then
+   row.count.Text="+"..digits(row.qty).."개"
+   row.space.Text="판매대에서 정산"
+   row.fill.Parent.Visible=false
+  elseif kind=="bag" then
    local full=used>=limit
    row.count.Text="+"..digits(row.qty).."개"
    row.space.Text=full and "가방 가득 참 · 판매 가능" or limit==math.huge and "가방 무제한" or "남은 공간  "..digits(limit-used).." / "..digits(limit)
