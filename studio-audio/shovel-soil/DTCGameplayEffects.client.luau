@@ -94,7 +94,41 @@ local function stoneImpact(ch,kind)
  s:Stop()
  s:Play()
 end
+local upper={}
+local upperIndex,lastUpper=0,-1
+if game.PlaceId==101836088541822 then
+ for i=1,6 do
+  local asset=tonumber(script:GetAttribute("UpperAudioId"..i)) or 0
+  if studio or asset>0 then
+   local sound=Instance.new("Sound")
+   sound.Name=string.format("DTC_Upper_Peridotite_%02d",i)
+   -- Studio uses the six upper mantle clips shipped in impact-01.
+   local clip=if i==6 then "DTC_Upper_Light_01" else string.format("DTC_Upper_Hit_%02d",i)
+   sound.SoundId=if asset>0 then "rbxassetid://"..asset else "rbxasset://sounds/DTCEffects/"..clip..".ogg"
+   sound.Parent=musicService
+   table.insert(upper,sound)
+  end
+ end
+end
+local function upperHit(ch,kind)
+ if kind~="Upper" or not ch or ch~=players.LocalPlayer.Character then return false end
+ for i=1,#upper do
+  upperIndex=upperIndex%#upper+1
+  local s=upper[upperIndex]
+  if s.IsLoaded then
+   local now=os.clock()
+   s.Volume=(musicService:GetAttribute("MineGainEffects") or 1)*(now-lastUpper<.16 and .38 or .67)
+   lastUpper=now
+   s.PlaybackSpeed=.97+math.random()*.06
+   s:Stop()
+   s:Play()
+   return true
+  end
+ end
+ return false
+end
 local function impact(ch,id,_,_,_,_,_,_,_,kind)
+ if kind=="Upper" then upperHit(ch,kind) return end
  if kind=="Stone" then stoneImpact(ch,kind) return end
  if not isLocalSoil(ch,kind) then return end
  local gain=musicService:GetAttribute("MineGainEffects") or 1
@@ -114,9 +148,10 @@ local function impact(ch,id,_,_,_,_,_,_,_,kind)
   soilSound:Play()
  end
 end
-if soilSound or drillPool[1] or #stones>0 then
+if soilSound or drillPool[1] or #stones>0 or #upper>0 then
  game.ReplicatedStorage:WaitForChild("Dig19200").OnClientEvent:Connect(impact)
  script.Destroying:Once(function()
+  for _,s in upper do s:Destroy() end
   for _,s in stones do s:Destroy() end
   if soilSound then soilSound:Destroy() end
   for _,s in drillPool do s:Destroy() end
@@ -450,6 +485,7 @@ if mine then
    end
    return
   end
+  if kind=="Upper" and ch==player.Character and lastUpper>=0 and os.clock()-lastUpper<.06 then return end
   if kind=="Stone" and ch==player.Character and readyStone() then return end
   cue(take(kind,action,n),broken and .35 or .28,pos,60)
   if row==1 then cue(({Spade=190,LargeSpade=192,PowerSpade=191})[id],.11,pos)
