@@ -419,6 +419,52 @@ local function boreMargin(x,z,y,h)
     local erosion=math.clamp(.38+math.noise(x/scale+.27,z/scale+.71,y/31)*.8+math.noise(x/6,z/6,y/12)*.28,0,1)
     return edge-math.min(4.6,h*.14)*erosion
 end
+-- Balance the first moments of the nominal cut on the 4-stud voxel grid.
+-- Only adjust fractional rim cells. Never compensate for previously mined terrain.
+local function boreCoverage(region,axis,h)
+    local size=region.Size
+    local first=region.CFrame.Position-size*.5+V(2,2,2)-axis
+    local mask,rim={},{}
+    local mx,mz=0,0
+    for i=1,size.X/4 do
+        local row={}
+        mask[i]=row
+        local x=first.X+4*(i-1)
+        for j=1,size.Z/4 do
+            local z=first.Z+4*(j-1)
+            local w=math.clamp((boreMargin(x,z,axis.Y,h)+2)/4,0,1)
+            row[j]=w
+            mx+=x*w
+            mz+=z*w
+            if w>0 and w<1 then table.insert(rim,{row,j,x,z}) end
+        end
+    end
+    -- Solve both axes together. Re-solve if a rim cell saturates.
+    for _=1,6 do
+        if mx*mx+mz*mz<1e-8 then break end
+        local xx,xz,zz=0,0,0
+        for _,c in rim do
+            local x,z=c[3],c[4]
+            xx+=x*x
+            xz+=x*z
+            zz+=z*z
+        end
+        local det=xx*zz-xz*xz
+        if det<=0 then break end
+        local dx,dz=(mx*zz-mz*xz)/det,(mz*xx-mx*xz)/det
+        for k=#rim,1,-1 do
+            local c=rim[k]
+            local row,j,x,z=c[1],c[2],c[3],c[4]
+            local old=row[j]
+            local w=math.clamp(old-x*dx-z*dz,0,1)
+            row[j]=w
+            mx+=x*(w-old)
+            mz+=z*(w-old)
+            if w==0 or w==1 then table.remove(rim,k) end
+        end
+    end
+    return mask
+end
 local function excavate(m, hit, player, spec, whole, rigRegion, level)
     local take,commit,sell
     if rigRegion then
@@ -438,7 +484,8 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
     end
     local pos = hit.Position
     if math.abs(pos.X-m.x)>HALF or math.abs(pos.Z-m.z)>HALF or pos.Y < -DEPTH then return 0 end
-    local center = pos-hit.Normal*1.8
+    local center = if rigRegion then V(pos.X,rigRegion.CFrame.Y,pos.Z) else pos-hit.Normal*1.8
+    local coverage=if rigRegion then boreCoverage(rigRegion,center,spec.half) else nil
     local top,bottom
     if rigRegion then
         extend(m,-center.Y)
@@ -499,8 +546,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                     local pending=if previous and now<previous.expires then previous.amount else 0
                     local distance=offset.Magnitude
                     if rigRegion then
-                        local margin=boreMargin(offset.X,offset.Z,point.Y,spec.half)
-                        local cover=math.clamp((margin+2)/4,0,1)
+                        local cover=coverage[x][z]
                         local keep=math.round(full*(1-cover))
                         ticks=math.max(0,before-keep)
                         if ticks==0 then continue end
@@ -611,12 +657,16 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
         m.archive.volume+=volume
         if whole then
             deposits.sweep(m,top,bottom,player)
-        else
-            deposits.reveal(m,center,player,if rigRegion then spec.half else nil,true,sell)
-            if rigRegion then m.rigIncome,m.rigMembers=commit() end
+        elseif not rigRegion then
+            deposits.reveal(m,center,player,nil,true,sell)
         end
-        hud.RecordDig(player,deepest)
     end
+    -- Even an already hollow layer can contain an uncollected deposit.
+    if rigRegion and cleared then
+        deposits.reveal(m,center,player,spec.half,true,sell,boreMargin)
+    end
+    if rigRegion then m.rigIncome,m.rigMembers=commit() end
+    if volume>0 then hud.RecordDig(player,deepest) end
     return volume,cleared,progress,wet,broken,cutKind,cutPoint
 end
 

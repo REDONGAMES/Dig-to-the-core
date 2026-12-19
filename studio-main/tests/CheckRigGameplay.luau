@@ -11,7 +11,7 @@ local V=Vector3.new
 local STEP,DEPTH,HALF=64,20000,75
 local tools=require(game.ReplicatedStorage.ToolCatalog:Clone())
 local scale=require(game.ReplicatedStorage.MineScale:Clone())
-local original=workspace.Core52.PlotA
+local original=...
 local plot=Instance.new("Model")
 plot.Name=original.Name
 local site=Instance.new("Part",plot)
@@ -52,13 +52,16 @@ end
 local rigImpact={FireAllClients=function()impacts+=1 end}
 local resourceBySlot={[1]="Terrain_Stone"}
 local archive={write=noop}
-local deposits={reveal=noop}
+local deposits={reveal=function(_,center)
+ local p=model:GetAttribute("BitOrigin")
+ assert(center.X==p.X and center.Z==p.Z and center.Y==-data.rigDepth-2,"ore center")
+end}
 local terrain={}
 local function extend(_,d) m.loaded=math.min(DEPTH,d+STEP) end
 function terrain:ReadVoxelChannels(region)
  local values={}
  for i=1,region.Size.X/4 do
-  values[i]={table.create(region.Size.Z/4,1)}
+  values[i]={table.create(region.Size.Z/4,if region.CFrame.Y==-2 then 128/255 else 1)}
  end
  local function field(v)
   local t={}
@@ -67,7 +70,17 @@ function terrain:ReadVoxelChannels(region)
  end
  return {SolidOccupancy=values,SolidMaterialIndex=field(1),LiquidOccupancy=field(0)}
 end
-function terrain:WriteVoxelChannels(region)
+local worst=0
+function terrain:WriteVoxelChannels(region,_,ch)
+ local p=model:GetAttribute("BitOrigin")
+ local n,x,z=0,0,0
+ for i,row in ipairs(ch.SolidOccupancy) do for j,b in ipairs(row[1]) do
+ local h=(if region.CFrame.Y==-2 then 128/255 else 1)-b
+ n+=h
+ x+=h*(region.CFrame.X-region.Size.X/2+4*i-2-p.X)
+ z+=h*(region.CFrame.Z-region.Size.Z/2+4*j-2-p.Z)
+ end end
+ worst=math.max(worst,math.sqrt(x*x+z*z)/n)
  assert(region.Size.Y==4 and region.CFrame.Y>=-DEPTH+2,"past floor")
  writes+=1
 end
@@ -148,6 +161,9 @@ for i,spec in ipairs(tools.rigs) do
 end
 assert(commits==24 and writes==24 and impacts==24)
 plot:Destroy() owner.Character:Destroy() guest.Character:Destroy()
-return {tiers=#tools.rigs,cuts=commits,offsets=offsets}
+assert(worst<.02,"bore off axis")
+return {tiers=#tools.rigs,cuts=commits,worst=worst}
 ]==]))
-return run()
+local results={}
+for _,key in {'PlotA','PlotB','PlotC','PlotD'} do results[key]=run(workspace.Core52[key]) end
+return results

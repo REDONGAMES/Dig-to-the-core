@@ -388,10 +388,13 @@ local function animateRig(plot)
         local home=skin:GetAttribute("BitOrigin")
         local mount=skin:GetAttribute("ChuckOrigin")
         local drop=Vector3.yAxis*at
-        head:PivotTo(mount-drop)
-        bit.CFrame=(home-drop)*CFrame.Angles(0,angle,0)
+        local spin=CFrame.Angles(0,angle,0)
         if skin:GetAttribute("Fleet08") then
-            head:PivotTo((mount-drop)*CFrame.Angles(0,angle,0))
+            -- The rotor and its Auger attachment share one pivot.
+            head:PivotTo((mount-drop)*spin)
+        else
+            head:PivotTo(mount-drop)
+            bit.CFrame=(home-drop)*spin
         end
         local upper=if seat then seat[1] else chuck.Size.Y*.48
         local span=if seat then at+upper+seat[2] else at
@@ -460,7 +463,7 @@ local function animateRig(plot)
         end
         local moving=rig:GetAttribute("Drilling")
         local arc=bit:FindFirstChild("CuttingArc")
-        if arc then arc.Enabled=moving or (depth~=nil and goal>depth) end
+        if arc then arc.Enabled=moving end
         -- Keep one stable prompt at eye level along tall rotating drill heads.
         local console=chuck:FindFirstChild("BitConsole")
         local character=game.Players.LocalPlayer.Character
@@ -471,14 +474,16 @@ local function animateRig(plot)
             if (console.WorldPosition-pos).Magnitude>.08 then console.WorldPosition=pos end
         end
         if not moving and goal==depth then continue end
-        if depth==nil or goal<depth or goal-depth>4.01 then depth=goal end
-        local stepFraction=dt/(rig:GetAttribute("StepTime") or 2)
-        -- Keep the same number of turns per four-stud cut at every tier.
-        angle=(angle+11*(if moving then stepFraction else math.min(stepFraction,(goal-depth)/4)))%(2*math.pi)
-        depth=math.min(goal,depth+4*stepFraction)
+        -- RigDepth is already the committed floor. Do not replay the cut a second time.
+        if moving then
+            local stepFraction=dt/(rig:GetAttribute("StepTime") or 2)
+            angle=(angle+11*stepFraction)%(2*math.pi)
+        end
+        depth=goal
         draw(depth)
     end
 end
+
 for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
     task.spawn(animateRig,workspace:WaitForChild("Core52"):WaitForChild(id))
 end

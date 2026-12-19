@@ -6,6 +6,8 @@ local start=assert(d:find("head=skin.Head",1,true))
 local align=d:sub(start,assert(d:find("local cf,size=head:GetBoundingBox()",start,true))-1)
 local startDraw=assert(c:find("local function draw(at)",1,true))
 local draw=c:sub(startDraw,assert(c:find("while rig.Parent do",startDraw,true))-1)
+local updateStart=assert(c:find("        if not moving and goal==depth",1,true))
+local advance=c:sub(updateStart,assert(c:find("        draw(depth)",updateStart,true))+#"        draw(depth)"-1)
 local chair=c:match("local seats=(%b{})") or "{}"
 local test=assert(loadstring([==[
 local skin,model,seat=...
@@ -17,6 +19,16 @@ local bit,chuck=head.Auger,head.Chuck
 local angle,segment=.32,512
 local pipes={}
 ]==]..draw..[==[
+local depth
+local rig={GetAttribute=function(_,key) assert(key=="StepTime") return 3.2 end}
+for _,frame in {{0,false},{0,true},{4,true},{8,true},{8,false},{8,false},{12,true},{20,false},{0,false}} do
+ local goal,moving=frame[1],frame[2]
+ local dt=1/60
+]==]..advance..[==[
+ assert(depth==goal,"lag after cut")
+ local hull=head.CutterHull
+ assert(math.abs(hull.Position.Y-hull.Size.X*.5+goal-.05)<.012,"lag at tip")
+end
 local rise=skin:GetAttribute("HeadRise")
 assert(rise,"alignment missing")
 local cases=0
@@ -55,7 +67,7 @@ return cases
 local plot=Instance.new("Model")
 local site=Instance.new("Part",plot)
 site.Name="DigSite"
-site.Position=workspace.Core52.PlotA.DigSite.Position
+
 local model=Instance.new("Model",plot)
 local foot=Instance.new("Part",model)
 foot.Name="Skid"
@@ -63,11 +75,23 @@ local specs=require(game.ReplicatedStorage.ToolCatalog:Clone()).rigs
 local assemble=require(game.ServerStorage.RigAssembly:Clone())
 local checked=0
 local seats=assert(loadstring("return "..chair))()
+local rows={}
+for _,name in {"PlotA","PlotB","PlotC","PlotD"} do
+site.Position=workspace.Core52[name].DigSite.Position
 for i,spec in ipairs(specs) do
  local skin=assemble(plot,model,i,spec)
  local ok,res=pcall(test,skin,model,seats[i])
  assert(ok,"Tier "..i.." "..tostring(res))
  checked+=res
+ local axis=skin.Head.CutterHull.Position
+ local delta=axis-site.Position
+ local center=site.Position
+ assert(math.abs(delta.X-math.sign(center.X)*spec.offset)<.01 and math.abs(delta.Z-math.sign(center.Z)*spec.offset)<.01)
+ local half=spec.width*.5
+ local margin=75-spec.offset-half
+ local radius=skin.Head.CutterHull.Size.Y*.5
+ if name=="PlotA" then table.insert(rows,{i,delta.X,delta.Z,margin,math.round(100*(half-radius))/100,skin:GetAttribute("HeadRise")}) end
+end
 end
 plot:Destroy()
-return checked
+return game.HttpService:JSONEncode({checked,rows})
