@@ -56,34 +56,68 @@ do
     end)
 end
 -- Preserve long free falls, but approach terrain at a speed the character solver can resolve.
-local landingRay=RaycastParams.new()
-landingRay.FilterType=Enum.RaycastFilterType.Include
-landingRay.FilterDescendantsInstances={terrain}
-local landingDeposits
-game:GetService("RunService").PreSimulation:Connect(function(dt)
-    local ch=player.Character
-    local root=ch and ch:FindFirstChild("HumanoidRootPart")
-    if not root or root.Anchored or not player:GetAttribute("Site") then return end
-    local v=root.AssemblyLinearVelocity
-    if v.Y>=-80 or root.Position.Y>8 then return end
-    local hum=ch:FindFirstChildOfClass("Humanoid")
-    if not hum or hum.Health<=0 or hum.SeatPart then return end
-    local core=workspace:FindFirstChild("Core52")
-    local plot=core and core:FindFirstChild(player:GetAttribute("Site"))
-    local folder=plot and plot:FindFirstChild("Deposits")
-    if folder~=landingDeposits then
-        landingDeposits=folder
-        landingRay.FilterDescendantsInstances=if folder then {terrain,folder} else {terrain}
+do
+    local run=game:GetService("RunService")
+    local ray=RaycastParams.new()
+    ray.FilterType=Enum.RaycastFilterType.Include
+    ray.RespectCanCollide=true
+    local site,descending,impact
+    local function approach(speed,gap,dt)
+        return math.min(speed,math.max(12,gap/math.max(.14,dt*2.5)))
     end
-    local p=root.Position
-    local step=math.max(dt,1/30)
-    local reach=math.min(15000,math.max(128,-v.Y*math.max(.28,step*3)))
-    local hit=workspace:Raycast(p,-Vector3.yAxis*reach,landingRay)
-    local distance=hit and hit.Distance or p.Y+scale.Studs
-    if distance>reach then return end
-    local limit=math.max(72,(distance-3)/math.max(.20,step*2))
-    if -v.Y>limit then root.AssemblyLinearVelocity=Vector3.new(v.X,-limit,v.Z) end
-end)
+    local function canLand(hum)
+        if not hum or hum.Health<=0 or hum.SeatPart or hum.Jump then return false end
+        local state=hum:GetState()
+        return state~=Enum.HumanoidStateType.Jumping and state~=Enum.HumanoidStateType.Swimming
+            and state~=Enum.HumanoidStateType.Climbing
+    end
+    run.PreSimulation:Connect(function(dt)
+        impact=nil
+        local ch=player.Character
+        local root=ch and ch:FindFirstChild("HumanoidRootPart")
+        if not root or root.Anchored or not player:GetAttribute("Site") then descending=nil return end
+        local v=root.AssemblyLinearVelocity
+        local speed=-v.Y
+        if speed<=0 or (speed<65 and descending~=root) then descending=nil return end
+        local hum=ch:FindFirstChildOfClass("Humanoid")
+        if not canLand(hum) then descending=nil return end
+        descending=root
+        local core=workspace:FindFirstChild("Core52")
+        local plot=core and core:FindFirstChild(player:GetAttribute("Site"))
+        if not plot then return end
+        if site~=plot then
+            site=plot
+            ray.FilterDescendantsInstances={terrain,plot}
+        end
+        local pos=root.Position
+        local feet=root.Size.Y*.5+hum.HipHeight+(hum.RigType==Enum.HumanoidRigType.R6 and 2 or 0)
+        local reach=math.min(15000,math.max(48,speed*math.max(.24,dt*3)))
+        local hit=workspace:Raycast(pos,-Vector3.yAxis*reach,ray)
+        local distance=hit and hit.Distance or pos.Y+scale.Studs
+        -- Cover both feet on ledges, even if the centre ray misses the floor.
+        local span=math.clamp(root.Size.X*.72,.7,2)
+        local edge=workspace:Blockcast(CFrame.new(pos),Vector3.new(span,.2,span),
+            -Vector3.yAxis*math.min(reach,1023),ray)
+        if edge and edge.Normal.Y>.25 then distance=math.min(distance,edge.Distance+.1) end
+        local gap=distance-feet
+        local target=approach(speed,gap,dt)
+        if target<speed then root.AssemblyLinearVelocity=Vector3.new(v.X,-target,v.Z) end
+        if gap<=math.max(2,target*dt+1) then impact=root end
+    end)
+    run.PostSimulation:Connect(function()
+        local root=impact
+        impact=nil
+        if not root or root.Anchored or not root.Parent or root.Parent~=player.Character then return end
+        local hum=root.Parent:FindFirstChildOfClass("Humanoid")
+        if not canLand(hum) then return end
+        local v=root.AssemblyLinearVelocity
+        if v.Y>0 then
+            root.AssemblyLinearVelocity=Vector3.new(v.X,0,v.Z)
+            local spin=root.AssemblyAngularVelocity
+            root.AssemblyAngularVelocity=Vector3.new(0,spin.Y,0)
+        end
+    end)
+end
 
 -- Roblox has one water shader. Keep its map settings outside underground liquid zones.
 local simple14=require(game.ReplicatedStorage:WaitForChild("MineSimple14"))

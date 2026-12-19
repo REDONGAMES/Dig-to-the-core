@@ -207,6 +207,7 @@ for _,m in ipairs(all) do
         end
     end
     local floor = slab(p,V(m.x,-DEPTH-2,m.z),V(154,4,154))
+    m.coreFloor=floor
     floor.Transparency = 0
     floor.Material = Enum.Material.Neon
     floor.Color = Color3.fromRGB(255,125,45)
@@ -319,7 +320,11 @@ end)
 local solidRay=RaycastParams.new()
 solidRay.FilterType=Enum.RaycastFilterType.Include
 local landingSurfaces={terrain}
-for _,mine in all do table.insert(landingSurfaces,mine.deposits) end
+for _,mine in all do
+    table.insert(landingSurfaces,mine.deposits)
+    if mine.coreFloor then table.insert(landingSurfaces,mine.coreFloor) end
+end
+solidRay.RespectCanCollide=true
 solidRay.FilterDescendantsInstances=landingSurfaces
 solidRay.IgnoreWater=true
 local falling={}
