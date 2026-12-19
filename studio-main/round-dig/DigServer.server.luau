@@ -713,6 +713,24 @@ control.Parent=prompt
     local bitPrompt,bitMount,operate
     local level,x,z,half,stepTime,maxDepth
     local function configure(tier)
+        if tier==0 then
+            prompt.Enabled=false
+            if bitPrompt then bitPrompt.Enabled=false end
+            local old=model:FindFirstChild("Assembly")
+            if old then old:Destroy() end
+            foot.Anchored=true
+            foot.Transparency=1
+            foot.CanCollide=false
+            foot.CanTouch=false
+            foot.CanQuery=false
+            head,bitPrompt,bitMount=nil,nil,nil
+            for _,key in {"BitOrigin","ChuckOrigin","DTCModel","BlockedRelic"} do model:SetAttribute(key,nil) end
+            for _,key in {"RigDepth","MaxRigDepth","BoreWidth","StepTime","RigMembers","RigLevel"} do model:SetAttribute(key,0) end
+            model:SetAttribute("Drilling",false)
+            model:SetAttribute("CoinsPerSecond","0")
+            level=0
+            return
+        end
         local spec=tools.rigs[tier]
         local skin=assemble(m.plot,model,tier,spec)
         -- Assembly moves the skid on each tier change. Keep the switch beside the cooler.
@@ -783,12 +801,13 @@ control.Parent=prompt
         model:SetAttribute("StepTime",stepTime)
         model:SetAttribute("MaxRigDepth",maxDepth)
     end
-    configure(1)
+    configure(0)
     local running=false
     local active=nil
     local nextStep=0
     local blocked
     local function show(depth)
+        if level==0 then return end
         local rate=if running then hud.RigRate(m.rigIncome or 0,stepTime) else "0"
         local status=if running then "총 "..rate.." 코인/초" else "접속 중에만 작동"
         prompt.ObjectText=level.."단계 · "..depth.."스터드 · "..status
@@ -838,7 +857,7 @@ control.Parent=prompt
     local function tickRig()
         local owner=m.owner
         local data=if allowed(owner) then m.archive else nil
-        local tier=if data then hud.RigLevel(owner) else 1
+        local tier=if data then hud.RigLevel(owner) else 0
         if data~=active or tier~=level then
             active=data
             blocked=nil

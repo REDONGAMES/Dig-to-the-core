@@ -771,18 +771,26 @@ function api.render(d)
   local owned=d.unlocked or lv
   local spec,nextRig=shop.rigs[lv],shop.rigs[owned+1]
   local family=({"핸드 카트","트랙 드릴","펌프잭","데릭","카라반","아틀라스","헤일로","오버버든"})[lv]
-  stage(rig,math.ceil(lv*.5)+1)
+  if lv==0 then
+   local emptyStage=stage(nil,1)
+   label(emptyStage,"시추기 없음",0,sh*.3,sw,34,23,ink)
+   label(emptyStage,"1단계를 무료로 설치하세요",0,sh*.3+36,sw,28,15,ink)
+   spec={width=0,maxDepth=0}
+   family="미설치"
+  else
+   stage(rig,math.ceil(lv*.5)+1)
+  end
   badge(a,lv.."단계",ix,iy+8,83,"1E6994")
-  label(a,family.." 시추기",ix+95,iy,iw-97,42,27,ink,true)
+  label(a,lv==0 and "시추기 미보유" or family.." 시추기",ix+95,iy,iw-97,42,27,ink,true)
   stat(1,"range","굴착 폭",spec.width.."스터드",nextRig and nextRig.width.."스터드")
-  local function speed(r) return string.format("%.2f",4/r.stepTime):gsub("%.?0+$","").."스터드/초" end
+  local function speed(r) if not r.stepTime then return "0스터드/초" end return string.format("%.2f",4/r.stepTime):gsub("%.?0+$","").."스터드/초" end
   stat(2,"clock","굴착 속도",speed(spec),nextRig and speed(nextRig))
   stat(3,"rig","최대 깊이",spec.maxDepth.."스터드",nextRig and nextRig.maxDepth.."스터드")
   local depth=stat(4,"rig","시추 깊이",(rig and rig:GetAttribute("RigDepth") or 0).."스터드")
   depth.Name="RigDepthLabel"
   depth:SetAttribute("PreviewLevel",rig and rig:GetAttribute("RigLevel") or lv)
   if d.owner and nextRig then
-   buy("UpgradeRig",ix,iy+156,iw,58,d.confirm and "강화 확정" or (owned+1).."단계 강화",nextRig.gemCost,"up",function() d.upRig(owned) end)
+   buy("UpgradeRig",ix,iy+156,iw,58,owned==0 and (d.confirm and "설치 확정" or "무료 설치") or d.confirm and "강화 확정" or (owned+1).."단계 강화",nextRig.gemCost,"up",function() d.upRig(owned) end)
   else maxed(a,ix,iy+160,iw,d.owner and "최대 단계" or "조회 전용") end
   local y=H-148
   local grid=box(a,20,y,124,124,navy,8)
@@ -793,7 +801,7 @@ function api.render(d)
    local side=r.width*.75
    box(grid,62+(start and center and start.X<center.X and -1 or 1)*r.offset*.75-side/2,62+(start and center and start.Z<center.Z and -1 or 1)*r.offset*.75-side/2,side,side,c,2)
   end
-  if nextRig then area(nextRig,gold) end area(spec,"40D1BD")
+  if nextRig then area(nextRig,gold) end if lv>0 then area(spec,"40D1BD") end
   local cols=tall and 4 or 8
   local slot=(W-180)/cols
   label(a,"단계 선택   ·   "..owned.."/8 보유",160,y-3,W-180,25,17,ink,true)

@@ -54,7 +54,7 @@ local buriedRelics={DieselCar=true,PharaohTomb=true,DavyJonesShip=true,PoseidonT
 local oreCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
 local petLab=require(game.ReplicatedStorage:WaitForChild("PetProgression"))
 local function empty()
- return {BestDepth=0,Coins=0,Gems=0,Pets={},Equipped={},Relics={},Ores={Iron=0,Lapis=0,Emerald=0,Diamond=0},Bag=1,Surface=false}
+ return {RigLevel=0,EquippedRig=0,BestDepth=0,Coins=0,Gems=0,Pets={},Equipped={},Relics={},Ores={Iron=0,Lapis=0,Emerald=0,Diamond=0},Bag=1,Surface=false}
 end
 local function integer(n)
  return type(n)=="number" and n>=0 and n<=9007199254740991 and n==math.floor(n)
@@ -109,7 +109,7 @@ local function valid(d)
    for _,v in d.RigRemainder do if not integer(v) or v>=savedUnit*255 then return false end end
   end
  end
- if type(d)=="table" and d.RigLevel~=nil and (not integer(d.RigLevel) or not shop.rigs[d.RigLevel]) then return false end
+ if type(d)=="table" and d.RigLevel~=nil and (not integer(d.RigLevel) or (d.RigLevel~=0 and not shop.rigs[d.RigLevel])) then return false end
  if type(d)=="table" and d.BestDepth~=nil and not integer(d.BestDepth) then return false end
  if type(d)=="table" and d.Tools~=nil and not validTools(d.Tools) then return false end
  if type(d)~="table" or not cash.valid(d.Coins) or not integer(d.Gems) or not integer(d.Bag) or not shop.bags[d.Bag] or type(d.Surface)~="boolean" then return false end
@@ -837,7 +837,7 @@ end
 local function changeRig(d,mine,target)
  local previous=d.EquippedRig or d.RigLevel or 1
  local depths=d.RigDepths or {}
- depths[tostring(previous)]=mine.rigDepth or 0
+ if previous>0 then depths[tostring(previous)]=mine.rigDepth or 0 end
  d.RigDepths=depths
  d.EquippedRig=target
  mine.rigDepth=depths[tostring(target)] or 0
@@ -870,6 +870,7 @@ function api.UpgradeRig(pl,expected)
  changeRig(d,mine,level+1)
  d.RigLevel=level+1
  syncSharedBalance(host)
+ if level==0 then return "1단계 시추기 설치 완료 · 시추기 옆에서 시작하세요." end
  return "시추기 "..d.RigLevel.."단계 업그레이드 완료 · 시추기 옆에서 다시 시작하세요."
 end
 function api.FocusTier(pl)

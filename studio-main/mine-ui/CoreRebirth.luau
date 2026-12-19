@@ -43,8 +43,8 @@ function R.reset(d,fresh)
  fresh.Clears=d.Clears or 0
  fresh.HighestDepth=math.max(d.HighestDepth or 0,d.BestDepth or 0)
  fresh.RunCoins=0
- fresh.RigLevel=1
- fresh.EquippedRig=1
+ fresh.RigLevel=0
+ fresh.EquippedRig=0
  fresh.CoolerTier=1
  fresh.TerrainRemainder={}
  fresh.RigStock={}
