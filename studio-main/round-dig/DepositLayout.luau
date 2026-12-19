@@ -684,7 +684,7 @@ local function notifyOre(player,e)
  if not catalog.byKey[e.name] then return end
  local batch=pendingOre[player]
  if not batch then
-  batch={total=0,items={}}
+  batch={total=0,gems=0,units=0,items={}}
   pendingOre[player]=batch
   task.defer(function()
    pendingOre[player]=nil
@@ -694,6 +694,9 @@ local function notifyOre(player,e)
   end)
  end
  batch.total=payoutCash.add(batch.total,e.coinPayout or 0)
+ batch.gems+=e.gemPayout or 0
+ batch.units+=e.units or 1
+ if batch.items[1] and batch.items[1].key~=e.name then batch.mixed=true end
  if #batch.items<6 then table.insert(batch.items,{key=e.name,pos=e.pos}) end
 end
 

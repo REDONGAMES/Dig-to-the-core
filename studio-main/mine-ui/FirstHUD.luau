@@ -1102,7 +1102,7 @@ do
   local camera=workspace.CurrentCamera
   local last
   for i,item in batch.items do
-   local ore=catalog.byKey[item.key]
+   local ore=catalog.byKey[item.key] or catalog.goodsByKey[item.key]
    if not ore then continue end
    if not layer then
     layer=rect(ui,0,0,1,1)
@@ -1140,28 +1140,21 @@ do
  end
 end
 local hydrated=false
-local function showPickup(ore,amount)
- local previous=ui:FindFirstChild("OrePickup")
- if previous then previous:Destroy() end
- local bar=rect(ui,0,0,240,54,"142746",14)
- bar.Name="OrePickup"
- bar.ZIndex=80
- bar.AnchorPoint=Vector2.new(.5,.5)
- bar.Position=UDim2.fromScale(.5,.72)
- obj("UIScale",bar,{Scale=math.clamp(ui.AbsoluteSize.X/950,.78,1.18)})
- obj("UIStroke",bar,{Color=color("FFD066"),Thickness=2})
- rect(bar,5,5,44,44,"FFF4D6",10)
- local img=mineralIcon(bar,ore)
- img.Position=off(6,6) img.Size=off(42,42)
- local label=text(bar,ore.label,57,5,120,24,17,WHITE)
- label.TextXAlignment=Enum.TextXAlignment.Left
- label.TextScaled=true
- obj("UITextSizeConstraint",label,{MaxTextSize=17,MinTextSize=9})
- text(bar,usedSlots>=capacity() and "민트색 원에서 판매" or "가방  "..usedSlots.." / "..limitText(),57,28,142,19,13,"BAD9FD").TextXAlignment=Enum.TextXAlignment.Left
- text(bar,"+"..amount,177,6,56,42,24,"FFD066")
- local tween=game:GetService("TweenService")
- tween:Create(bar,TweenInfo.new(.16),{Position=UDim2.fromScale(.5,.68)}):Play()
- game.Debris:AddItem(bar,2)
+local showPickup=require(game.ReplicatedStorage:WaitForChild("MiningReceipts"))(ui,rect,text,obj,mineralIcon,imageIds)
+function front.bagPickup(key,gained)
+ local ore=catalog.goodsByKey[key]
+ if not ore then return end
+ showPickup("bag",ore,gained,nil,nil,usedSlots,capacity())
+ if ore.terrain or not catalog.byKey[key] then
+  front.oreFlight({items={{key=key}}})
+ end
+end
+function front.salePickup(batch)
+ front.oreFlight(batch)
+ local first=batch.items[1]
+ local ore=first and catalog.byKey[first.key]
+ if not ore or not batch.total then return end
+ showPickup("ore",ore,batch.units or #batch.items,batch.total,batch.gems,nil,nil,batch.mixed)
 end
 
 local equipment
@@ -1792,7 +1785,7 @@ local function hydrate()
  if hydrated and ui.Enabled then
   for key,n in ores do
    local gained=n-(before[key] or 0)
-   if gained>0 and catalog.goodsByKey[key] then showPickup(catalog.goodsByKey[key],gained) end
+   if gained>0 and catalog.goodsByKey[key] then front.bagPickup(key,gained) end
   end
  end
  hydrated=true
@@ -1808,7 +1801,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
 end)
 remote.OnClientEvent:Connect(function(msg,value,position,oreKey)
  if msg=="oresMined" then
-  front.oreFlight(value)
+  front.salePickup(value)
   return
  end
  if msg=="gemMined" then
@@ -1835,6 +1828,7 @@ remote.OnClientEvent:Connect(function(msg,value,position,oreKey)
   show("도구 상점")
   return
  elseif msg=="terrainPaid" then
+  showPickup("pad",nil,nil,value)
   front.module.payout(walletRow,imageIds.Coin,value,nil,nil,position)
   return
 
