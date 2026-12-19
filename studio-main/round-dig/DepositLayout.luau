@@ -421,6 +421,73 @@ local function turnXZ(x,z,n)
     return x,z
 end
 
+-- A separate random stream keeps existing deposits, relics and gem rolls intact.
+local EARLY_DEPTH=12
+local function enrich(m,index,entries,height)
+    local top=index*64
+    local shallow=math.max(EARLY_DEPTH,top+3.5)
+    local deep=top+height-3.5
+    if shallow>=deep then return end
+    local rng=Random.new(m.seed*512+index+21000000000000)
+    local relic=nearbyRelic(m,index)
+    local used,bins={},{}
+    local function bin(p)
+        return math.floor((p.X-m.x)/10)*512+math.floor((p.Z-m.z)/10)*16+math.floor((p.Y+top)/10)
+    end
+    local function remember(e)
+        local k=bin(e.pos)
+        if not bins[k] then bins[k]={} end
+        table.insert(bins[k],e)
+    end
+    local count=0
+    for _,e in entries do
+        used[e.cell]=true
+        if not e.template then
+            remember(e)
+            if e.name~="SharedGem" then count+=1 end
+        end
+    end
+    local missing=math.round(1400*math.min(height,top+height-EARLY_DEPTH)/64)-count
+    if missing<=0 then return end
+    local offsets={}
+    for x=-1,1 do for z=-1,1 do for y=-1,1 do
+        table.insert(offsets,x*512+z*16+y)
+    end end end
+    local function clear(p)
+        if relic then
+            local gap=relic.box:PointToObjectSpace(p):Abs()-relic.half
+            if math.max(gap.X,gap.Y,gap.Z)<3.2 then return false end
+        end
+        local k=bin(p)
+        for _,offset in offsets do
+            local bucket=bins[k+offset]
+            if not bucket then continue end
+            for _,e in bucket do
+                if (p-e.pos).Magnitude<(if e.units then 9 elseif e.name=="SharedGem" then 8 else 5.5) then return false end
+            end
+        end
+        return true
+    end
+    local cell=if index<=4 then 0 else 1024
+    local last=entries[#entries]
+    if last and last.template then table.remove(entries) else last=nil end
+    for attempt=1,math.min(12500,missing*24) do
+        while used[cell] or cell==398 or cell==399 do cell+=1 end
+        if cell>=1536 then break end
+        local depth=rng:NextNumber(shallow,deep)
+        local p=V(m.x+rng:NextNumber(-71,71),-depth,m.z+rng:NextNumber(-71,71))
+        if not clear(p) then continue end
+        local entry={cell=cell,pos=p,extra=true,name=catalog.pick(depth,rng,m.archive and m.archive.rebirth),
+            scale=rng:NextNumber(.82,1.02),angle=rng:NextNumber(0,2*math.pi)}
+        remember(entry)
+        table.insert(entries,entry)
+        cell+=1
+        missing-=1
+        if missing<=0 then break end
+    end
+    if last then table.insert(entries,last) end
+end
+
 local function generateCanonical(m,index,height)
     height=height or 64
     local count=height/16*100
@@ -444,6 +511,7 @@ local function generateCanonical(m,index,height)
             angle=rng:NextNumber(0,2*math.pi),cell=400-i}
     end
     if oreCount==0 then
+        enrich(m,index,entries,height)
         m.layouts[index]=entries
         return entries
     end
@@ -479,6 +547,7 @@ local function generateCanonical(m,index,height)
     fillOreGaps(m,index,entries,oreHeight,height,true)
     thinSharedGems(m,index,entries)
     addBonusGems(m,index,entries,oreHeight,height)
+    enrich(m,index,entries,height)
     m.layouts[index]=entries
     return entries
 end
@@ -516,6 +585,7 @@ end
 
 -- Independent tilt and spin, stable across unloads and saved plot restores.
 local function depositId(index,cell)
+    if cell>=1024 then return 313*1024+index*512+(cell-1024) end
     if cell<400 then return index*400+cell end
     if cell>=512 then return 313*512+index*512+(cell-512) end
     return 313*400+index*112+(cell-400)
@@ -660,12 +730,102 @@ local directions={V(1,0,0),V(0,1,0),V(0,0,1)}
 for _,y in {-1,1} do
     for _,z in {-1,1} do table.insert(directions,V(1,y,z).Unit) end
 end
-local function uncovered(model,origin)
+-- Cache area-weighted surface probes in the ore's unscaled local frame.
+-- Raycast inside a private world so the rig can test invisible deposits too.
+local oreShells={}
+local function shellFor(m,e,index,pose)
+    local cached=oreShells[e.name]
+    if cached then return cached end
+    local model=render(m,e,index,true)
+    local world=Instance.new("WorldModel")
+    world.Parent=storage
+    for _,p in model:GetChildren() do
+        if p:IsA("BasePart") then p.CFrame=pose:ToObjectSpace(p.CFrame) end
+    end
+    model.Parent=world
+    local shell={total=0}
+    local directions3={Vector3.xAxis,Vector3.yAxis,Vector3.zAxis}
+    local low,high=V(100,100,100),V(-100,-100,-100)
+    for _,p in model:GetChildren() do
+        if not p:IsA("BasePart") then continue end
+        local cf,size=p.CFrame,p.Size
+        local ext=(cf.RightVector:Abs()*size.X+cf.UpVector:Abs()*size.Y+cf.LookVector:Abs()*size.Z)*.5
+        low=low:Min(cf.Position-ext)
+        high=high:Max(cf.Position+ext)
+    end
+    local mid,h=(low+high)*.5,(high-low)*.5
+    local grid=5
+    for i,n in directions3 do
+        local u,v=directions3[i%3+1],directions3[(i+1)%3+1]
+        local a,b,c=h:Dot(u),h:Dot(v),h:Dot(n)
+        for x=1,grid do for y=1,grid do
+            local start=mid+u*(a*((2*x-1)/grid-1))+v*(b*((2*y-1)/grid-1))
+            for sign=-1,1,2 do
+                local offset=n*(sign*(c+.5))
+                local hit=world:Raycast(start+offset,-2*offset)
+                if hit then
+                    local normal=hit.Normal:Abs()
+                    local weight=a*b/(normal.X+normal.Y+normal.Z)
+                    table.insert(shell,{hit.Position/e.scale,weight})
+                    shell.total+=weight
+                end
+            end
+        end end
+    end
+    world:Destroy()
+    if shell.total>0 then oreShells[e.name]=shell end
+    return shell
+end
+
+-- Sample the smooth surface between 4-stud voxel centres, including liquids.
+local function exposedAt(points,total,isOpen)
+    if total<=0 then return false end
+    local covered=0
+    for _,sample in ipairs(points) do
+        if not isOpen(sample[1]) then
+            covered+=sample[2]
+            if covered>total*.2+1e-7 then return false end
+        end
+    end
+    return true
+end
+local function oreReady(m,e,index)
+    local pose=depositPose(m,e,index)
+    local radius=Vector3.one*(3.2*e.scale+2.1)
+    local region=Region3.new(e.pos-radius,e.pos+radius):ExpandToGrid(4)
+    local data=workspace.Terrain:ReadVoxelChannels(region,4,{"SolidOccupancy","LiquidOccupancy"})
+    local solid,liquid=data.SolidOccupancy,data.LiquidOccupancy
+    local first=region.CFrame.Position-region.Size*.5+V(2,2,2)
+    local shell=shellFor(m,e,index,pose)
+    local function open(point)
+        local p=(pose:PointToWorldSpace(point*e.scale)-first)*.25
+        local q=p:Floor()
+        local t=p-q
+        local sum=0
+        for dx=0,1 do
+            local x=q.X+1+dx
+            local wx=if dx==0 then 1-t.X else t.X
+            for dy=0,1 do
+                local y=q.Y+1+dy
+                local w=wx*(if dy==0 then 1-t.Y else t.Y)
+                local a,b=solid[x][y],liquid[x][y]
+                local z=q.Z+1
+                sum+=w*(math.min(1,a[z]+b[z])*(1-t.Z)+math.min(1,a[z+1]+b[z+1])*t.Z)
+            end
+        end
+        return sum<.5
+    end
+    return exposedAt(shell,shell.total,open)
+end
+
+local function uncovered(m,e,index,origin)
+    local model=e.model
     local cf,size=model:GetBoundingBox()
     local pos=cf.Position
     local toOre=pos-origin
     if toOre.Magnitude>.01 and workspace:Raycast(origin,toOre,terrainOnly) then return false end
-    -- A cast starting inside solid terrain can miss. Reject buried centers too.
+    if e.name~="SharedGem" then return oreReady(m,e,index) end
+    -- Shared gems retain their existing centre and bounding checks.
     local low=V(math.floor(pos.X/4),math.floor(pos.Y/4),math.floor(pos.Z/4))*4
     local region=Region3.new(low,low+V(4,4,4))
     local cells=workspace.Terrain:ReadVoxelChannels(region,4,{"SolidOccupancy","LiquidOccupancy"})
@@ -790,13 +950,13 @@ end
 function M.pickupNearby(m,player,origin)
     scanRelics(m,-origin.Y)
     local depth=-origin.Y
-    if depth<MIN_ORE_DEPTH-6 then return end
-    for i=math.floor((depth-6)/64),math.floor((depth+6)/64) do
+    if depth<EARLY_DEPTH-10 then return end
+    for i=math.max(0,math.floor((depth-10)/64)),math.floor((depth+10)/64) do
         local list=m.layouts[i]
         if not list then continue end
         for _,e in list do
-            if not e.template and e.model and not e.collected and (origin-e.pos).Magnitude<=6
-                and uncovered(e.model,origin) then
+            if not e.template and e.model and not e.collected and (origin-e.pos).Magnitude<=(if e.name=="SharedGem" then 6 else 10)
+                and uncovered(m,e,i,origin) then
                 award(m,e,i,player)
             end
         end
@@ -815,7 +975,16 @@ function M.sweep(m,top,bottom,player)
                 e.clear=nil
                 offer(m,e,i)
                 continue
-            elseif depth<top or depth>=bottom then continue end
+            elseif e.name=="SharedGem" then
+                if depth<top or depth>=bottom then continue end
+            elseif depth<top-3.2*e.scale or depth>=bottom then continue
+            elseif not oreReady(m,e,i) then
+                if not e.spawned then
+                    render(m,e,i)
+                    if m.archive then archive.mark(m.archive,i,e.cell,false) end
+                end
+                continue
+            end
             table.insert(batch,e)
         end
     end
@@ -905,7 +1074,12 @@ function M.reveal(m,center,player,rigHalf,fromDig,sell,margin)
                     local distance=(e.pos-center).Magnitude
                     if cutHalf then
                         if player and rigTouches(m,e,i,center,cutHalf,margin) then
-                            award(m,e,i,player,fromDig,sell)
+                            if e.name=="SharedGem" or oreReady(m,e,i) then
+                                award(m,e,i,player,fromDig,sell)
+                            elseif not e.spawned then
+                                render(m,e,i)
+                                if m.archive then archive.mark(m.archive,i,e.cell,false) end
+                            end
                         end
                         continue
                     end
@@ -915,7 +1089,7 @@ function M.reveal(m,center,player,rigHalf,fromDig,sell,margin)
                         if m.archive then archive.mark(m.archive,i,e.cell,false) end
                     end
                     if player then
-                        local ready=distance<=14 and uncovered(e.model,center)
+                        local ready=distance<=(if e.name=="SharedGem" then 14 else 16) and uncovered(m,e,i,center)
                         if ready then award(m,e,i,player,fromDig,sell) end
                     end
                 end
