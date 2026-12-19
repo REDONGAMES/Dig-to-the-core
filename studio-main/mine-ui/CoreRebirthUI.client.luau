@@ -195,10 +195,20 @@ local function rankTable(n,known)
  end
  button("돌아가기",20,H-62,width,44,"243B54",white,function()page("home")end)
 end
+local function visiting()
+ return not LOBBY and p:GetAttribute("VisitingUserId")~=nil
+end
 local function home(n,known,rank,nextRank,cap,earned,target,funded,ready)
  heading("환생",true)
  hero(n,rank,nextRank,known)
  local board=block(panel,compact and 18 or 336,compact and 246 or 76,384,429)
+ if visiting() then
+  txt(board,"다른 부지를 방문 중이에요",0,85,384,44,21,white)
+  txt(board,"내 부지로 돌아가면 환생 조건을 확인할 수 있어요.",0,139,384,38,16,sub)
+  txt(board,"설정  ›  부지 권한 관리  ›  내 부지로 복귀",0,186,384,38,16,mint)
+  key(board,"CloseVisit","닫기",0,362,384,59,"243B54",white,close)
+  return
+ end
  local d=math.clamp(p:GetAttribute("BestDigDepth") or 0,0,R.depth)
  local goal=R.goal(n)
  txt(board,cap and "최고 단계 완료" or (n+1).."번째 환생 조건",0,0,240,32,20,white,L)
@@ -254,7 +264,7 @@ local function home(n,known,rank,nextRank,cap,earned,target,funded,ready)
  local live=LOBBY or ready or cap
  local b=key(board,"Continue",action,0,362,384,59,live and "FFFFFF" or "273952",live and "112838" or "CFDDED",function()
   if cap then close() elseif LOBBY then close() root:SetAttribute("RebirthTravel",true)
-  elseif ready then expected=n page("confirm") end
+  elseif ready and not visiting() then expected=n page("confirm") end
  end)
  if live then skin.fade(b,"50DCC7","B1F7CA",10) end
 end
@@ -270,7 +280,7 @@ draw=function()
  local earned=p:GetAttribute("RunCoins") or 0
  local target=R.coinGoal(n)
  local funded=if LOBBY then tonumber(earned)>=tonumber(target) else not cash.less(earned,target)
- local ready=known and (p:GetAttribute("BestDigDepth") or 0)>=R.goal(n) and funded and not cap
+ local ready=known and not visiting() and (p:GetAttribute("BestDigDepth") or 0)>=R.goal(n) and funded and not cap
  if mode=="tiers" then rankTable(n,known)
  elseif mode=="confirm" then
   heading("환생 최종 확인")
@@ -287,7 +297,7 @@ draw=function()
   txt(panel,"환생 후에는 되돌릴 수 없어요.",x,y+273,380,30,16,sub)
   button("취소",x,y+325,120,55,"293951",white,function()page("home")end)
   button("초기화하고 환생",x+132,y+325,248,55,"FF8989","32192A",function()
-   if mode~="confirm" then return end
+   if mode~="confirm" or visiting() then return end
    page("pending")
    requestId+=1
    local id=requestId
@@ -312,6 +322,9 @@ root:GetAttributeChangedSignal("OpenRebirth"):Connect(function()
   local heroFrame=panel:FindFirstChild("RankShowcase")
   if heroFrame then heroFrame:Destroy() end
  end
+end)
+p:GetAttributeChangedSignal("VisitingUserId"):Connect(function()
+ if gui.Enabled and (mode=="home" or mode=="confirm") then page("home") end
 end)
 for _,key in {"BestDigDepth","RebirthCount","RunCoins"} do
  p:GetAttributeChangedSignal(key):Connect(function()

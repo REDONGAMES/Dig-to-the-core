@@ -407,7 +407,7 @@ input.TextBoxFocused:Connect(reset)
 player.CharacterAdded:Connect(reset)
 -- Layer poses after Animate, then remove our offsets before the next animation step.
 local run=game:GetService("RunService")
--- Replicate only completed 4-stud cuts. Interpolate the moving head locally.
+-- Follow completed cuts and animate rotation locally.
 -- Fixed length sections avoid the part size limit in a 20,000-stud mine.
 local function animateRig(plot)
     local rig=plot:WaitForChild("VerticalExcavator1",15)
@@ -415,7 +415,7 @@ local function animateRig(plot)
     local skin,head,bit,chuck
     local pipes={}
     local angle=0
-    local depth,previousGoal,feedStart,feedTime
+    local depth
     local segment=512
     -- Fleet08: offsets from the chuck pivot to the visible frame and rotor hub,
     -- with a small overlap so the pipe stays seated through rotation and travel.
@@ -474,7 +474,6 @@ local function animateRig(plot)
             for _,p in pipes do p:Destroy() end
             table.clear(pipes)
             skin,head,depth=current,movingHead,nil
-            previousGoal,feedStart,feedTime=nil,nil,0
             angle=0
             local tier=rig:GetAttribute("RigLevel") or 1
             seat=skin:GetAttribute("Fleet08") and seats[tier] or nil
@@ -514,20 +513,8 @@ local function animateRig(plot)
         if moving then
             angle=(angle+math.min(18,11/step)*dt)%(2*math.pi)
         end
-        -- Only blend one confirmed cut. Snap on load, equipment changes and network catch-up.
-        if goal~=previousGoal then
-            feedStart=if seat and depth and goal>depth and goal-depth<=4.01 then depth else nil
-            previousGoal=goal
-            feedTime=0
-        end
-        if feedStart then
-            feedTime+=dt
-            local u=math.min(1,feedTime/math.min(.24,step*.78))
-            depth=feedStart+(goal-feedStart)*u*u*(3-2*u)
-            if u>=1 then feedStart=nil depth=goal end
-        else
-            depth=goal
-        end
+        -- The cut is already complete. Keep the rotor, shaft and server hull in sync.
+        depth=goal
         draw(depth)
     end
 end

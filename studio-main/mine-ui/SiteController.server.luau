@@ -168,23 +168,43 @@ local function allowed(owner,guest)
  end
  return false
 end
-local function send(pl,msg)
- if pl.Parent~=players then return end
- local a,persistent=hud.PlotAccess(pl)
- if not a then return end
- local roster={}
- for _,other in players:GetPlayers() do
+-- Friendship lookups can yield. Keep permission changes and evictions independent
+-- of the roster, and never replace a newer response with an older one.
+local pendingRoster={}
+local function sendRoster(pl,request)
+ local members=players:GetPlayers()
+ local permissions={}
+ for _,other in members do
   if pl==other then continue end
+  local revision=revisions[other]
+  if ready(other) and hud.Host(other)==other and allowed(other,pl) then
+   permissions[other]=revision or 0
+  end
+  if pendingRoster[pl]~=request or pl.Parent~=players then return end
+ end
+ local roster={}
+ for _,other in members do
+  if pl==other or other.Parent~=players then continue end
   local owner=hud.Host(other)
   local their=hud.PlotAccess(other)
-  local mode=their and their.mode or "private"
-  local access=mode=="public" or (mode=="list" and their.ids[tostring(pl.UserId)]~=nil)
+  local available=not not ready(other) and owner==other and other:GetAttribute("MineReady")==true
+  local canVisit=available and permissions[other]==(revisions[other] or 0)
   table.insert(roster,{id=other.UserId,name=other.Name,display=other.DisplayName,
-   guest=owner==pl,available=not not ready(other) and owner==other and other:GetAttribute("MineReady")==true,
-   visit=access,friend=mode=="friends"})
+   guest=owner==pl,available=available,
+   visit=canVisit,friend=canVisit and their~=nil and their.mode=="friends"})
  end
+ pendingRoster[pl]=nil
+ local a,persistent=hud.PlotAccess(pl)
+ if not a then return end
  visits:FireClient(pl,"state",{mode=a.mode,ids=a.ids,roster=roster,host=pl:GetAttribute("VisitingUserId"),
-  persistent=persistent,saving=saving[pl]~=nil,message=msg})
+  persistent=persistent,saving=saving[pl]~=nil,message=request.message})
+end
+local function send(pl,msg)
+ if pl.Parent~=players then return end
+ local pending=pendingRoster[pl]
+ local request={message=msg or (pending and pending.message)}
+ pendingRoster[pl]=request
+ task.spawn(sendRoster,pl,request)
 end
 local function changed(pl,msg)
  local rev=(revisions[pl] or 0)+1
@@ -321,6 +341,7 @@ event.OnServerEvent:Connect(function(player,id)
 end)
 
 players.PlayerRemoving:Connect(function(player)
+ pendingRoster[player]=nil
  revisions[player]=nil saving[player]=nil lastRead[player]=nil
  last[player]=nil
  local slot=plotRules.getOwnedSlot(player.UserId)

@@ -10,7 +10,7 @@ local updateStart=assert(c:find("        if not moving and goal==depth",1,true))
 local advance=c:sub(updateStart,assert(c:find("        draw(depth)",updateStart,true))+#"        draw(depth)"-1)
 local chair=c:match("local seats=(%b{})") or "{}"
 local test=assert(loadstring([==[
-local skin,model,seat=...
+local skin,model,seat,spec=...
 local V=Vector3.new
 local head
 local fixed=skin:GetAttribute("ChuckOrigin")
@@ -20,19 +20,21 @@ local angle,segment=.32,512
 local pipes={}
 ]==]..draw..[==[
 local depth
-local rig={GetAttribute=function(_,key) assert(key=="StepTime") return 3.2 end}
-for _,frame in {{0,false},{0,true},{4,true},{8,true},{8,false},{8,false},{12,true},{20,false},{0,false}} do
+local rig={GetAttribute=function(_,key) assert(key=="StepTime") return spec.stepTime end}
+for _,frame in {{0,false},{0,true},{4,true},{8,true},{8,false},{8,false},{12,true},{20,false},{spec.maxDepth,false},{0,false}} do
  local goal,moving=frame[1],frame[2]
  local dt=1/60
+ local lastAngle=angle
 ]==]..advance..[==[
  assert(depth==goal,"lag after cut")
+ assert((lastAngle~=angle)==moving,"rotation state")
  local hull=head.CutterHull
  assert(math.abs(hull.Position.Y-hull.Size.X*.5+goal-.05)<.012,"lag at tip")
 end
-local rise=skin:GetAttribute("HeadRise")
-assert(rise,"alignment missing")
+assert(head:FindFirstChild("DriveSleeve") and head:FindFirstChild("DriveRing"),"missing drive")
+local joint=segment-seat[1]-seat[2]
 local cases=0
-for _,d in {0,4,rise,math.max(0,rise-.1),rise+.2,511,512,513,1024,20000,4,0} do
+for _,d in {0,4,joint,joint-.1,joint+.2,511,512,513,1024,20000,4,0} do
  draw(d)
  local hull=head.CutterHull
  local tip=hull.Position.Y-hull.Size.X*.5
@@ -80,7 +82,7 @@ for _,name in {"PlotA","PlotB","PlotC","PlotD"} do
 site.Position=workspace.Core52[name].DigSite.Position
 for i,spec in ipairs(specs) do
  local skin=assemble(plot,model,i,spec)
- local ok,res=pcall(test,skin,model,seats[i])
+ local ok,res=pcall(test,skin,model,seats[i],spec)
  assert(ok,"Tier "..i.." "..tostring(res))
  checked+=res
  local axis=skin.Head.CutterHull.Position
@@ -90,7 +92,7 @@ for i,spec in ipairs(specs) do
  local half=spec.width*.5
  local margin=75-spec.offset-half
  local radius=skin.Head.CutterHull.Size.Y*.5
- if name=="PlotA" then table.insert(rows,{i,delta.X,delta.Z,margin,math.round(100*(half-radius))/100,skin:GetAttribute("HeadRise")}) end
+ if name=="PlotA" then table.insert(rows,{i,delta.X,delta.Z,margin,math.round(100*(half-radius))/100,axis.Y-skin.Head.CutterHull.Size.X*.5}) end
 end
 end
 plot:Destroy()

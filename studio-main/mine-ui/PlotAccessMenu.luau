@@ -149,7 +149,7 @@ function M.open()
    else
     if p.guest then
      button(row,288,11,99,37,"내보내기","533344","FFB7C0",function() send("remove",p.id) end)
-    elseif tab==1 and p.available and (p.visit or p.friend) then
+    elseif tab==1 and p.available and p.visit then
      button(row,288,11,99,37,p.friend and "친구 방문" or "방문하기","275583","CBE7FF",function() send("visit",p.id) end)
     elseif tab==1 then
      label(row,288,11,99,37,p.available and "방문 제한" or "준비 중",13,"A4C1D6",true)

@@ -743,7 +743,7 @@ control.Parent=prompt
             mount.WorldPosition=cooler:PointToWorldSpace(V(0,3,-3))+V(8*towardCenter,0,0)
         end
         head=skin.Head
-        -- Keep the chuck seated. Fit the cutter between the drive and the first voxel.
+        -- Keep the chuck seated. The server lowers the entire head by the committed depth.
         if skin:GetAttribute("Fleet08") then
             local mount=skin:GetAttribute("ChuckOrigin")
             local low,high=math.huge,-math.huge
@@ -756,7 +756,8 @@ control.Parent=prompt
                 end
             end
             if high>low then
-                local tip=-4.25
+                -- Leave the blade and its collision cylinder just above the uncut layer.
+                local tip=.05
                 local span=mount.Y-tip
                 local ratio=span/(high-low)
                 for _,part in blades do

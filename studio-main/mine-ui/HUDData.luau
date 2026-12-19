@@ -475,6 +475,7 @@ function api.CheckBatteryPass(pl)
   pl:SetAttribute("InfiniteBattery",s.batteryPass)
  end
 end
+local shutdownDeadline
 function api.save(pl,release)
  local s=profiles[pl]
  if s and s.placed then api.TrackPosition(pl,pl.Character) end
@@ -482,23 +483,31 @@ function api.save(pl,release)
  if release then
   if s.host and not closing and not s.closing then task.spawn(api.save,s.host,false) end
   s.closing=true
+  s.leftAt=s.leftAt or time()
  end
  while s.busy do task.wait(.1) end
- if profiles[pl]~=s then return false end
+ if profiles[pl]~=s or (s.closing and not release) then return false end
  s.busy=true
  local success=not store or not s.session
  local session=s.session
  if not success then
-  for i=1,3 do
+  -- Keep a departing profile in memory through transient outages. BindToClose
+  -- can shorten this window, including a retry already in progress.
+  local deadline=os.clock()+180
+  local attempt=0
+  repeat
+   attempt+=1
    local ok,res=pcall(function()
     local snapshot=H:JSONDecode(H:JSONEncode(s.home))
-    snapshot.MinePlaySeconds=(s.home.MinePlaySeconds or 0)+math.floor(time()-s.joined)
+    snapshot.MinePlaySeconds=(s.home.MinePlaySeconds or 0)+math.floor((s.leftAt or time())-s.joined)
     snapshot.Clears=math.max(snapshot.Clears or 0,snapshot.BestDepth>=20000 and 1 or 0)
     local guests=H:JSONDecode(H:JSONEncode(s.guests))
     local mine=Archive.pack(s.mine)
     Archive.stage(s.mine,mine,store,pl.UserId)
     return store:UpdateAsync("u"..pl.UserId,function(old)
-     if not old or old.lock~=session or os.time()>=old.expiry then return nil end
+     -- Expiry permits takeover in load(). UpdateAsync rechecks ownership
+     -- atomically, so the same GUID can renew even after a service outage.
+     if not old or old.lock~=session then return nil end
      local previous=rebirth.count(old.data.Rebirth or old.data.Rebirths)
      if previous>snapshot.Rebirth then return nil end
      if previous==snapshot.Rebirth then snapshot.BestDepth=math.max(snapshot.BestDepth,old.data.BestDepth or 0) end
@@ -523,8 +532,12 @@ function api.save(pl,release)
     break
    end
    warn("Profile write failed",pl.UserId,res)
-   task.wait(i)
-  end
+   -- A cancelled transform means another session or a newer rebirth won.
+   if ok or (not release and (attempt>=3 or s.closing)) then break end
+   local remaining=math.min(deadline,shutdownDeadline or deadline)-os.clock()
+   if remaining<=0 then break end
+   task.wait(math.min(attempt,5,remaining))
+  until false
  end
  s.busy=false
  if not success then
@@ -629,6 +642,7 @@ function api.SavedRanks(pl)
 end
 function api.Close()
  closing=true
+ shutdownDeadline=os.clock()+22
  local n=0
  for p in profiles do
   n+=1
@@ -1160,9 +1174,10 @@ function api.BeginRig(owner,site)
  return take,commit,sell
 end
 function api.RigRate(total,seconds)
- local tenths=math.round((seconds or 2)*10)
- local per,rem=splitCoins(cash.times(total,10),tenths)
- local digit=math.floor(rem*10/tenths)
+ -- Preserve the 250 ms and 125 ms tiers without converting large balances to floats.
+ local millis=math.max(1,math.round((seconds or 2)*1000))
+ local per,rem=splitCoins(cash.times(total,1000),millis)
+ local digit=math.floor(rem*10/millis)
  return cash.format(per)..(digit>0 and cash.less(per,1000) and "."..digit or "")
 end
 
