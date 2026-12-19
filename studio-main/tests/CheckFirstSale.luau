@@ -45,6 +45,8 @@ floor.Parent=plot
 local world={Core52={FindFirstChild=function() return plot end},Raycast=function()return {Instance=floor,Normal=Vector3.yAxis}end}
 local sent={}
 local finale={FireClient=function(_,p,msg)table.insert(sent,msg)end}
+s=s:gsub('WaitForChild%("PetProgression"%)','WaitForChild("PetProgression"):Clone()')
+s=s:gsub('WaitForChild%("OreCatalog"%)','WaitForChild("OreCatalog"):Clone()')
 local api=assert(loadstring(s,"=HUDData_memory"))(store,A,world,finale)
 local function join(id)
  local p={Name="QAEnd",UserId=id,Parent=game.Players,Site="PlotA",MineReady=true}

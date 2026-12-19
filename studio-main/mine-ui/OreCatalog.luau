@@ -244,9 +244,9 @@ function catalog.harvestKey(key,depth)
 end
 for _,ore in ipairs(catalog.list) do
     local index=gradeAt(math.max(300,ore.depth))
-    -- 390 deposits per section. Reduce the former 3x grade price by 28%.
+    -- At 1,400 deposits per full section, pay 1.55 times the reference grade.
     -- Grades are multiples of 100. Keep high-tier values in decimal form.
-    local scaled=cash.times(grades[index][3],216)
+    local scaled=cash.times(grades[index][3],155)
     local price=if type(scaled)=="number" then scaled/100 else cash.add(scaled:sub(1,-3),0)
     register(ore,price)
 end

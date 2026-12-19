@@ -1033,27 +1033,28 @@ local function splitCoins(amount,n)
  return if #share<15 then tonumber(share) or 0 else share,extra
 end
 -- Both manual and rig ore sales use this per-unit shared gem table.
+-- Per unit, rounded once before multiplying by the size of the deposit.
 local oreGems={
- Quartz=5, Calcite=5, Gypsum=5, Halite=5, Sulfur=5, Agate=5, Jasper=5,
- Copper=10, Malachite=10, Turquoise=10, Muscovite=10,
- Biotite=25, Pyrite=25, Magnetite=25, Iron=25,
- Chalcopyrite=35, Galena=35, Sphalerite=35, Fluorite=35,
- Silver=50, Obsidian=50, Azurite=50, Amethyst=50,
- Lapis=100, Gold=100,
- Serpentine=150, Tremolite=150, Chromite=150, Spinel=150,
- Peridot=200, Apatite=200, Prehnite=200, Epidote=200, TigersEye=200, Garnet=200, Barite=200, Aragonite=200, Celestite=200, Sodalite=200, Opal=200, Chrysocolla=200,
- Rhodonite=400, Rhodochrosite=400, Labradorite=400, Moonstone=400, Bornite=400, Cassiterite=400, Amazonite=400, Aquamarine=400,
- Emerald=750, Andalusite=750, Kyanite=750, Iolite=750, Jadeite=750, Diamond=750,
- Lepidolite=1200, Spodumene=1200, BlackTourmaline=1200, Topaz=1200, Tanzanite=1200, Hemimorphite=1200, Pyromorphite=1200,
- Vanadinite=2500, Dioptase=2500, Ruby=2500, Cinnabar=2500, Realgar=2500, Orpiment=2500, Shattuckite=2500, Sapphire=2500, Crocoite=2500, Wulfenite=2500, Morganite=2500, Heliodor=2500,
- Chrysoberyl=5000, Zircon=5000, Rutile=5000, Mithril=5000,
- Orichalcum=10000, LevitationStone=10000, Stibnite=10000, Bismuth=10000,
- Cobaltite=20000, Ilmenite=20000, Dilithium=20000, Molybdenite=20000, Energon=20000, KyberCrystal=20000,
- Kryptonite=40000, Vibranium=40000, Wolframite=40000, Scheelite=40000,
- Platinum=75000, Beskar=75000, Uru=75000, Unobtanium=75000,
- Adamantium=150000, Arkenstone=150000,
- Silmaril=300000,
- RedStoneOfAja=500000,
+ Quartz=4, Calcite=4, Gypsum=4, Halite=4, Sulfur=4, Agate=4, Jasper=4,
+ Copper=7, Malachite=7, Turquoise=7, Muscovite=7,
+ Biotite=18, Pyrite=18, Magnetite=18, Iron=18,
+ Chalcopyrite=25, Galena=25, Sphalerite=25, Fluorite=25,
+ Silver=36, Obsidian=36, Azurite=36, Amethyst=36,
+ Lapis=72, Gold=72,
+ Serpentine=108, Tremolite=108, Chromite=108, Spinel=108,
+ Peridot=144, Apatite=144, Prehnite=144, Epidote=144, TigersEye=144, Garnet=144, Barite=144, Aragonite=144, Celestite=144, Sodalite=144, Opal=144, Chrysocolla=144,
+ Rhodonite=288, Rhodochrosite=288, Labradorite=288, Moonstone=288, Bornite=288, Cassiterite=288, Amazonite=288, Aquamarine=288,
+ Emerald=540, Andalusite=540, Kyanite=540, Iolite=540, Jadeite=540, Diamond=540,
+ Lepidolite=864, Spodumene=864, BlackTourmaline=864, Topaz=864, Tanzanite=864, Hemimorphite=864, Pyromorphite=864,
+ Vanadinite=1800, Dioptase=1800, Ruby=1800, Cinnabar=1800, Realgar=1800, Orpiment=1800, Shattuckite=1800, Sapphire=1800, Crocoite=1800, Wulfenite=1800, Morganite=1800, Heliodor=1800,
+ Chrysoberyl=3600, Zircon=3600, Rutile=3600, Mithril=3600,
+ Orichalcum=7200, LevitationStone=7200, Stibnite=7200, Bismuth=7200,
+ Cobaltite=14400, Ilmenite=14400, Dilithium=14400, Molybdenite=14400, Energon=14400, KyberCrystal=14400,
+ Kryptonite=28800, Vibranium=28800, Wolframite=28800, Scheelite=28800,
+ Platinum=54000, Beskar=54000, Uru=54000, Unobtanium=54000,
+ Adamantium=108000, Arkenstone=108000,
+ Silmaril=216000,
+ RedStoneOfAja=360000,
 }
 
 -- Aggregate visuals only. Balances and inventory are committed immediately.
