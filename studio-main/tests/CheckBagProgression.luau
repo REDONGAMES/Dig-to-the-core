@@ -1,6 +1,6 @@
 -- Edit mode. Run actual purchase/validation code on an isolated profile.
 assert(not game.RunService:IsRunning())
-local data=game.ServerScriptService.HUDData.Source
+local data=game.ServerScriptService.HUDData.Source:gsub('Instance%.new%("RemoteEvent"%)','{OnServerEvent={Connect=function() end},FireClient=function() end}')
 local ui=game.StarterPlayer.StarterPlayerScripts.FirstHUD.Source
 local function part(source,a,b)
  local start=assert(source:find(a,1,true))

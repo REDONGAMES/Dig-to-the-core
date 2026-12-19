@@ -8,7 +8,7 @@ local function loadModule(source)
  module:Destroy()
  return value
 end
-local data=server.HUDData.Source:gsub("script%.Parent%.RewardBook","game.ServerScriptService.RewardBook"):gsub('WaitForChild%("OreCatalog"%)','WaitForChild("OreCatalog"):Clone()')
+local data=server.HUDData.Source:gsub('Instance%.new%("RemoteEvent"%)','{OnServerEvent={Connect=function() end},FireClient=function() end}'):gsub("script%.Parent%.RewardBook","game.ServerScriptService.RewardBook"):gsub('WaitForChild%("OreCatalog"%)','WaitForChild("OreCatalog"):Clone()')
 data=data:gsub('WaitForChild%("ToolCatalog"%)','WaitForChild("ToolCatalog"):Clone()')
 local first=assert(data:find("local Config=",1,true))
 local last=assert(data:find("local profiles,loading",first,true))

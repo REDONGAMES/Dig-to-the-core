@@ -24,7 +24,7 @@ local mine=profiles[owner].mine
 local function get(p) return profiles[p].d end
 local cash=shop.cash
 local oreCatalog=require(game.ReplicatedStorage.OreCatalog:Clone())
-]==]..slice("local function sync(pl)","function api.load(pl)")..slice("function api.SellAll","local function collect(pl")..[==[
+]==]..slice("local function lampState(s)","local function loseBag(")..slice("local function trackCoins(","local function settleInventory(")..slice("function api.SellAll","local function collect(pl")..[==[
 local function manual(i)
  Archive.mark(mine,math.floor(shop.relics[i][2]/64),399,true,true)
 end
@@ -40,12 +40,14 @@ profiles[owner].mine=Archive.open(Archive.pack(mine))
 sync(owner)
 local personal=profiles[guest].d
 profiles[guest].host=owner
-profiles[guest].d={Bag=1,Gems=0,Ores={Grade0=1},Coins=0}
+-- Four 256-stud soil units total 75 coins before the 10% relic bonus.
+profiles[guest].d={Bag=1,Gems=0,RigStock={},Ores={Grade0=4},Coins=0}
 sync(guest)
 assert(shop.effects(guest).mask==1023 and shop.capacity(1,guest)==12)
 assert(shop.capacity(25,guest)==4200)
 assert(shop.saleValue("1000000000000000001",guest,true)=="1300000000000000001")
 assert(api.SellAll(guest,75)==0 and api.SellAll(guest,82)==82)
+assert(get(guest).Ores.Grade0==0 and get(guest).QuarterCoin==0)
 assert(get(guest).Coins==82 and personal.Coins==0 and get(owner).Coins==0)
 local normal=shop.tools.Drill
 local buff=shop.radius(normal,guest)

@@ -8,7 +8,7 @@ local function loadModule(source)
  module:Destroy()
  return value
 end
-local data=server.HUDData.Source
+local data=server.HUDData.Source:gsub('Instance%.new%("RemoteEvent"%)','{OnServerEvent={Connect=function() end},FireClient=function() end}')
 data=data:gsub('WaitForChild%("ToolCatalog"%)','WaitForChild("ToolCatalog"):Clone()')
 data=data:gsub("script%.Parent%.RewardBook","game.ServerScriptService.RewardBook")
 data=data:gsub('WaitForChild%("OreCatalog"%)','WaitForChild("OreCatalog"):Clone()')

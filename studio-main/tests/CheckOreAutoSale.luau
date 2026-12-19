@@ -1,7 +1,7 @@
 -- Run in Studio Edit. All players and balances are isolated.
 assert(not game.RunService:IsRunning())
 local ss,rs=game.ServerScriptService,game.ReplicatedStorage
-local source=ss.HUDData.Source:gsub('game%.ReplicatedStorage%.HUD16Action:FireClient','mockFire')
+local source=ss.HUDData.Source:gsub('Instance%.new%("RemoteEvent"%)','{OnServerEvent={Connect=function() end},FireClient=function() end}'):gsub('game%.ReplicatedStorage%.HUD16Action:FireClient','mockFire')
 source='local function mockFire(...) end\n'..source
 local first=assert(source:find("local Config=",1,true))
 local last=assert(source:find("local profiles,loading",first,true))

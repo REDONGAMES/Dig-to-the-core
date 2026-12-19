@@ -44,12 +44,13 @@ helmet.Parent=model
 local hum=Instance.new("Humanoid",model)
 local beam=helmet.Lens.Emitter.Headlamp
 assert(not beam.Enabled)
+local head=Instance.new("Part",model) head.Name="Head"
 local pos=helmet.Lens.Emitter.Position
 local me={Character=model,Site="PlotB",DTCDepth=35,LampPercent=1,GetAttribute=function(self,k) return self[k] end}
 local light=game.StarterPlayer.StarterPlayerScripts.MineHelmetLight.Source
-local a=assert(light:find("local function helmet",1,true))
+local a=assert(light:find("-- EquipmentShadowV1",1,true))
 local b=assert(light:find("local elapsed",a,true))
-local update=assert(loadstring("local me=... "..light:sub(a,b-1).."return helmet"))(me)
+local update=assert(loadstring("local me,script=... "..light:sub(a,b-1).."return helmet"))(me,model)
 update(me)
 assert(beam.Enabled and helmet.Lens.Material==Enum.Material.Neon)
 assert((helmet.Lens.Emitter.Position-pos).Magnitude<.0001)
