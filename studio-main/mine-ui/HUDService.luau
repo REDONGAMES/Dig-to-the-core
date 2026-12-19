@@ -130,13 +130,14 @@ local function tickHeat(s,d,dt,contact,shielded)
  if d>0 then rate*=factor*(s.ark or 1) end
  -- Tier 5: use avatar depth only. The budget already includes cooling.
  if s.coolerTier==5 and (s.cooling or 0)>0 and d>0 and not exposure then
-  local inner=math.clamp((d-16000)/4000,0,1)
   local bonus=1-math.clamp(1-slow/100,0,1)*(s.ark or 1)
-  local secondsToCap=510-30*inner+30*math.clamp(bonus/.5,0,1)
-  local target=100/secondsToCap
+  local extraSeconds=30*math.clamp(bonus/.5,0,1)
+  -- Preserve shallow heat and blend through the outer core to five minutes.
+  local shallowRate=math.min(rate,100/(510+extraSeconds))
+  local innerRate=100/(300+extraSeconds)
   local blend=math.clamp((fraction-.6)/.2,0,1)
   blend=blend*blend*(3-2*blend)
-  rate=math.min(rate,target)*(1-blend)+target*blend
+  rate=shallowRate*(1-blend)+innerRate*blend
   -- Approach the local equilibrium without resetting heat on depth changes.
   if fraction<.5 then
    local floor=200*fraction
