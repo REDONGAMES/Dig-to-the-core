@@ -97,6 +97,7 @@ function M.draw(canvas,w,h,show,btn,rect,text,dot,obj,group,emblem)
  rect(a,4,57,472,11,"E8F6FF")
  emblem(group(a,15,7,.72),"설정")
  label(a,"설정",71,5,175,49,26,white)
+ require(game.ReplicatedStorage.DTCLanguageMenu).button(a)
  local close=btn(a,"CloseSettings",426,10,40,38,function()show(nil)end)
  raised(close,1,0,37,34,"FF6868","A5384D",11)
  for _,r in {-45,45} do rect(close,9,15,21,5,white,3,r) end
@@ -187,7 +188,7 @@ local function rect(p,x,y,w,h,c,r,angle,alpha,kind)
 end
 local function dot(p,x,y,d,c) return rect(p,x,y,d,d,c,d/2) end
 local function text(p,s,x,y,w,h,sz,c)
- return obj("TextLabel",p,{Size=off(w,h),Position=off(x,y),BackgroundTransparency=1,Text=s,TextColor3=color(c or WHITE),TextSize=sz,Font=Enum.Font.GothamBold})
+ return obj("TextLabel",p,{Size=off(w,h),Position=off(x,y),BackgroundTransparency=1,Text=s,TextColor3=color(c or WHITE),TextSize=sz,Font=if (sz or 15)>=20 then Enum.Font.BuilderSansExtraBold else Enum.Font.BuilderSansBold})
 end
 local function btn(p,id,x,y,w,h,fn)
  local b=rect(p,x,y,w,h,nil,0,0,1,"ImageButton")

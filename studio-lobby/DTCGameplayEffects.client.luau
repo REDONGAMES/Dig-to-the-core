@@ -36,7 +36,7 @@ musicService.ChildAdded:Connect(function(s) task.defer(balanceMusic,s) end)
 for _,s in musicService:GetChildren() do balanceMusic(s) end
 
 local remoteIds={} -- approved audio IDs by filename stem for published places
-if not studio and not next(remoteIds) then return end
+local engine=require(script.Parent:WaitForChild("DTCAudioEngine"))
 local mine=game.PlaceId==101836088541822
 local player=game.Players.LocalPlayer
 local gui=player:WaitForChild("PlayerGui")
@@ -73,6 +73,7 @@ local loops,last,previous={},{},{}
 local root
 local ambience=.5
 local moving=false
+local studioPack=false
 if studio then
  local probe=Instance.new("AudioPlayer")
  probe.Asset="rbxasset://sounds/DTCEffects/DTC_A501_Cue.ogg"
@@ -81,14 +82,15 @@ if studio then
  repeat task.wait(.04) until probe.IsReady or os.clock()>untilTime
  local ok=probe.IsReady
  probe:Destroy()
- if not ok then output:Destroy() listener:Destroy() return end
+ studioPack=ok
 end
 local function asset(name)
  if remoteIds[name] then return "rbxassetid://"..remoteIds[name] end
- if studio then return "rbxasset://sounds/DTCEffects/"..name..".ogg" end
+ if studioPack then return "rbxasset://sounds/DTCEffects/"..name..".ogg" end
 end
 local function stem(id,variant)
  if type(id)=="string" then return id end
+ if id==147 and not variant then variant="On" end
  return string.format("DTC_A%03d_%s",id,variant or "Cue")
 end
 local function vary(key,count)
@@ -105,18 +107,20 @@ local function fade(a,v,duration)
  tween:Create(a,TweenInfo.new(duration,Enum.EasingStyle.Sine),{Volume=v}):Play()
 end
 local function create(name,vol,pos,range,looped,ambient)
- local path=asset(name)
+ local path,region,pitch=engine.resolve(name,looped,asset(name))
  if not path then return end
  local a=Instance.new("AudioPlayer")
- a.Name=name a.Asset=path a.Volume=looped and 0 or vol a.Looping=looped
+ a.Name=name a.Asset=path a.Volume=looped and 0 or math.min(pitch and vol*.52 or vol,.76) a.Looping=looped
+ if pitch then a.PlaybackSpeed=pitch end
  a.Parent=output
  local source=a
- if not ambient then
+ do
   local gain=Instance.new("AudioFader")
   gain.Parent=a
-  local function update() gain.Volume=ss:GetAttribute("MineGainEffects") or 1 end
+  local mixKey=ambient and "MineGainAmbient" or "MineGainEffects"
+  local function update() gain.Volume=ss:GetAttribute(mixKey) or 1 end
   update()
-  local c=ss:GetAttributeChangedSignal("MineGainEffects"):Connect(update)
+  local c=ss:GetAttributeChangedSignal(mixKey):Connect(update)
   a.Destroying:Once(function()c:Disconnect()end)
   wire(a,gain)
   source=gain
@@ -136,12 +140,12 @@ local function create(name,vol,pos,range,looped,ambient)
   a.Ended:Once(function() a:Destroy() end)
   game.Debris:AddItem(a,16)
  end
- a:Play()
+ engine.start(a,region)
  return a,anchor
 end
-local effectsBoost=2.25
+local effectsBoost=1.14
 local function cue(id,vol,pos,range,variant,gap)
- if not id then return end
+ if not id or gui:FindFirstChild("DTCStartup") then return end
  range=range or 52
  if pos and (not root or (pos-root.Position).Magnitude>range) then return end
  local name=stem(id,variant)
@@ -151,6 +155,7 @@ local function cue(id,vol,pos,range,variant,gap)
  create(name,(vol or .23)*((type(id)=="number" and id<=55) and 1 or 1.3*effectsBoost),pos,range,false,type(id)=="number" and id<=55)
 end
 local function loop(key,id,vol,pos,range,isZone)
+ if gui:FindFirstChild("DTCStartup") then id=nil end
  range=range or 52
  if id and pos and (not root or (pos-root.Position).Magnitude>range+3) then id=nil end
  if vol and not isZone then vol*=1.12*effectsBoost end
@@ -171,7 +176,7 @@ local function loop(key,id,vol,pos,range,isZone)
  if old.vol~=vol then fade(old.a,vol,.22) old.vol=vol end
 end
 local function zone(key,id,vol,pos,range)
- loop(key,not moving and ambience>0 and id or nil,vol*ambience*.8,pos,range,true)
+ loop(key,not moving and not gui:FindFirstChild("DTCStartup") and ambience>0 and id or nil,vol*ambience*.8,pos,range,true)
 end
 local function watch(obj,key,fn)
  local prior=obj:GetAttribute(key)
@@ -186,11 +191,16 @@ local function connect(name,callback)
   if r then r.OnClientEvent:Connect(callback) end
  end)
 end
+local function at(o)
+ if o and o:IsA("PVInstance") then return o:GetPivot().Position end
+end
+local extra=require(script.Parent:WaitForChild("DTCScoreEvents")).attach(player,gui,mine,cue,loop,zone,watch,connect,at,engine)
 local function buttons(b)
  if not b:IsA("GuiButton") then return end
- b.MouseEnter:Connect(function() cue(b:FindFirstAncestor("SiteSelect") and 134 or 500,.055,nil,nil,nil,.12) end)
+ b.MouseEnter:Connect(function() if b.Name=="Dialog" or b.Name=="Backdrop" then return end cue(b:FindFirstAncestor("SiteSelect") and 134 or 500,.055,nil,nil,nil,.12) end)
  b.Activated:Connect(function()
   local label=b:IsA("TextButton") and b.Text or ""
+  if extra.button(b,label) then return end
   local id=({Close=504,UpgradeRig=388,Back=504,Next=382,Prev=382})[b.Name]
   if b.Name=="일괄 판매" then id=374
   elseif b.Name=="이동하기" then id=131
@@ -229,9 +239,12 @@ local function charReady(ch)
   if finish then cue(354) loop("focus",355,.14)
   else
    loop("focus")
-   local success=prior and workspace:GetServerTimeNow()>=prior-.15
-   cue(success and 357 or 358)
-   if success then task.delay(.24,function() if root and root.Position.Y>=0 then cue(359) end end) end
+   task.delay(.075,function()
+    if player.Character~=ch or ch:GetAttribute("FocusUntil") then return end
+    local success=prior and ch:GetAttribute("ReturnCompleted")==prior
+    cue(success and 357 or 358)
+    if success then task.delay(.24,function() if root and root.Position.Y>=0 then cue(359) end end) end
+   end)
   end
  end)
 end
@@ -243,9 +256,7 @@ player.CharacterRemoving:Connect(function(ch)
 end)
 player.CharacterAdded:Connect(charReady)
 if player.Character then task.spawn(charReady,player.Character) end
-local function at(o)
- if o and o:IsA("PVInstance") then return o:GetPivot().Position end
-end
+
 local function follow(key,parent,name,id,vol,range)
  local obj=parent and parent:FindFirstChild(name)
  local pos=at(obj)
@@ -267,7 +278,8 @@ if mine then
   if not raw then return end
   local d=game.HttpService:JSONDecode(raw)
   local prev=previousState previousState=d
-  if not prev or not player:GetAttribute("Site") then return end
+  if not prev or not player:GetAttribute("Site") or prev.PetOwner~=d.PetOwner then return end
+  extra.wallet(d,prev)
   local used,before,ore,count,terrain=0,0,nil,0,false
   for k,n in d.Ores do
    used+=n
@@ -282,7 +294,7 @@ if mine then
    cue(ore,.27)
    if count>=3 then cue(319,.13,nil,nil,nil,.55) end
   elseif terrain then cue(321,.11,nil,nil,nil,.42) end
-  local cap=catalog.capacity[d.Bag]
+  local cap=catalog.capacity[d.Bag] or math.huge
   if d.Tools and prev.Tools and d.Tools.levels and prev.Tools.levels then
    for tool,level in d.Tools.levels do
     local old=prev.Tools.levels[tool]
@@ -313,7 +325,7 @@ if mine then
  end
  player:GetAttributeChangedSignal("HUD16State"):Connect(wallet)
  wallet()
- local lastContact=0
+ local lastContact=-1
  local function motor(id,old)
   local spec=id and gear.tools[id]
   local was=old and gear.tools[old]
@@ -385,12 +397,16 @@ if mine then
   if kind then cue(take(kind,"Rig",2),.35,pos,80) end
  end)
  connect("HUD16Action",function(msg,value)
-  if msg=="workshopResult" then
+  if msg=="terrainPaid" then
+   if tonumber(value) and tonumber(value)>0 then cue(375,.28) end
+  elseif msg=="openUpgradeTree" then cue(380,.17)
+  elseif msg=="workshopResult" then
    local s=tostring(value)
-   cue(s:find("필요") and 386 or s:find("주인") and 771 or s:find("최대") and 393 or s:find("강화") and 389 or s:find("완료") and 384 or 522)
+   cue(s:find("더 필요") and 386 or s:find("범위 %+") and 390 or s:find("반경 %+") and 390 or s:find("시간 −") and 391 or s:find("필요") and 386 or s:find("주인") and 771 or s:find("최대") and 393 or s:find("강화") and 389 or s:find("완료") and 384 or 522)
   elseif msg=="exchangePaid" then cue(375,.3)
   elseif msg=="openExchange" then cue(372)
   elseif msg=="openWorkshop" then cue(380)
+  elseif type(msg)~="string" then return
   elseif msg:find("가방이 가득") then cue(368)
   elseif msg:find("회수 후") then cue(757)
   elseif msg:find("유물을 회수") then cue(330,.12)
@@ -515,7 +531,8 @@ else
   elseif kind=="Launch" then
    moving=true flight+=1
    local seq=flight
-   cue(112,.19)
+   if main:FindFirstChild("DrillDescent") and main.DrillDescent:FindFirstChild("RideAudio") then return end
+   cue(112,.16,nil,nil,"Sequence")
    for i,t in {0,.25,.45,.85,1,1.25,1.75,2,2.2,2.55,3,3.3,4,4.65,5} do
     task.delay(t,function() if moving and seq==flight then cue(112+i,.29) end end)
    end
@@ -530,7 +547,7 @@ else
  local trainNear=false
  local nextBird,timeWater=0,0
  tickWorld=function(pos)
-  ambience=main:GetAttribute("SfxAmbient") or .5
+  ambience=.5
   local night=game.Lighting.ClockTime<6 or game.Lighting.ClockTime>=18
   if nightBefore~=nil and night~=nightBefore then cue(night and 26 or 27,.1*ambience) end
   nightBefore=night
@@ -584,6 +601,7 @@ run.Heartbeat:Connect(function(dt)
  previousPos=pos
  if worldTime>=.14 then
   worldTime=0
+  extra.tick(pos,ch,hum,moving)
   tickWorld(pos,ch,hum or {Health=0,MaxHealth=0,MoveDirection=Vector3.zero})
  end
  if not hum or hum.Health<=0 or moving or root.Anchored or hum.Sit then
@@ -597,6 +615,7 @@ run.Heartbeat:Connect(function(dt)
  loop("fall",fall and 65,.12)
  params.FilterDescendantsInstances={ch}
  local hit=workspace:Raycast(pos,V(0,-5,0),params)
+ extra.steps(ch,hum,pos,hit,dt)
  local onBelt=hit and hit.Instance.Name:match("^Belt")~=nil or false
  if onBelt~=belt then
   if onBelt or belt then cue(onBelt and 85 or 87,.15) end

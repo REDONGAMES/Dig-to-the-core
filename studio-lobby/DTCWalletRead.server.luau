@@ -90,7 +90,8 @@ local function watch(p)
   if status=="ok" then
    p:SetAttribute("LifetimeCoins",coins(d.LifetimeCoins) and d.LifetimeCoins or balance)
    p:SetAttribute("Rebirth",valid(d.Rebirth) and d.Rebirth or (valid(d.Rebirths) and d.Rebirths or 0))
-   if valid(d.Clears) then p:SetAttribute("Clears",d.Clears) end
+   p:SetAttribute("Clears",math.max(valid(d.Clears) and d.Clears or 0,valid(d.BestDepth) and d.BestDepth>=20000 and 1 or 0))
+   if valid(d.MinePlaySeconds) then p:SetAttribute("MinePlaySeconds",d.MinePlaySeconds) end
    local run=d.RunCoins
    if not coins(run) then
     run=if p:GetAttribute("Rebirth")==0 then p:GetAttribute("LifetimeCoins") else balance

@@ -16,3 +16,14 @@ StarterPlayerScripts에 studio-lobby의 DTCMineSettings를 ModuleScript로, Auru
 ## 확인
 
 채굴장에서 도구 상점, 업그레이드, 자원 판매에 각각 접근해 E로 해당 창이 열리는지 확인한다. 시추기와 냉각기의 표시 상태와 전원 동작을 확인한다. 로비에서 설정을 열고 세 음량과 음소거, 재화 표시, 기본값 복원을 확인한다.
+
+## 로비와 채굴장 최신 소스 반영
+
+기존 Studio 플레이스에서 아래 소스를 교체한다. 기존 모델과 스크립트의 자식 인스턴스를 유지한다. 전체 맵 파일에는 이후 추가된 스크립트가 빠져 있을 수 있다.
+
+- 두 맵에서 studio-main/mine-ui의 DTCLanguageClient는 StarterPlayerScripts, DTCLanguageBridge는 ServerScriptService, DTCLanguageMenu와 DTCTranslations는 ReplicatedStorage에 둔다.
+- 두 맵에서 studio-audio/banks의 DTCAudioEngine과 DTCAudioBanks는 StarterPlayerScripts의 ModuleScript로 둔다. 로비는 studio-lobby의 DTCAudioBanks를 사용한다. DTCScoreEvents와 CoreRebirthUI는 각 맵의 LocalScript를 적용한다.
+- 로비의 LobbyInteraction과 DrillDescent는 Aurum_client의 자식 ModuleScript다. 텔레포트 팁은 Aurum_client에서 관리한다.
+- 채굴장에서는 studio-main/mine-ui의 HUDData와 HUDService를 기존 upgrade-tree 버전보다 우선한다. FirstHUD의 자식 ModuleScript로 ShopFront, RelicToast, AncientRelicBook을 적용한다. AncientRelicBook 아래 유물 모델 10종을 유지한다.
+- 채굴장의 RelicRecoveryPrompt는 StarterPlayerScripts에 둔다. MineSimple14, RelicRecipes, ToolCatalog와 round-dig의 MineScale은 ReplicatedStorage에 둔다. DepositLayout과 Geology는 DigServer의 자식 ModuleScript다.
+- 두 맵 모두 편집본을 반영한 뒤 새 플레이 테스트에서 확인한다. 유물은 표면 노출도 70%부터 직접 회수할 수 있다.

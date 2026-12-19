@@ -28,7 +28,7 @@ local function panel(parent,pos,size,c,alpha)
  return mk('Frame',parent,{Position=pos,Size=size,BackgroundColor3=c or dark,BackgroundTransparency=alpha or 0,BorderSizePixel=0})
 end
 local function text(parent,s,pos,sz,fs,c)
- return mk('TextLabel',parent,{Text=s,Position=pos,Size=sz,Font=Enum.Font.GothamBold,TextSize=fs or 15,TextColor3=c or white,BackgroundTransparency=1,TextWrapped=true})
+ return mk('TextLabel',parent,{Text=s,Position=pos,Size=sz,Font=if (fs or 15)>=20 then Enum.Font.BuilderSansExtraBold else Enum.Font.BuilderSansBold,TextSize=fs or 15,TextColor3=c or white,BackgroundTransparency=1,TextWrapped=true})
 end
 -- Local layered glyphs. Children never capture button input.
 local function icon(parent,i,pos,d)
@@ -117,8 +117,59 @@ local function icon(parent,i,pos,d)
  return root
 end
 
+local interactions=require(script:WaitForChild("LobbyInteraction"))
+local debris=game:GetService("Debris")
+local function flare(parent,pos,color,size)
+ local star=panel(parent,pos,dim(size,size),color,1)
+ star.AnchorPoint=half star.ZIndex=15
+ for _,angle in {0,90} do
+  local ray=panel(star,scale(.5,.5),scale(.19,1),color)
+  ray.AnchorPoint=half ray.Rotation=angle
+  round(ray,8)
+  ease(ray,.53,{BackgroundTransparency=1})
+ end
+ star.Rotation=-32
+ ease(star,.55,{Rotation=58,Size=dim(size*1.6,size*1.6),Position=pos-dim(0,12)})
+ debris:AddItem(star,.56)
+end
+local function highlight(b,sc,c,dockIcon)
+ local shine=round(panel(b,dim(0,0),scale(1,1),white,1),dockIcon and 14 or 11,c,2)
+ shine.ZIndex=12
+ local edge=shine.UIStroke
+ edge.Transparency=1
+ local stripe=mk("UIGradient",shine,{Rotation=23,Transparency=NumberSequence.new({
+  NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.35,1),NumberSequenceKeypoint.new(.5,.48),
+  NumberSequenceKeypoint.new(.65,1),NumberSequenceKeypoint.new(1,1)})})
+ local over=false
+ local function grow()
+  ts:Create(sc,TweenInfo.new(.29,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
+   {Scale=dockIcon and 1.18 or 1+math.min(.08,10/math.max(1,b.Size.X.Offset))}):Play()
+ end
+ b.MouseEnter:Connect(function()
+  if mobile or not b.Interactable then return end
+  over=true grow()
+  edge.Color=c:Lerp(white,.55)
+  edge.Thickness=5 edge.Transparency=.55
+  ease(edge,.32,{Thickness=2,Transparency=.04})
+  stripe.Offset=Vector2.new(-1,0)
+  shine.BackgroundTransparency=0
+  ts:Create(stripe,TweenInfo.new(.43,Enum.EasingStyle.Sine),{Offset=Vector2.new(1,0)}):Play()
+  flare(b,scale(.93,.13),white,15)
+  flare(b,scale(.08,.84),c:Lerp(white,.55),10)
+ end)
+ b.MouseLeave:Connect(function()
+  over=false
+  ease(sc,.16,{Scale=1})
+  ease(edge,.15,{Transparency=1})
+  ease(shine,.12,{BackgroundTransparency=1})
+ end)
+ b.InputEnded:Connect(function(i)
+  if over and i.UserInputType==Enum.UserInputType.MouseButton1 then grow() end
+ end)
+end
 local function button(parent,title,x,y,w,h,fn,c)
- local b=round(mk('TextButton',parent,{Text=title,Font=Enum.Font.GothamBold,TextSize=15,TextColor3=white,BackgroundColor3=c or blue,Size=dim(w,h),Position=dim(x,y),AutoButtonColor=false}),11)
+ local b=round(mk('TextButton',parent,{Text=title,Font=Enum.Font.BuilderSansBold,TextSize=15,TextColor3=white,BackgroundColor3=c or blue,Size=dim(w,h),Position=dim(x,y),AutoButtonColor=false}),11)
+ if title~="달리기" and title~="×" then interactions.style(b,c or blue) highlight(b,b:FindFirstChildOfClass('UIScale'),c or blue,false) end
  b.Activated:Connect(fn)
  b.MouseEnter:Connect(function() ease(b,.18,{BackgroundColor3=(c or blue):Lerp(white,.17)}) end)
  b.MouseLeave:Connect(function() ease(b,.19,{BackgroundColor3=c or blue}) end)
@@ -132,7 +183,7 @@ local function sizeUI()
  scaler.Scale=s;view.Size=scale(1/s,1/s)
 end
 sizeUI();cam:GetPropertyChangedSignal('ViewportSize'):Connect(sizeUI)
-local notice=round(panel(view,scale(.5,.86),dim(390,46),ink,.06),16,gold)
+local notice=round(panel(view,UDim2.new(.5,0,0,95),dim(390,46),ink,.03),16,gold)
 notice.AnchorPoint=half;notice.Visible=false;notice.ZIndex=10
 local msg=text(notice,'',dim(4,0),UDim2.new(1,-8,1,0),15)
 local seq=0
@@ -162,6 +213,16 @@ do
     bg.Parent = game:GetService("SoundService")
     -- Keep the same Sound so the lobby volume and teleport tweens survive transitions.
     task.spawn(function()
+        -- Wait for the startup overlay, including its final fade, before any track or fallback.
+        local pg = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local startup = game:GetService("ReplicatedFirst"):FindFirstChild("DTCStartup")
+        local overlay = pg:FindFirstChild("DTCStartup")
+        if not overlay and startup and startup.Enabled then
+            overlay = pg:WaitForChild("DTCStartup", 2)
+        end
+        while overlay and overlay.Parent == pg do
+            overlay.AncestryChanged:Wait()
+        end
         local function play(id, index)
             bg:Stop()
             bg.Looped = false
@@ -211,47 +272,84 @@ local spray=music('Spray',.5,marker(V(-130,5,106)))
  spray:GetPropertyChangedSignal("Volume"):Connect(mixSpray)
  script:GetAttributeChangedSignal("SfxEnabled"):Connect(mixSpray)
  mixSpray()
-local names={Quick='빠른 입장',Party='파티 입장',Browse='서버 선택',Clears='클리어',Rebirth='환생',Wealth='보유 자산',Support='후원 금액',Playtime='플레이 시간',Shop='장비 상점',Daily='출석 보상',Club='커뮤니티',Fountain='황금 분수',Hall='명예의 전당'}
+local names={Quick='빠른 입장',Party='파티 입장',Browse='서버 선택',Clears='클리어',Rebirth='환생',Wealth='누적 금액',Support='후원 금액',Playtime='플레이 시간',Shop='장비 상점',Daily='출석 보상',Club='커뮤니티',Fountain='황금 분수',Hall='명예의 전당'}
 local entries={Quick=V(0,1,-129),Party=V(99,1,-104),Browse=V(-99,1,-104),Shop=V(99.35,3,0),Daily=workspace.Aurum.Rewards.Calendar:GetAttribute("DailyEntry"),Club=workspace.Aurum.Rewards.Vault:GetAttribute("ClubEntry"),Fountain=V(-91,4.415,0),Hall=V(-113,2,0)}
 local terminals={Quick=true,Party=true,Browse=true}
-local function tag(obj,title,c,w,h,d)
+local function tag(obj,title,c,w,h,d,key)
  local b=mk('BillboardGui',obj,{Size=scale(w,h),MaxDistance=d,LightInfluence=0,AlwaysOnTop=false})
- local f=round(panel(b,dim(0,0),scale(1,1),ink,.11),10)
- local txt=text(f,title,scale(.04,.09),scale(.92,.82),17,c);txt.TextScaled=true
+ local color=interactions.color(key)
+ local f=round(panel(b,scale(.025,.09),scale(.95,.81),ink,.06),12,color,1.6)
+ mk("UIGradient",f,{Color=ColorSequence.new(white,hex("A6BDE1")),Rotation=90})
+ round(panel(f,scale(.046,.26),scale(.028,.48),color),6)
+ local txt=text(f,title,scale(.105,.11),scale(.82,.78),17,white)
+ txt.TextScaled=true
  return b
 end
 local categories={'Clears','Rebirth','Wealth','Support','Playtime'}
 local lists={}
-local function scores(key)
- local result={}
- for _,user in P:GetPlayers() do
-  local stats=user:FindFirstChild("leaderstats")
-  local obj=stats and (stats:FindFirstChild(key) or stats:FindFirstChild(names[key]))
-  local value=obj and (obj:IsA("IntValue") or obj:IsA("NumberValue")) and obj.Value or user:GetAttribute(key)
-  if key=="Playtime" and value==nil and user:GetAttribute("JoinedAt") then
-   value=math.max(0,math.floor(workspace:GetServerTimeNow()-user:GetAttribute("JoinedAt")))
+-- GlobalRankDisplayV1. Retain the server's order even for values above 2^53.
+local rankUnits={"","K","M","B","T","Qa","Qi","Sx","Sp","Oc","No","Dc"}
+local function rankValue(key,digits)
+ local s=digits:gsub("^0+","")
+ if s=="" then s="0" end
+ if key=="Playtime" then
+  -- Use long division so even an oversized duration never overflows a clock.
+  local hours,sec="",0
+  for i=1,#s do
+   sec=sec*10+s:byte(i)-48
+   local digit=math.floor(sec/3600)
+   if hours~="" or digit>0 then hours..=digit end
+   sec%=3600
   end
-  if typeof(value)=="number" then table.insert(result,{user=user,value=value}) end
+  return (hours=="" and "0" or hours)..string.format(":%02d:%02d",math.floor(sec/60),sec%60)
  end
- table.sort(result,function(a,b)
-  if a.value==b.value then return a.user.UserId<b.user.UserId end
-  return a.value>b.value
- end)
- return result
+ if key=="Support" and #s<=6 then
+  return (#s>3 and s:sub(1,-4)..","..s:sub(-3) or s).." R$"
+ end
+ if (key=="Wealth" or key=="Support") and #s>3 then
+  local unit=math.floor((#s-1)/3)
+  local pos=#s-unit*3
+  local decimals=s:sub(pos+1,pos+2):gsub("0+$","")
+  return s:sub(1,pos)..(decimals=="" and "" or "."..decimals)
+   ..(rankUnits[unit+1] or "e"..(unit*3))..(key=="Support" and " R$" or "")
+ end
+ return s
+end
+local function rankDecode(key,raw)
+ if raw==nil or raw=="" then return {status="불러오는 중…"} end
+ if type(raw)~="string" or not raw:match("^%s*%[") then return {status="순위 확인 중…"} end
+ local http=game:GetService("HttpService")
+ local ok,data=pcall(http.JSONDecode,http,raw)
+ if not ok or type(data)~="table" then return {status="순위 확인 중…"} end
+ local rows={}
+ for j=1,30 do
+  local row=data[j]
+  if type(row)=="table" and type(row.id)=="number" and type(row.name)=="string"
+   and row.name~="" and type(row.value)=="string" and row.value:match("^%d+$") then
+   rows[j]={id=row.id,name=row.name,display=rankValue(key,row.value)}
+  end
+ end
+ if not next(rows) then rows.status=next(data)==nil and "아직 기록 없음" or "순위 확인 중…" end
+ return rows
+end
+local function scores(key)
+ local folder=game:GetService("ReplicatedStorage"):FindFirstChild("GlobalRankings")
+ local raw=folder and folder:GetAttribute(key)
+ return rankDecode(key,raw)
 end
 local function fill(list,rows)
  for j,item in ipairs(list) do
   local r=rows[j]
-  item[1].Text=r and r.user.DisplayName or "—"
-  item[1].TextColor3=r and (r.user==pl and hex("65eed8") or white) or light
-  item[2].Text=r and (list.key=="Playtime" and string.format("%d:%02d:%02d",math.floor(r.value/3600),math.floor(r.value/60)%60,r.value%60) or tostring(r.value)) or ""
+  item[1].Text=r and r.name or (j==1 and rows.status or "—")
+  item[1].TextColor3=r and (r.id==pl.UserId and hex("65eed8") or white) or light
+  item[2].Text=r and r.display or ""
  end
 end
 local accents={Clears="FFCA75",Rebirth="78EDFF",Wealth="FF9AE4",Support="65FFCA",Playtime="FFE591"}
 local function rankings(parent,key,wall)
  local h=wall and 100 or 44
  local sc=mk("ScrollingFrame",parent,{Name="Top30_"..key,Active=true,ScrollingDirection=Enum.ScrollingDirection.Y,
-  Position=wall and dim(0,0) or dim(23,117),Size=wall and scale(1,1) or dim(390,220),
+  Position=wall and dim(0,68) or dim(23,117),Size=wall and UDim2.new(1,0,1,-68) or dim(390,220),
   CanvasSize=dim(0,30*h),BackgroundColor3=ink,BorderSizePixel=0,ScrollBarThickness=wall and 16 or 8,
   ScrollBarImageColor3=gold,ElasticBehavior=Enum.ElasticBehavior.Never,ClipsDescendants=true})
  local list={key=key}
@@ -270,6 +368,9 @@ local function rankings(parent,key,wall)
   who.TextXAlignment=Enum.TextXAlignment.Left
   local amount=cell("",.68,.30,gold)
   amount.TextXAlignment=Enum.TextXAlignment.Right
+  amount.TextTruncate=Enum.TextTruncate.None
+  amount.TextScaled=true
+  mk("UITextSizeConstraint",amount,{MinTextSize=8,MaxTextSize=wall and 43 or 17})
   list[j]={who,amount}
  end
  lists[sc]=list
@@ -283,6 +384,8 @@ for i,key in ipairs(categories) do
   Size=V(16.65,23.4,.05),CFrame=base.CFrame*CF(-.3552,-10.764,.23)})
  local surface=mk("SurfaceGui",pl.PlayerGui,{Name="Ranks_"..key,Adornee=face,Face=Enum.NormalId.Back,Active=true,
   LightInfluence=0,ResetOnSpawn=false,SizingMode=Enum.SurfaceGuiSizingMode.FixedSize,CanvasSize=Vector2.new(712,1000)})
+ local header=panel(surface,dim(0,0),UDim2.new(1,0,0,68),dark)
+ text(header,names[key].."   ·   TOP 30",scale(.02,.05),scale(.96,.9),38,hex(accents[key]))
  rankings(surface,key,true)
 end
 task.spawn(function()
@@ -302,7 +405,7 @@ for _,p in world.Signs:GetChildren() do
  if n:sub(1,4)=='Rank' then continue end
  if terminals[n] then
   p.Position+=V(0,1,0)
-  tag(p,names[n],p.Color,18,4.3,172)
+  tag(p,names[n],p.Color,18,4.3,172,n)
  else
   local gui0=mk('SurfaceGui',p,{Face=Enum.NormalId.Back,LightInfluence=0,PixelsPerStud=48,SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud})
   local str=names[n] or n
@@ -310,7 +413,7 @@ for _,p in world.Signs:GetChildren() do
  end
 end
 for n,pos in pairs(entries) do
- if not terminals[n] then tag(marker((n=="Club" and V(-entries.Daily.X,entries.Daily.Y,entries.Daily.Z) or pos)+V(n=='Shop' and -24.8 or 0,n=='Hall' and 29 or n=='Shop' and 25 or 21,0)),names[n],gold,14,3.28,94) end
+ if not terminals[n] then tag(marker((n=="Club" and V(-entries.Daily.X,entries.Daily.Y,entries.Daily.Z) or pos)+V(n=='Shop' and -24.8 or 0,n=='Hall' and 29 or n=='Shop' and 25 or 21,0)),names[n],gold,14,3.28,94,n) end
 end
 local busy=false
 local function avatar(p,c)
@@ -392,8 +495,9 @@ for j=3,9 do
  tip.Visible=mobile
  if mobile then tip.Position=dim(-11,50);tip.Size=dim(74,24);tip.BackgroundTransparency=1 end
  text(tip,menuNames[j],dim(0,0),scale(1,1),mobile and 12 or 14,white)
- b.MouseEnter:Connect(function() if not mobile then tip.Visible=true;ease(sc,.19,{Scale=1.18}) end end)
- b.MouseLeave:Connect(function() if not mobile then tip.Visible=false;ease(sc,.17,{Scale=1}) end end)
+ highlight(b,sc,color,true)
+ b.MouseEnter:Connect(function() if not mobile then tip.Visible=true end end)
+ b.MouseLeave:Connect(function() if not mobile then tip.Visible=false end end)
  b.Activated:Connect(function() open(menuKeys[j]) end)
 end
 local active,frame,near,seen,rooms=nil,nil,nil,nil,{}
@@ -418,12 +522,93 @@ end
 local gifts=game.ReplicatedStorage:WaitForChild("RewardAction")
 local book=require(game.ReplicatedStorage:WaitForChild("RewardBook"))
 local waiting,joinNeeded,failed=false,false,false
+local function celebrate(day)
+ local reward=book.Days[day]
+ local coin=reward[1]>0
+ local amount=coin and reward[1] or reward[2]
+ local target=coin and wallet.Personal.Coin or wallet.Shared.SharedGem
+ local tint=hex(coin and "FFCF54" or "C7A2FF")
+ local layer=panel(view,dim(0,0),scale(1,1),ink,1)
+ layer.Name="DailyPayout" layer.ZIndex=20
+ debris:AddItem(layer,3)
+ local function center(o)
+  return (o.AbsolutePosition+o.AbsoluteSize*.5-layer.AbsolutePosition)/scaler.Scale
+ end
+ local card=active=="Daily" and frame and frame:FindFirstChild("Day"..day)
+ local start=card and center(card) or layer.AbsoluteSize*.5/scaler.Scale
+ local function pulse(p,r)
+  local ring=round(panel(layer,dim(p.X,p.Y),dim(12,12),white,1),100,tint,5)
+  ring.AnchorPoint=half
+  ease(ring,.48,{Size=dim(r,r)})
+  ease(ring.UIStroke,.48,{Transparency=1,Thickness=1})
+  debris:AddItem(ring,.5)
+ end
+ pulse(start,152)
+ local badge=round(panel(layer,dim(44,68),dim(180,39),ink,.03),13,tint,2)
+ local label=text(badge,"",dim(0,0),scale(1,1),21,tint)
+ local zoom=mk("UIScale",badge,{Scale=.1})
+ local function format(n)
+  return (coin and "코인 +" or "보석 +")..(n>=1000 and string.format("%d,%03d",math.floor(n/1000),n%1000) or tostring(n))
+ end
+ local pieces={}
+ local total=coin and 14 or 8
+ for i=1,total do
+  local a=i*2.4
+  local delta=Vector2.new(math.cos(a),math.sin(a))*(53+i%4*13)
+  local img=mk("ImageLabel",layer,{Image=target.Image,AnchorPoint=half,BackgroundTransparency=1,Visible=false,ZIndex=4})
+  pieces[i]={img=img,delta=delta}
+ end
+ local began=os.clock()
+ local landed=false
+ local conn
+ conn=run.RenderStepped:Connect(function()
+  if not layer.Parent or not target.Parent then conn:Disconnect() return end
+  local t=os.clock()-began
+  local finish=center(target)
+  badge.Position=dim(finish.X-22,finish.Y+34)
+  for i,p in pieces do
+   local age=t-(i-1)*.039
+   local u=math.clamp((age-.28)/.62,0,1)
+   local img=p.img
+   img.Visible=age>=0 and u<1
+   if img.Visible then
+    local burst=1-(1-math.clamp(age/.28,0,1))^3
+    local pos=(start+p.delta*burst):Lerp(finish,u*u)-Vector2.new(0,math.sin(math.pi*u)*68)
+    local size=(37+7*(i%3))*(1-.43*u)*math.min(1,age*12)
+    img.Size=dim(size*(.38+.62*math.abs(math.cos(age*10))),size)
+    img.Position=dim(pos.X,pos.Y)
+    img.Rotation=age*290+i*57
+    if age>.12 and not p.lit then p.lit=true flare(layer,img.Position,tint,17) end
+   elseif u==1 and not p.hit then
+    p.hit=true
+    if not landed then
+     landed=true
+     ts:Create(zoom,TweenInfo.new(.26,Enum.EasingStyle.Back),{Scale=1}):Play()
+    end
+    if i%3==1 then pulse(finish,84) end
+    flare(layer,dim(finish.X+i%5*10-20,finish.Y+i%3*10-10),i%2==0 and white or tint,19)
+   end
+  end
+  if landed then label.Text=format(math.floor(amount*math.clamp((t-.9)/((total-1)*.039),0,1))) end
+  if t>2.35 then
+   conn:Disconnect()
+   ease(zoom,.2,{Scale=0})
+   debris:AddItem(layer,.25)
+  end
+ end)
+end
+local requestedDay
+local requestId=0
+local prompting,verified,clubHint=false,false,nil
 local function act(op)
  if waiting then return end
- waiting=true
+ requestId+=1
+ local id=requestId
+ waiting=true failed=false
+ if op=="daily" then requestedDay=(pl:GetAttribute("GiftDays") or 0)%7+1 end
  gifts:FireServer(op)
- task.delay(6,function()
-  if waiting then waiting=false failed=true
+ task.delay(12,function()
+  if waiting and id==requestId then waiting=false failed=true
    if active=="Daily" or active=="Club" then open(active,true) end
   end
  end)
@@ -439,99 +624,195 @@ pl:GetAttributeChangedSignal("GiftWorn"):Connect(restoreTitle)
 pl:GetAttributeChangedSignal("GiftClub"):Connect(restoreTitle)
 gifts.OnClientEvent:Connect(function(msg)
  waiting=false failed=msg=="error"
- if msg=="join" then joinNeeded=true
+ if msg=="join" then joinNeeded=true clubHint=verified and "가입 정보가 반영되면 다시 보상을 받아 주세요." or nil
  elseif msg=="daily" or msg=="club" then
   script:SetAttribute(msg=="daily" and "SfxClaim" or "SfxClub",os.clock())
-  toast(msg=="daily" and "출석 선물을 받았어요!" or "가입 선물과 칭호를 받았어요!")
+  if msg=="daily" then
+   local day=requestedDay or ((pl:GetAttribute("GiftDays") or 1)-1)%7+1
+   requestedDay=nil
+   task.defer(celebrate,day)
+  else joinNeeded=false clubHint=nil toast("가입 선물과 칭호를 받았어요!") end
  elseif failed then toast("저장소 연결을 확인해 주세요") end
  task.defer(function()
   restoreTitle()
   if active=="Daily" or active=="Club" or active=="Titles" then open(active,true) end
  end)
 end)
+local function joinClub()
+ if prompting or waiting then return end
+ prompting=true
+ clubHint=nil
+ if active=="Club" then open("Club",true) end
+ local ok,status=pcall(function()
+  return game:GetService("GroupService"):PromptJoinAsync(book.Group)
+ end)
+ prompting=false
+ if not ok then
+  clubHint="가입 창을 열지 못했어요. Roblox에서 REDONGAMES를 검색해 주세요."
+ elseif status==Enum.GroupMembershipStatus.Joined or status==Enum.GroupMembershipStatus.AlreadyMember then
+  verified=true
+  clubHint="가입 내역을 확인하고 있어요."
+  act("club")
+ elseif status==Enum.GroupMembershipStatus.JoinRequestPending then
+  clubHint="가입 승인 후 아래에서 가입 여부를 확인해 주세요."
+ else
+  clubHint="가입을 완료하면 선물을 받을 수 있어요."
+ end
+ if active=="Club" then open("Club",true) end
+end
 local function giftWindow(key)
  local daily=key=="Daily"
+ local window=frame
  local ready=pl:GetAttribute("GiftReady")
  local count=pl:GetAttribute("GiftDays") or 0
- local today=pl:GetAttribute("GiftLast")==book.day()
+ local function now() return math.floor(workspace:GetServerTimeNow()) end
+ local dayNumber=math.floor((now()+32400)/86400)
+ local today=pl:GetAttribute("GiftLast")==dayNumber
  local taken=today and (count-1)%7+1 or count%7
  local owned=pl:GetAttribute("GiftClub")
  local worn=pl:GetAttribute("GiftWorn")
- local navy,cream,muted=hex("243451"),hex("FFFAEC"),hex("56647E")
- local accent=daily and hex("FFC95B") or hex("FFA9BC")
- local fill=daily and hex("FFE5A3") or hex("FFDBE3")
- frame.Name=key.."Gifts"
- frame.BackgroundColor3=cream frame.BackgroundTransparency=0
- frame.UIStroke.Color=navy frame.UIStroke.Thickness=4
- round(panel(frame,dim(0,0),dim(436,69),accent),20)
- panel(frame,dim(0,39),dim(436,30),accent)
- panel(frame,dim(0,67),dim(436,3),navy)
- icon(frame,daily and 6 or 8,dim(11,7),53)
- text(frame,daily and "출석 선물" or "커뮤니티 선물",dim(64,6),dim(308,55),27,navy)
- local x=button(frame,"×",378,11,44,43,close,hex("F65368"))
- x.TextSize=32
- mk("UIStroke",x,{Color=navy,Thickness=2,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
- local function image(parent,i,x,y,size)
-  if i<=2 then
-   mk("ImageLabel",parent,{Position=dim(x,y),Size=dim(size,size),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,Image=i==1 and "rbxassetid://120343933172177" or "rbxassetid://115528636421783"})
-  else icon(parent,i,dim(x,y),size) end
+ local slate,steel,muted=hex("203044"),hex("394C63"),hex("B4C6D9")
+ local amber,mint=hex("FFCD67"),hex("78E5BA")
+ local accent=daily and amber or hex("FF9987")
+ window.Name=key.."Gifts"
+ window.Size=dim(508,432)
+ window.BackgroundColor3=hex("111E2E")
+ window.BackgroundTransparency=0
+ window.UIStroke.Color=hex("50647B")
+ window.UICorner.CornerRadius=UDim.new(0,18)
+ local function box(p,x,y,w,h,c,r,line)
+  return round(panel(p,dim(x,y),dim(w,h),c),r or 10,line,1.4)
  end
- local function tile(x,y,w,h,index,amount,caption,takenNow,selected)
-  local c=takenNow and hex("DBF5E6") or selected and fill or white
-  local card=round(panel(frame,dim(x,y),dim(w,h),c),12,selected and navy or hex("D5CFBF"),selected and 3 or 1.5)
-  text(card,caption,dim(0,2),dim(w,22),15,navy)
-  local size=h-45
-  image(card,index,(w-size)/2,22,size)
-  text(card,amount,dim(0,h-25),dim(w,24),index==8 and 13 or 17,navy)
-  if takenNow then
-   local check=round(panel(card,dim(w-21,-5),dim(26,26),hex("129973")),13,white,2)
-   text(check,"✓",dim(0,0),dim(26,26),18,white)
+ local function label(p,str,x,y,w,h,size,c,align)
+  local l=text(p,str,dim(x,y),dim(w,h),size,c)
+  if align then l.TextXAlignment=align end
+  return l
+ end
+ local left,right=Enum.TextXAlignment.Left,Enum.TextXAlignment.Right
+ local function image(p,id,x,y,d)
+  return mk("ImageLabel",p,{BackgroundTransparency=1,Position=dim(x,y),Size=dim(d,d),Image=id,ScaleType=Enum.ScaleType.Fit})
+ end
+ local function currency(p,i,x,y,d)
+  return image(p,i==1 and wallet.Personal.Coin.Image or wallet.Shared.SharedGem.Image,x,y,d)
+ end
+ local function number(n)
+  return n>=1000 and string.format("%d,%03d",math.floor(n/1000),n%1000) or tostring(n)
+ end
+ local function check(p,x,y)
+  local dot=box(p,x,y,22,22,mint,11)
+  for _,v in {{8,12,7,45},{13,10,11,-48}} do
+   local bar=box(dot,v[1],v[2],v[3],3,ink,2)
+   bar.AnchorPoint=half bar.Rotation=v[4]
   end
  end
+ local x=button(window,"×",448,16,40,40,close,slate)
+ x.TextSize=28 x.TextColor3=muted
+ panel(window,dim(20,74),dim(468,1),steel)
  if daily then
+  icon(window,6,dim(17,10),52)
+  label(window,"출석 보상",78,13,170,44,26,white,left)
+  label(window,"누적 "..count.."일",259,12,166,24,16,amber,right)
+  label(window,"매일 자정 갱신 · 한국 시간",223,36,202,21,15,muted,right)
   for i,reward in book.Days do
-   local coin=reward[1]>0
+   local done=i<=taken
    local selected=ready and not today and i==taken+1
-   tile(i<=4 and 20+(i-1)*101 or 70+(i-5)*101,i<=4 and 86 or 191,93,94,coin and 1 or 2,
-    coin and string.format("%d,000",reward[1]/1000) or "×"..reward[2],selected and "오늘" or i.."일차",i<=taken,selected)
+   local last=i==7
+   local px=last and 374 or 20+(i-1)%3*118
+   local py=last and 91 or 91+math.floor((i-1)/3)*108
+   local w,h=last and 114 or 108,last and 206 or 98
+   local bg=selected and hex("493821") or done and hex("193836") or last and hex("322B4F") or slate
+   local card=box(window,px,py,w,h,bg,11,selected and amber or done and hex("35655B") or last and hex("927BC6") or steel)
+   card.Name="Day"..i
+   if selected then card.UIStroke.Thickness=2.5 end
+   label(card,selected and "오늘" or i.."일차",10,5,w-18,20,15,selected and amber or done and mint or last and hex("E1C8FF") or muted,left)
+   if done then check(card,w-28,6) end
+   local coin=reward[1]>0
+   local d=last and 82 or 46
+   if last then
+    label(card,"7일 완주",2,36,w-4,24,18,hex("EBD7FF"))
+    for _,v in {{19,76,7},{91,129,9},{85,67,4},{17,139,4}} do
+     local gem=box(card,v[1],v[2],v[3],v[3],hex("DEC4FF"),1)
+     gem.Rotation=45
+    end
+   end
+   local img=currency(card,coin and 1 or 2,(w-d)/2,last and 65 or 23,d)
+   if done then img.ImageTransparency=.35 end
+   label(card,number(coin and reward[1] or reward[2]),0,last and 147 or 68,w,last and 34 or 26,last and 28 or 19,done and muted or white)
   end
  else
-  text(frame,"REDONGAMES",dim(0,82),dim(436,38),26,navy)
-  text(frame,"커뮤니티에 가입하면 한 번 받을 수 있어요",dim(0,119),dim(436,27),16,muted)
-  for i,name in {"코인","보석","전용 칭호"} do
-   tile(21+(i-1)*134,157,126,123,i==3 and 8 or i,({"10,000","×5","REDONGAMES"})[i],name,owned,i==3)
+  local logo=box(window,20,12,50,50,slate,11,steel)
+  round(image(logo,"rbxthumb://type=GroupIcon&id="..book.Group.."&w=150&h=150",0,0,50),11)
+  label(window,"REDONGAMES",83,9,344,32,25,white,left)
+  label(window,"공식 커뮤니티",84,39,260,21,15,accent,left)
+  label(window,"가입 선물",21,85,214,28,19,white,left)
+  label(window,owned and "수령 완료" or "계정당 한 번",254,86,232,26,15,owned and mint or muted,right)
+  for i,amount in book.Club do
+   local row=box(window,20+(i-1)*239,122,229,76,slate,11,steel)
+   currency(row,i,10,9,58)
+   label(row,i==1 and "코인" or "보석",78,8,138,23,15,i==1 and amber or hex("D2B5FF"),left)
+   label(row,number(amount),77,30,140,36,25,white,left)
+   if owned then check(row,198,9) end
   end
+  local sample=box(window,20,209,468,88,slate,11,steel)
+  box(sample,0,12,4,64,accent,2)
+  label(sample,"전용 칭호",17,9,170,23,15,muted,left)
+  if owned then label(sample,worn and "착용 중" or "보유 중",293,9,156,23,14,mint,right) end
+  local tag=label(sample,'<font color="#FF685E">[RED</font><font color="#FFDB78">ONGAMES]</font>',16,36,155,38,20,white,left)
+  tag.RichText=true
+  local name=label(sample,pl.DisplayName,172,36,279,38,21,white,left)
+  name.TextWrapped=false name.TextTruncate=Enum.TextTruncate.AtEnd
  end
- local note=run:IsStudio() and "Studio 테스트용 · 종료하면 초기화돼요" or failed and "연결하지 못했어요. 다시 시도해 주세요" or daily and today and "한국 시간 자정에 다시 만나요!" or "코인과 보석은 다음 채굴장 입장 때 지급돼요"
- text(frame,note,dim(6,291),dim(424,28),15,muted)
- local title=waiting and "확인 중…" or not ready and "다시 불러오기" or daily and (today and "오늘 출석 완료" or "오늘 선물 받기") or owned and (worn and "칭호 벗기" or "칭호 착용하기") or joinNeeded and "가입하고 선물 받기" or "가입 확인하고 받기"
- local disabled=waiting or daily and today
- round(panel(frame,dim(24,332),dim(388,49),navy),14)
- local btn=button(frame,title,24,327,388,49,function()
-  if disabled or waiting then return end
+ local note="코인과 보석은 다음 채굴장 입장 시 지급돼요."
+ if not daily and not owned then
+  note=clubHint or (joinNeeded and "가입 내역이 아직 없어요. 가입했다면 다시 확인해 주세요." or "칭호는 즉시, 코인과 보석은 다음 채굴장 입장 시 지급돼요.")
+ end
+ if failed then note="확인하지 못했어요. 잠시 후 다시 시도해 주세요." end
+ label(window,note,12,304,484,44,16,failed and accent or muted)
+ local blocked=waiting or (not daily and prompting) or (daily and today)
+ local title=waiting and "확인 중…" or not daily and prompting and "가입 창을 확인해 주세요" or not ready and "다시 불러오기" or daily and (today and "오늘 출석 완료" or "오늘 보상 받기") or owned and (worn and "칭호 벗기" or "칭호 착용하기") or verified and "가입 보상 받기" or "커뮤니티 가입하기"
+ local split=not daily and ready and not owned and not verified
+ local function refresh()
+  if active==key and window.Parent then open(key,true) end
+ end
+ local function submit()
+  if blocked or waiting or (not daily and prompting) then return end
   if not ready then act("load")
   elseif daily then act("daily")
   elseif owned then act(worn and "remove" or "wear")
-  elseif joinNeeded then
-   local ok,res=pcall(function() return game.GroupService:PromptJoinAsync(book.Group) end)
-   if not ok then toast("REDONGAMES 가입 후 다시 확인해 주세요") joinNeeded=false
-   elseif res.Name=="Joined" or res.Name=="AlreadyMember" then joinNeeded=false act("club")
-   else toast("가입 완료 후 다시 확인해 주세요") end
-  else act("club") end
-  if frame and active==key then open(key,true) end
- end,disabled and hex("D6E4E6") or hex("67E5BF"))
- btn.TextColor3=navy btn.TextSize=21
- mk("UIStroke",btn,{Color=navy,Thickness=2.5,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
- if joinNeeded and not owned and not daily then
-  text(frame,"이미 가입했다면 다시 확인",dim(0,381),dim(436,15),12,muted)
-  local re=mk("TextButton",frame,{BackgroundTransparency=1,Text="",Size=dim(290,22),Position=dim(73,376)})
-  re.Activated:Connect(function() joinNeeded=false act("club") open(key,true) end)
+  elseif verified then clubHint=nil act("club")
+  else joinClub() return end
+  refresh()
+ end
+ local w=split and 298 or 468
+ local btn=button(window,title,20,355,w,56,submit,blocked and slate or accent)
+ btn.TextColor3=blocked and white or ink btn.TextSize=21
+ btn.Interactable=not blocked
+ if split then
+  local retry=button(window,"이미 가입했어요",330,355,158,56,function()
+   if prompting or waiting then return end
+   clubHint=nil act("club") refresh()
+  end,steel)
+  retry.TextSize=17 retry.Interactable=not blocked
+ end
+ if daily then
+  local reset=(dayNumber+1)*86400-32400
+  local function tickClock()
+   if not window.Parent or frame~=window then return end
+   local remaining=reset-now()
+   if remaining<=0 then refresh() return end
+   if today and not waiting then
+    btn.Text=string.format("다음 보상까지   %02d:%02d:%02d",math.floor(remaining/3600),math.floor(remaining/60)%60,remaining%60)
+   end
+   task.delay(1,tickClock)
+  end
+  task.defer(tickClock)
  end
 end
+
 local function row(title,y,c,fs) return text(frame,title,dim(25,y),dim(386,36),fs or 16,c or light) end
 local function btn(title,y,fn,c) return button(frame,title,24,y,388,44,fn,c or teal) end
 local function entry(y,ph)
- return round(mk("TextBox",frame,{PlaceholderText=ph,Text="",TextSize=15,Font=Enum.Font.GothamBold,TextColor3=white,BackgroundColor3=ink,Position=dim(24,y),Size=dim(249,41),ClearTextOnFocus=false}),10)
+ return round(mk("TextBox",frame,{PlaceholderText=ph,Text="",TextSize=15,Font=Enum.Font.BuilderSansBold,TextColor3=white,BackgroundColor3=ink,Position=dim(24,y),Size=dim(249,41),ClearTextOnFocus=false}),10)
 end
 close=function()
  if frame then frame:Destroy();frame=nil end
@@ -567,7 +848,7 @@ local function supportGlyph(parent,kind)
  end
  -- Built-in Robux glyph, kept white against the colored fountain.
  return mk("TextLabel",gui,{Name="Robux",BackgroundTransparency=1,Size=scale(1,1),
-  Font=Enum.Font.GothamBold,Text=utf8.char(0xE002),TextScaled=true,
+  Font=Enum.Font.BuilderSansBold,Text=utf8.char(0xE002),TextScaled=true,
   TextColor3=Color3.new(1,1,1),TextStrokeColor3=hex("263453"),TextStrokeTransparency=.68})
 end
 -- One local loop per player. Reuse the icons for the entire tier.
@@ -933,9 +1214,7 @@ open=function(key,refresh)
   frame.Position=pos+dim(side and 90 or 0,side and 0 or 22);ease(frame,.24,{Position=pos})
  end
  if key=="Daily" or key=="Club" then giftWindow(key) return end
- local header=text(frame,key=='Party' and '파티 관리' or names[key],dim(24,10),dim(311,48),24,white);header.TextXAlignment=Enum.TextXAlignment.Left
- button(frame,'×',373,14,40,36,close,blue)
- panel(frame,dim(23,64),dim(390,2),gold,.66)
+ local header=interactions.header(frame,key,key=='Party' and '파티 관리' or names[key],icon,close,button)
  if key=='Party' then
   frame.Name="PartyPanel"
   local mine,target
@@ -1041,12 +1320,29 @@ open=function(key,refresh)
    end
    btn("＋  파티 만들기",326,function() page("create") end)
   end
- elseif key=='Quick' or key=='Browse' then
-  icon(frame,2,dim(169,82),98)
-  row(key=='Quick' and '드릴을 타고 채굴장으로 출발해요' or '공개 채굴장에 자동으로 연결해요',184,white,19)
-  row('채굴장   ·   부지 4곳',228,gold)
-  row('도착하면 빈 부지를 선택해 주세요',268,light,14)
-  btn('채굴장으로 출발',322,function() send(key) end)
+ elseif key=='Browse' then
+  row('아직 준비중입니다',176,white,24)
+  btn('확인',322,close)
+ elseif key=='Quick' then
+  local accent=interactions.color(key)
+  local tile=round(panel(frame,dim(24,82),dim(388,149),ink,.05),16,accent,1)
+  local base=round(panel(tile,dim(18,22),dim(104,104),accent,.85),52)
+  round(panel(base,dim(9,9),dim(86,86),accent,.82),43,accent,1)
+  icon(base,2,dim(14,14),76)
+  local function info(s,y,h,size,color)
+   local l=text(tile,s,dim(143,y),dim(231,h),size,color)
+   l.TextXAlignment=Enum.TextXAlignment.Left
+  end
+  info('목적지',19,22,14,accent)
+  info('채굴장',42,40,27,white)
+  for i=1,4 do
+   local slot=round(panel(tile,dim(143+(i-1)*54,94),dim(46,32),accent,.84),8)
+   text(slot,string.char(64+i),dim(0,0),dim(46,32),16,accent)
+  end
+  row('드릴을 타고 채굴장으로 출발해요',242,white,18)
+  row('도착하면 네 곳 중 빈 부지를 선택해 주세요',274,light,15)
+  local go=btn('채굴장으로 출발',322,function() send(key) end,accent)
+  go.TextColor3=ink go.TextSize=18
  elseif key=='Fountain' then
   local ready=supportRemote:GetAttribute("Product5")~=nil
   local studio=game:GetService("RunService"):IsStudio()
@@ -1082,26 +1378,27 @@ open=function(key,refresh)
    tabs[i].BackgroundColor3=teal
    scroll=rankings(frame,categories[i],false)
   end
-  for i,label in ipairs({"클리어","환생","자산","후원","시간"}) do
-   local tab=round(mk('TextButton',frame,{Text=label,Font=Enum.Font.GothamBold,TextSize=15,TextColor3=white,BackgroundColor3=blue,Size=dim(73,38),Position=dim(23+(i-1)*79,66)}),10)
+  for i,label in ipairs({"클리어","환생","누적 금액","후원","시간"}) do
+   local tab=round(mk('TextButton',frame,{Text=label,Font=Enum.Font.BuilderSansBold,TextSize=15,TextColor3=white,BackgroundColor3=blue,Size=dim(73,38),Position=dim(23+(i-1)*79,66)}),10)
    tabs[i]=tab
    tab.Activated:Connect(function() selectTab(i) end)
   end
   selectTab(1)
-  row("현재 서버  ·  1–30위",345,light,14)
+  row("전체 서버  ·  1–30위",345,light,14)
  elseif key=='Titles' then
   row('칭호 두 개까지 함께 착용할 수 있어요',85,gold)
   row(#equipped>0 and table.concat(equipped,'   +   ') or '착용 중인 칭호 없음',150,white,18)
   if club then btn('REDONGAMES 착용',210,function() act('wear') end) end
   btn('모두 해제',316,function() equipped={};titleText();if club then act('remove') end;open(key,true) end,blue)
+
  end
 end
-local mini=round(panel(view,UDim2.new(.5,0,1,-124),dim(218,46),ink,.15),16,gold)
-mini.AnchorPoint=half;mini.Visible=false
-local action=button(mini,'',5,4,208,38,function() if near then open(near) end end,teal)
+local showInteraction=interactions.mount(gui,icon,function()
+ if near and not active and not busy then open(near) end
+end)
 inp.InputBegan:Connect(function(k,used)
  if used or busy then return end
- if k.KeyCode==Enum.KeyCode.E and near then open(near) end
+ if k.KeyCode==Enum.KeyCode.E and near and (not active or active==near) then open(near) end
  if k.KeyCode==Enum.KeyCode.X and frame then close() end
 end)
 
@@ -1245,8 +1542,9 @@ run.Heartbeat:Connect(function(dt)
     near=nearest
     if near and terminals[near] and not active then open(near) end
    end
-   mini.Visible=near~=nil and not active
-   if near then action.Text=(mobile and '' or '[E]   ')..names[near] end
+   showInteraction(near,names[near],active~=nil)
+  else
+   showInteraction(nil,nil,true)
   end
  end
  for _,pair in ipairs(motions) do
@@ -1265,9 +1563,64 @@ run.Heartbeat:Connect(function(dt)
 end)
 local curtain=mk('ScreenGui',pl.PlayerGui,{Name='Transfer',DisplayOrder=99,IgnoreGuiInset=true,ResetOnSpawn=false,Enabled=false})
 local black=panel(curtain,dim(0,0),scale(1,1),Color3.new(),1)
-local jewel=icon(black,2,scale(.5,.42),116);jewel.AnchorPoint=half
-local tip=text(black,'채굴한 광물은 내 부지의 자원 판매점에서 팔 수 있어요.',scale(.1,.57),scale(.8,.14),18,Color3.new(1,1,1))
-local status=text(black,"채굴장에 연결 중…",scale(.1,.51),scale(.8,.07),21,gold)
+local jewel=icon(black,2,scale(.5,.39),116);jewel.AnchorPoint=half
+do
+ local function fitJewel()
+  local d=math.clamp(black.AbsoluteSize.Y*.19,40,116)
+  jewel.Size=dim(d,d)
+ end
+ fitJewel()
+ black:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitJewel)
+end
+local tip,nextTip
+do
+ local pool={
+  "잠수복은 외핵에서만 효과가 있어요. 일반 용암은 여전히 뜨거워요!",
+  "일반 용암에 닿으면 온도가 바로 100이 돼요!",
+  "외핵에선 잠수복을 입어도 깊이에 따른 열은 쌓여요.",
+  "지상에서 온도가 0이 되면 체력이 다시 차요.",
+  "유물은 70%만 드러내도 회수할 수 있어요!",
+  "유물에 걸린 시추기는 회수 후 직접 다시 켜세요.",
+  "환생해도 회수한 유물의 효과는 남아요!",
+  "공동 보석은 금 한 개에 +100, 다이아몬드 한 개에 +750!",
+  "노아의 방주를 회수하면 열기가 15% 느리게 올라요.",
+  "트로이 목마를 회수하면 도구 위력이 15% 올라요.",
+  "메갈로돈을 회수하면 시추 수익이 20% 늘어요!",
+  "파라오의 무덤을 회수하면 판매 금액이 10% 올라요.",
+  "자동판매가 다시 필요하면 발판을 벗어났다가 밟으세요.",
+  "포세이돈의 삼지창은 액체 채굴력을 20% 높여요."
+ }
+ local rng=Random.new()
+ local previous
+ tip=panel(black,scale(.5,.605),scale(.91,.19),ink,1)
+ tip.AnchorPoint=Vector2.new(.5,0)
+ tip.Name="GameTip"
+ mk("UISizeConstraint",tip,{MaxSize=Vector2.new(680,104)})
+ local badge=text(tip,"GAME TIP",scale(.36,0),scale(.28,.28),16,gold)
+ badge.Font=Enum.Font.BuilderSansExtraBold
+ local function fit(o,n)
+  o.TextScaled=true
+  mk("UITextSizeConstraint",o,{MaxTextSize=n})
+ end
+ fit(badge,18)
+ for _,x in {.19,.65} do
+  local rule=panel(tip,scale(x,.14),UDim2.new(.16,0,0,1),gold,.35)
+  local jewel=panel(rule,scale(x<.5 and 1 or 0,.5),dim(6,6),gold)
+  jewel.AnchorPoint=half jewel.Rotation=45
+ end
+ local body=text(tip,"",scale(0,.26),scale(1,.64),19,white)
+ body.Name="Hint"
+ fit(body,24)
+ nextTip=function()
+  local n=rng:NextInteger(1,previous and #pool-1 or #pool)
+  if previous and n>=previous then n+=1 end
+  previous=n
+  body.Text=pool[n]
+ end
+end
+local status=text(black,"채굴장에 연결 중…",scale(.1,.48),scale(.8,.075),21,gold)
+status.TextScaled=true
+mk("UITextSizeConstraint",status,{MaxTextSize=21})
 status.Name="MineStatus"
 local restore,oldfov,clone,connection,originalVolume
 local function connecting()
@@ -1303,6 +1656,7 @@ end
 launch=function()
  if busy then return end
  flightId+=1
+ nextTip()
  local flight=flightId
  busy=true status.Visible=false gui.Enabled=false curtain.Enabled=true tip.Visible=false jewel.Visible=false
  black.BackgroundTransparency=0
@@ -1326,6 +1680,7 @@ launch=function()
  connection=run.RenderStepped:Connect(function()
   local t=math.min(os.clock()-zero,12.47)
   local success,err=pcall(tickScene,t)
+  if t>=11.66 and not tip.Visible then connecting() end
   if not success or t>=12.46 then
    connection:Disconnect() connection=nil
    if not success then warn(err) end

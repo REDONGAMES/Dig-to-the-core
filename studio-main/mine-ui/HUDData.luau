@@ -171,6 +171,7 @@ local function sync(pl)
  pl:SetAttribute("MiningFocusTier",d.FocusTier or 0)
  d=table.clone(d)
  d.ReturnSpot=nil
+ d.ShowerReceipt=s.showerReceipt
  d.PlotRelicMask=mask
  d.PetOwner=(s.host or pl).UserId
  d.RigOwner=active and (s.host or pl).UserId
@@ -183,12 +184,12 @@ end
 function api.RefreshRelics(owner,id)
  local message
  for _,r in ipairs(shop.relics) do
-  if r[1]==id then message=r[3].." 회수  ·  "..r[4] break end
+  if r[1]==id then message=true break end
  end
  for member,s in profiles do
   if (member==owner or s.host==owner) and not s.closing then
    sync(member)
-   if message and member.Parent==P then game.ReplicatedStorage.HUD16Action:FireClient(member,message) end
+   if message and member.Parent==P then game.ReplicatedStorage.HUD16Action:FireClient(member,"relicRecovered",id,member:GetAttribute("PlotRelicMask")) end
   end
  end
 end
@@ -538,6 +539,7 @@ function api.save(pl,release)
  s.busy=false
  if not success then
   warn("HUD16 save failed",pl.UserId)
+  if not release and pl.Parent==P then pl:SetAttribute("SaveAudioAlert",os.clock()) end
   if not release and os.time()-s.last>95 and pl.Parent==P then pl:Kick("저장 연결을 확인하고 다시 접속해 주세요.") end
  end
  if release then profiles[pl]=nil end
@@ -994,7 +996,7 @@ end
 -- Facilities are stored on the plot owner's home profile.
 local coolerCosts={23000,460000,1000000000,820000000000}
 for i,v in coolerCosts do coolerCosts[i]=cash.purchasePrice(v) end
-local cooling={10,25,40,55,70}
+local cooling=shop.coolerRates
 function api.Cooler(pl)
  local owner=api.Host(pl)
  local d=get(owner)
@@ -1136,6 +1138,9 @@ function api.BeginRig(owner,site)
    if value~=0 then
     local wallet=profiles[pl].d
     trackCoins(pl,value)
+    -- Replicated sound marker only. No additional persistence or wallet changes.
+    local stamp=os.clock()
+    if stamp-(pl:GetAttribute("RigCashAudio") or -5)>3.5 then pl:SetAttribute("RigCashAudio",stamp) end
     wallet.Coins=cash.add(wallet.Coins,value)
    end
    if value~=0 or shared>0 or next(stored[pl]) then
@@ -1195,16 +1200,24 @@ function api.SellAll(pl,expected)
  if expected~=nil and expected~=payout then return 0 end
  local balance=cash.add(d.Coins,payout)
  if payout==0 or not cash.valid(balance) then return 0 end
+ local samples={}
+ for key,count in d.RigStock do
+  if type(count)=="number" and count>0 and #samples<12 then table.insert(samples,tostring(key)) end
+ end
  for key in d.Ores do
   local item=oreCatalog.goodsByKey[key]
-  if item and item.terrain then d.Ores[key]=0 end
+  if item and item.terrain then
+   if d.Ores[key]>0 and #samples<24 then table.insert(samples,1,key) end
+   d.Ores[key]=0
+  end
  end
  d.RigStock={}
  d.QuarterCoin=carry
  trackCoins(pl,payout)
  d.Coins=balance
+ profiles[pl].showerReceipt={at=workspace:GetServerTimeNow(),amount=payout}
  sync(pl)
- return payout
+ return payout,samples
 end
 local function collect(pl,entry,batch,fromDig)
  local d=get(pl)

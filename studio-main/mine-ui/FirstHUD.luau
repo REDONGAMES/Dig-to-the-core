@@ -458,12 +458,15 @@ local function equip(item,style)
  remote:FireServer("equip",id,style)
 end
 -- Visual treatment only. Controls retain their existing size and events.
+local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
 local trim={}
 do
  local base,slate,muted,accent="101D2B","213446","C0D0DF","6BE2CD"
- local function panel(p,x,y,w,h,alpha)
-  local f=rect(p,x,y,w,h,base,7,0,alpha or .1)
+ local function panel(p,x,y,w,h,alpha,tint,lit)
+  local f=rect(p,x,y,w,h,base,13,0,alpha or .04)
   f.ZIndex=0
+  skin.plate(f,tint or "81BFE8",lit)
+  if p:IsA("GuiButton") then skin.hover(p,f,tint or "81BFE8") end
   return f
  end
  local function typeface(a,c)
@@ -472,29 +475,35 @@ do
   a.TextStrokeTransparency=1
  end
  function trim.side(b,name,i)
-  local f=panel(b,4,2,66,74,.09)
+  local tint=({"C7A0FF","FFCA68","6CF6DA","FF947C","87CEFF"})[i]
+  local f=panel(b,4,2,66,73,.02,tint)
+  local halo=dot(f,11,4,44,tint)
+  halo.BackgroundTransparency=.87
+  skin.edge(halo,tint,1,.63)
+  rect(f,1,20,3,16,tint,2)
   emblem(group(b,15,5,.69),name)
-  text(b,name,0,49,74,22,17,"F4F8FC").Name="Caption"
-  b.MouseEnter:Connect(function() f.BackgroundColor3=color("275065") end)
-  b.MouseLeave:Connect(function() f.BackgroundColor3=color(base) end)
+  local caption=text(b,name,0,50,74,21,16,tint)
+  caption.Name="Caption"
+  caption.Font=Enum.Font.BuilderSansExtraBold
  end
  function trim.pets(buff,title)
-  panel(buff,5,0,144,60)
+  panel(buff,0,0,154,61,.04,"BD98FF")
   text(buff,title,27,0,100,20,14,muted)
-  for i=1,3 do dot(buff,16+43*(i-1),20,35,"35465C") end
+  for i=1,3 do skin.edge(dot(buff,16+43*(i-1),20,35,"29274B"),"BC97FF",1.2,.3) end
  end
  function trim.pack(bag,name,qty,tint)
-  panel(bag,24,11,230,56)
+  panel(bag,24,11,230,56,.04,tint)
   typeface(name,tint=="FF7B69" and "FFA59A" or muted)
   typeface(qty)
   end
  function trim.balance(a,i,title,n)
-  panel(a,11,5,162,40,.06)
-  typeface(title,muted)
+  local tint=i==1 and "FFCE70" or "CDA1FF"
+  panel(a,11,5,162,40,.02,tint)
+  typeface(title,tint)
   typeface(n)
  end
  function trim.up(up)
-  panel(up,0,0,154,45,.04)
+  panel(up,0,0,154,45,.03,accent,true)
   for _,y in {15,22} do
    rect(up,13,y,12,3,accent,1,-34)
    rect(up,22,y,12,3,accent,1,34)
@@ -504,12 +513,13 @@ do
   text(key,"B",0,0,26,25,15,accent).Name="FocusKey"
  end
  function trim.record(prog,amount,fill)
-  panel(prog,0,0,154,45)
+  panel(prog,0,0,154,45,.02,accent)
   text(prog,"최대 굴착",7,3,65,25,14,muted)
   typeface(amount,accent)
   rect(prog,12,31,130,7,"35485B",3)
   fill.ZIndex=2
-  fill.BackgroundColor3=color(accent)
+  fill.BackgroundColor3=color("FFFFFF")
+  skin.fade(fill,"31BBDB","78FFD0",0)
  end
  function trim.depth(flag,num,layer)
   rect(flag,70,25,18,3,accent,1)
@@ -519,10 +529,11 @@ do
   layer.TextSize=12
  end
  function trim.slot(b,active)
-  local f=panel(b,0,0,65,68,.07)
-  f.BackgroundColor3=color(active and "244956" or slate)
+  local f=panel(b,0,0,65,68,.03,active and accent or "7A9ABC",active)
+  rect(f,3,3,16,16,active and "10464A" or "0C172B",6)
   if active then
-   obj("UIStroke",f,{Color=color(accent),Thickness=2,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+   rect(f,17,-2,31,4,accent,2)
+   rect(f,29,-5,8,8,accent,2,45)
   end
  end
  function trim.slotText(b,key,caption,active)
@@ -559,7 +570,6 @@ local function sides()
   petPage=1;show("펫 장착")
  end)
  buff.Visible=minePrefs.enabled("Slots")
- local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
  local ascend=btn(right,"Rebirth",0,70,154,44,function()root:SetAttribute("OpenRebirth",true)end)
  local crest=rect(ascend,0,0,154,44,"FFFFFF",13)
  skin.plate(crest,"FFC070")
@@ -678,11 +688,21 @@ local function positionBalances()
   walletRow.Position=off(x,math.round(inset.Min.Y+(height-50*scale)/2))
  end
 end
+front.pendingSales={}
+function front.visibleCoins()
+ local n=coins
+ for entry in front.pendingSales do
+  if cash.less(n,entry.amount) then return 0 end
+  n=cash.sub(n,entry.amount)
+ end
+ return n
+end
 local function refreshBalances()
+ local shown=front.visibleCoins()
  upper.Enabled=ui.Enabled and modal~="로비"
  walletRow.Visible=minePrefs.enabled("Wallet")
- walletRow:SetAttribute("ShopTarget",tostring(coins))
- walletRow.Personal.Balance.Text=cash.format(coins)
+ walletRow:SetAttribute("ShopTarget",tostring(shown))
+ walletRow.Personal.Balance.Text=cash.format(shown)
  walletRow.Shared.Balance.Text=cash.format(gems)
 end
 gs:GetPropertyChangedSignal("TopbarInset"):Connect(positionBalances)
@@ -709,6 +729,7 @@ local function vitals()
  obj("UIScale",p,{Scale=size});p.Name="Vitals"
  do
   local plate=rect(p,0,height-29,92,27,DARK,8)
+  skin.plate(plate,"FFD779")
   local touch=game:GetService("UserInputService").TouchEnabled
   local button=obj("TextButton",plate,{Name="ToggleHeadlamp",Text="",BackgroundTransparency=1,
    Size=off(92,35),Position=off(0,-4),ZIndex=3})
@@ -716,7 +737,7 @@ local function vitals()
    local remote=game.ReplicatedStorage:FindFirstChild("ToggleHeadlamp")
    if remote then remote:FireServer() end
   end)
-  local hint=text(plate,touch and "" or "Q",28,1,12,25,12,"FFFFFF")
+  local hint=text(plate,touch and "" or "V",28,1,12,25,14,"FFFFFF")
   local shell=rect(plate,6,7,19,13,"FFE29A",3)
   rect(plate,25,11,2,5,"FFE29A",1)
   rect(shell,2,2,15,9,DARK,2)
@@ -727,7 +748,7 @@ local function vitals()
    local infinite=me:GetAttribute("InfiniteBattery")
    local charging=(me:GetAttribute("DTCDepth") or 0)==0 and pct<100
    local disabled=me:GetAttribute("LampOff")==true
-   hint.Text=touch and (disabled and "×" or "") or "Q"
+   hint.Text=touch and (disabled and "×" or "") or "V"
    shell.BackgroundColor3=color(disabled and "A09CA0" or "FFE29A")
    fill.Visible=not disabled
    hint.TextColor3=color(disabled and "FF9078" or "FFFFFF")
@@ -744,10 +765,11 @@ local function vitals()
    plate.Destroying:Once(function() c:Disconnect() end)
   end
  end
- rect(p,0,0,43,24,DARK,7)
+ skin.plate(rect(p,0,0,43,24,DARK,7),"FF6684")
  rect(p,7,22,29,2,"FF637A",1)
  hpNumber=text(p,"100",0,0,43,24,16,"FF929C")
  heatPlate=rect(p,49,0,43,24,DARK,7)
+ skin.edge(heatPlate,"73E3FF",1,.25)
  rect(p,56,22,29,2,CYAN,1)
  heatNumber=text(p,"0",49,0,43,24,16,"8AEFFF")
  local base=34+barLength
@@ -795,7 +817,7 @@ local function depthGauge()
  local bottom=portrait and 220 or compact and 10 or 28
  local gap=compact and 29 or 35
  local head=108*scale
- local available=h-bottom-head-gap-(portrait and 136 or short and 62 or 96)
+ local available=h-bottom-head-gap-(portrait and 174 or short and 115 or 144)
  trackLength=math.floor(math.min(h*(compact and .32 or .38),portrait and 146 or 346,available-40*size)/size)
  local top=h-(trackLength+40)*size-bottom
  local cx=w-inset-59*size
@@ -811,7 +833,7 @@ local function depthGauge()
  trim.record(prog,percentText,progressFill)
  local p=btn(canvas,"Depth",w-inset-52*size,top,60,trackLength+40,function() show("깊이") end)
  obj("UIScale",p,{Scale=size})
- rect(p,14,10,38,trackLength+19,DARK,11)
+ skin.edge(rect(p,14,10,38,trackLength+19,DARK,11),"86B4D8",1.4,.32)
  local start=0
  for i,v in ipairs(zones) do
   local stop=math.round(trackLength*v[1]/total)
@@ -819,6 +841,7 @@ local function depthGauge()
   local dh=stop-start
   local band=rect(p,18,y,30,dh,v[3])
   band.Name=v[2]
+  skin.fade(band,"FFFFFF","9FACC8",15)
   if i>1 then rect(p,18,y,30,2,GOLD,0,0,.15) end
   for j=5,dh-6,20 do
    rect(p,20+(i+math.floor(j/20))%3*5,y+j,7,4,(i>2 and "FFAE36" or "D8BB95"),1,13,.34)
@@ -849,6 +872,130 @@ local function depthGauge()
  trim.depth(flag,depthText,layerText)
  portraitMarker(flag)
 end
+-- Matte graphite, sandstone and a narrow seam of copper.
+function trim.sheet(a,W,H,title,small)
+ skin.sheet(a,W,H-5,65,"EBB562")
+ local name=text(a,title,68,8,small and 94 or W-148,46,small and 19 or 23,"FFFAF0")
+ name.TextXAlignment=Enum.TextXAlignment.Left
+ name.Name="PanelTitle"
+ local close=btn(a,"Close",W-56,9,43,43,function()show(nil)end)
+ skin.key(rect(close,2,2,39,39,"D95368",11),"FFA5A7")
+ for _,r in {45,-45} do rect(close,11,20,21,3,"F5F0E6",1,r) end
+ return name
+end
+
+-- Side view of a quarry. The stepped cuts are drawn at the panel's native scale.
+function trim.quarry(parent,shop)
+ local a=rect(parent,20,82,446,shop and 124 or 94,"DDD8C9",5)
+ a.Name="Quarry"
+ a.ClipsDescendants=true
+ local y=shop and 124 or 94
+ dot(a,328,12,46,"F4EAD3")
+ for _,v in {{0,127,40},{127,56,26},{183,113,16},{296,85,29},{381,65,49}} do
+  rect(a,v[1],y-v[3]-10,v[2],v[3]+10,"C6B8A2")
+ end
+ for side=0,1 do
+  for i,width in {48,96,126,166,200} do
+   local d=width+(side==1 and 15 or 0)
+   local top=y-78+i*13+side*7
+   rect(a,side==1 and 446-d or 0,top,d,y-top,({"AC7753","945C40","7B4D39","604438","463B36"})[i])
+   rect(a,side==1 and 446-d or 0,top,d,2,"D9A06B")
+  end
+ end
+ rect(a,0,y-9,446,9,"343638")
+ local function beam(x1,y1,x2,y2,w,c)
+  local dx,dy=x2-x1,y2-y1
+  local len=math.sqrt(dx*dx+dy*dy)
+  rect(a,(x1+x2-len)/2,(y1+y2-w)/2,len,w,c,1,math.deg(math.atan2(dy,dx)))
+ end
+ local steel="293739"
+ if shop then
+  beam(192,104,248,25,13,steel)
+  beam(192,104,248,25,7,"BB7546")
+  beam(208,19,248,33,14,steel)
+  beam(248,33,274,61,13,steel)
+  beam(209,15,247,29,4,"687A79")
+  beam(251,30,277,58,4,"687A79")
+  rect(a,234,23,17,22,"D89443",2,35)
+  dot(a,239,30,7,steel)
+  for _,v in {{239,97,23},{258,88,29},{284,100,18}} do
+   rect(a,v[1],v[2],v[3],v[3],steel,3,31)
+   rect(a,v[1]+4,v[2]+1,v[3]*.58,v[3]*.48,"526063",2,31)
+  end
+ else
+  rect(a,178,45,90,42,"574133",4)
+  rect(a,191,35,64,50,"161F22",4)
+  for _,side in {-1,1} do
+   beam(223+side*38,84,223+side*31,28,11,steel)
+   beam(223+side*29,84,223+side*23,39,4,"AE7749")
+   beam(223+side*38,93,223+side*9,64,4,"8D9690")
+  end
+  rect(a,182,24,82,12,steel,2)
+  rect(a,181,24,84,3,"D49452")
+  rect(a,219,36,8,9,"FFD78A",2)
+  for i=0,2 do rect(a,207-i*6,69+8*i,32+i*12,3,"856044") end
+ end
+end
+
+function trim.exhibit(parent,shop)
+ local map=workspace:FindFirstChild("Core52")
+ local source
+ if map and shop then
+  local plot=map:FindFirstChild(me:GetAttribute("Site") or "") or map:FindFirstChild("PlotA")
+  source=plot and plot:FindFirstChild("Tool Works")
+ elseif map and map:FindFirstChild("Plaza") then
+  for _,m in map.Plaza:GetChildren() do
+   if m:FindFirstChild("Twin steel head") then source=m break end
+  end
+ end
+ if not source then trim.quarry(parent,shop) return end
+ local model=Instance.new("Model")
+ for _,v in source:GetChildren() do
+  if v:IsA("BasePart") and v.Transparency<1 and v.Archivable then
+   local part=v:Clone()
+   part:ClearAllChildren()
+   part.Anchored=true
+   part.CanCollide=false
+   part.Material=Enum.Material.SmoothPlastic
+   part.Color=part.Color:Lerp(Color3.fromRGB(99,105,110),.22)
+   part.Parent=model
+  end
+ end
+ if #model:GetChildren()<4 then model:Destroy() trim.quarry(parent,shop) return end
+ local height=shop and 139 or 112
+ local frame=rect(parent,18,76,450,height,"DFE5EB",6)
+ frame.Name="MineExhibit"
+ -- A cut through sediment, with the model silhouetted against open sky.
+ local tones={"CCD5DD","B4C0CA","8C9DAE","647B90","43586D"}
+ for side=0,1 do
+  for i,width in {30,64,92,120,148} do
+   local d=width+(side==1 and 6 or 0)
+   local y=height-math.floor(height*(.86-.145*i))+side*5
+   rect(frame,side==1 and 450-d or 0,y,d,height-y,tones[i],2)
+   rect(frame,side==1 and 450-d or 0,y,d,2,"EEF1F1",1)
+  end
+ end
+ rect(frame,0,height-7,450,7,"43586D",2)
+ local shadow=rect(frame,145,height-14,160,11,"607181",5,0,.31)
+ local view=obj("ViewportFrame",frame,{Name="Diorama",BackgroundTransparency=1,
+  Size=off(450,height),Ambient=color("BFC4CD"),LightColor=color("FFECD0"),LightDirection=Vector3.new(.55,-1,-.7)})
+ model.Parent=view
+ local cf,size=model:GetBoundingBox()
+ local cam=obj("Camera",view,{FieldOfView=22})
+ local dir=Vector3.new(shop and .44 or .26,shop and .28 or .18,1).Unit
+ local focus=cf.Position
+ local basis=CFrame.lookAt(focus+dir,focus)
+ local extent=0
+ for _,part in model:GetChildren() do
+  for _,x in {-1,1} do for _,y in {-1,1} do for _,z in {-1,1} do
+   local p=basis:VectorToObjectSpace(part.CFrame*(part.Size*Vector3.new(x,y,z)*.5)-focus)
+   extent=math.max(extent,p.Z+math.max(math.abs(p.Y),math.abs(p.X)*height/300)/math.tan(math.rad(11)))
+  end end end
+ end
+ cam.CFrame=CFrame.lookAt(focus+dir*extent*1.04,focus)
+ view.CurrentCamera=cam
+end
+
 local function book()
  if modal=="유물" then
   local render=require(script:WaitForChild("AncientRelicBook"))
@@ -857,7 +1004,7 @@ local function book()
  end
  local isPet=true
  local names=petLab.names
- local colors={"66C9FF","83EE77","52E9CF","7E9CFF","D494FF","FFCE47"}
+ local colors={"919A95","79976D","488D86","5981AC","9471A2","D79B47"}
  local tab=petPage
  local list=pets[tab]
  local cols=portrait and 2 or (#list<=6 and 3 or 4)
@@ -867,75 +1014,36 @@ local function book()
  local z=math.min(1.15,(w-16)/bw,(h-16)/bh)
  local a=btn(canvas,"Dialog",(w-bw*z)/2,(h-bh*z)/2,bw,bh,function()end)
  obj("UIScale",a,{Scale=z});a.ZIndex=6
- local ink=isPet and "163663" or "512E32"
- local rim=isPet and "1078D2" or "C75725"
- local face=isPet and "24C5FF" or "FFAA29"
- local paper=isPet and "D5F5FF" or "FFF1CC"
- local shade=isPet and "9BD6F1" or "F1CE8A"
- local white="FFFFFF"
+ local ink,shade,white="182D49","C9D7E7","FFFFFF"
  local accent=colors[tab]
- local function raised(p,x,y,W,H,bg,edge,r)
-  rect(p,x,y+3,W,H,edge,r)
-  rect(p,x,y,W,H,ink,r)
-  rect(p,x+3,y+3,W-6,H-7,bg,r-3)
-  rect(p,x+7,y+4,W-14,3,white,2,0,.59)
- end
- rect(a,0,6,bw,bh-6,ink,24)
- rect(a,0,0,bw,bh-6,ink,24)
- rect(a,4,4,bw-8,bh-15,rim,20)
- rect(a,5,5,bw-10,bh-22,face,19)
- rect(a,17,7,bw-34,5,white,3,0,.44)
- rect(a,10,68,bw-20,bh-91,ink,15)
- rect(a,13,71,bw-26,bh-97,paper,12)
- local function title(t,x,y,W,sz)
-  for _,v in ipairs({{-2,1},{2,1},{0,-2},{0,3}}) do text(a,t,x+v[1],y+v[2],W,44,sz,ink) end
-  text(a,t,x,y,W,44,sz,white)
- end
- dot(a,14,11,53,ink);dot(a,17,14,47,isPet and "7954DF" or "284466")
- emblem(group(a,18,14,.72),modal)
- title(isPet and (modal=="펫 장착" and "펫 장착" or "펫 도감") or "유물 도감",65,14,portrait and 101 or 145,portrait and 21 or 29)
- if isPet then
-  local effectsBtn=btn(a,"PetEffects",portrait and 222 or 575,18,portrait and 76 or 82,36,function()show("펫 효과")end)
-  raised(effectsBtn,0,0,portrait and 76 or 82,34,"8659DF","49338A",10)
-  text(effectsBtn,"펫 효과",0,0,portrait and 76 or 82,34,15,white)
-  if not portrait then
-   rect(a,225,16,151,42,rim,17)
-   for i=1,3 do
-    local x=232+(i-1)*48
-    dot(a,x,19,36,ink)
-    if equipped[i] then
-     local current=equipped[i]
-     picture(a,current,true,x-2,17,40)
-     btn(a,"Remove_"..current[1],x-2,17,40,40,function()equip(current)end)
-    else emblem(group(a,x+7,25,.35),"펫") end
+ trim.sheet(a,bw,bh,modal=="펫 장착" and "펫 장착" or "펫 도감",portrait)
+ emblem(group(a,16,12,.6),"펫")
+ local effectsBtn=btn(a,"PetEffects",portrait and 222 or 575,13,portrait and 76 or 82,36,function()show("펫 효과")end)
+ skin.key(rect(effectsBtn,0,0,portrait and 76 or 82,36,"24566A",10),"69DACA")
+ text(effectsBtn,"펫 효과",0,0,portrait and 76 or 82,36,15,white)
+ if not portrait then
+  for i=1,3 do
+   local x=228+(i-1)*46
+   skin.edge(rect(a,x,12,38,38,"16233F",10),"9EA3E0",1,.4)
+   if equipped[i] then
+    local current=equipped[i]
+    picture(a,current,true,x,12,38)
+    btn(a,"Remove_"..current[1],x,12,38,38,function()equip(current)end)
+   else
+    rect(a,x+13,30,12,2,"87918E",1)
    end
-   text(a,feedback or "장착  "..#equipped.." / 3",379,13,193,46,feedback and 14 or 18,ink)
-  else
-   rect(a,163,20,54,32,ink,10)
-   text(a,#equipped.." / 3",163,20,54,32,15,white)
   end
+  text(a,feedback or "장착  "..#equipped.." / 3",368,9,198,44,feedback and 14 or 16,"F1DEBD")
  else
-  if not portrait then
-   for j=0,2 do star(a,bw-126+j*20,37+(j%2)*-7,white) end
-  end
+  text(a,#equipped.." / 3",163,13,54,36,15,white)
  end
- local close=btn(a,"Close",bw-59,13,45,45,function()show(nil)end)
- raised(close,0,0,45,44,"FF5264","B13056",13)
- for _,r in ipairs({45,-45}) do rect(close,10,19,25,6,white,3,r) end
  local tw=(bw-38)/#names
  for i,name in ipairs(names) do
   local selected=tab==i
   local W=tw-4
-  local b=btn(a,"Rank"..i,21+tw*(i-1),selected and 78 or 81,W,40,function()feedback=nil;petPage=i;draw()end)
-  if selected then
-   raised(b,0,0,W,40,accent,ink,11)
-   rect(b,W/2-5,36,10,10,ink,2,45)
-  else
-   rect(b,0,2,W,37,shade,10)
-   rect(b,0,0,W,35,white,10)
-   rect(b,W*.23,29,W*.54,4,colors[i],2)
-  end
-  text(b,name,0,0,W,selected and 39 or 31,portrait and 14 or 17,ink)
+  local b=btn(a,"Rank"..i,21+tw*(i-1),78,W,40,function()feedback=nil;petPage=i;draw()end)
+  skin.tab(b,W,40,selected)
+  text(b,name,0,0,W,36,portrait and 14 or 17,selected and "125E56" or "365373")
  end
  local styles={"Original","Shiny","Golden","Core"}
  local sw=(bw-38)/4
@@ -947,10 +1055,8 @@ local function book()
    draw()
   end)
   local selected=petStyle==style
-  local fill=({"B5D7FD","88FAF8","FFD35D","FF8753"})[i]
-  rect(tabButton,0,0,width,34,selected and ink or shade,10)
-  rect(tabButton,3,3,width-6,28,selected and fill or white,8)
-  text(tabButton,style,0,0,width,34,portrait and 13 or 17,ink)
+  skin.tab(tabButton,width,34,selected)
+  text(tabButton,style,0,0,width,34,portrait and 13 or 16,selected and "125E56" or "365373")
  end
  local cw=(bw-38)/cols
  local ch=portrait and 121 or count==1 and 210 or 155
@@ -964,40 +1070,34 @@ local function book()
   local active=worn and (petStyles[item[1]] or "Original")==petStyle
   local W,H=cw-8,ch-11
   local tile=rect(a,x,178+row*ch+((not portrait and count==1) and 48 or 0),W,H)
-  local tint=active and "75EF98" or accent
-  rect(tile,0,4,W,H,active and "159B6B" or shade,16)
-  rect(tile,0,0,W,H,known and ink or shade,16)
-  rect(tile,3,3,W-6,H-6,white,13)
-  rect(tile,6,6,W-12,H-12,known and tint or paper,10)
+  rect(tile,0,0,W,H,active and "2BBD9F" or "BDCEE2",12)
+  local face=rect(tile,2,2,W-4,H-4,white,11)
+  skin.fade(face,"FFFFFF",known and "D6F1F0" or "CEDCEF",68)
+  rect(tile,12,9,22,3,active and "2BBD9F" or "ADC4DD",1)
+  rect(tile,10,H-37,W-20,1,shade)
   local cx=W/2
-  if known then
-   dot(tile,cx-d*.46,8,d*.92,white).BackgroundTransparency=.49
-   star(tile,19,22,white)
-   star(tile,W-20,H-53,white)
-  end
-  rect(tile,cx-d*.32,d-4,d*.64,7,ink,4,0,.8)
   picture(tile,item,known,cx-d/2,4,d,nil,petStyle)
   if active then
-   dot(tile,W-35,4,32,ink);dot(tile,W-32,7,26,"14CA72")
+   rect(tile,W-33,6,28,28,"3E6E61",4)
    rect(tile,W-29,20,10,4,white,2,44);rect(tile,W-24,17,16,4,white,2,-49)
   end
-  rect(tile,5,H-35,W-10,30,white,9)
+
   local labelWidth=W-75
   local name=text(tile,known and item[2] or "???",9,H-35,labelWidth,30,15,known and ink or "627697")
   name.TextScaled=true
   obj("UITextSizeConstraint",name,{MinTextSize=9,MaxTextSize=16})
   if not known then
-   rect(tile,W-67,H-33,58,26,"637998",8)
+   rect(tile,W-67,H-33,58,26,"506481",9)
    text(tile,"미보유",W-67,H-33,58,26,13,white)
   end
   if known then
    if isPet then
     local badge=active and "해제" or worn and "변경" or #equipped==3 and "가득 참" or "장착"
-    rect(tile,W-67,H-33,58,26,active and "10AD67" or worn and "8659DF" or #equipped==3 and "6583AD" or "097BD4",8)
+    rect(tile,W-67,H-33,58,26,active and "3E6E61" or worn and "78573E" or #equipped==3 and "566568" or "915332",4)
     text(tile,badge,W-67,H-33,58,26,13,white)
     local total,best=petLab.summary(item[1])
     local chip=math.min(W-46,104)
-    rect(tile,6,6,chip,24,"653DBC",8)
+    rect(tile,6,6,chip,24,"374648",4)
     local caption=text(tile,petLab.names[best].." · 합성 ×"..total,9,6,chip-6,24,13,white)
     caption.TextScaled=true
     obj("UITextSizeConstraint",caption,{MaxTextSize=13})
@@ -1076,7 +1176,7 @@ do
     local d=size*(.35+.65*lift)*(1-.76*u)
     img.Visible=true img.Position=off(pt.X,pt.Y) img.Size=off(d,d)
     img.Rotation=f.turn*math.sin(t*7)*(1-u)
-    img.ImageTransparency=math.clamp((u-.83)/.17,0,1)
+    if img:IsA("ImageLabel") then img.ImageTransparency=math.clamp((u-.83)/.17,0,1) end
    end
   end
   local p=math.min((clock-lastHit)/.29,1)
@@ -1104,6 +1204,7 @@ do
   for i,item in batch.items do
    local ore=catalog.byKey[item.key] or catalog.goodsByKey[item.key]
    if not ore then continue end
+   if layer and not layer.Parent then stop() end
    if not layer then
     layer=rect(ui,0,0,1,1)
     layer.Name="BagOreFlight" layer.ZIndex=86 layer.Size=UDim2.fromScale(1,1)
@@ -1395,57 +1496,96 @@ local function workshopPanel()
  front.animate=nil front.notice=nil
 end
 
+local function display3D(parent,name,x,y,w,h,eye,focus,fov)
+ local view=obj("ViewportFrame",parent,{Name=name,Size=off(w,h),Position=off(x,y),
+  BackgroundTransparency=1,Ambient=color("B8BFCA"),LightColor=color("FFF1DC"),
+  LightDirection=Vector3.new(.55,-1,-.65)})
+ view.CurrentCamera=obj("Camera",view,{FieldOfView=fov,CFrame=CFrame.lookAt(eye,focus)})
+ return view
+end
+local function robuxSymbol(parent,x,y,d)
+ return obj("ImageLabel",parent,{Name="RobuxSymbol",BackgroundTransparency=1,
+  Position=off(x,y),Size=off(d,d),ScaleType=Enum.ScaleType.Fit,
+  Image="rbxasset://textures/ui/common/robux_color@3x.png"})
+end
+function trim.robux(parent)
+ local bg=rect(parent,18,76,450,139,"223445",6)
+ bg.Name="RobuxDisplay"
+ for side=0,1 do
+  for i,c in {"30465A","3C5261","516572","647983"} do
+   local w=16+28*i
+   local y=31+i*20+side*6
+   rect(bg,side==0 and 0 or 450-w,y,w,139-y,c,2)
+   rect(bg,side==0 and 0 or 450-w,y,w,1,"829094")
+  end
+  local x=side==0 and 82 or 288
+  rect(bg,x,68,80,2,"9D8452",1)
+  rect(bg,x+(side==0 and 76 or -2),65,8,8,"E3C385",1,45)
+ end
+ robuxSymbol(bg,164,8,122)
+end
+function trim.sample(cell,ore)
+ local lib=game.ReplicatedStorage:FindFirstChild("BagDisplayModels")
+ if not lib then return mineralIcon(cell,ore) end
+ local mesh=lib:FindFirstChild(ore.mesh or "")
+ local tint
+ if ore.terrain then
+  local depth,suffix=ore.key:match("^Grade(%d+)(%a*)$")
+  local kind=ore.key:match("^Terrain_(%a+)$") or (suffix~="" and suffix)
+  local index
+  for i,band in require(game.ReplicatedStorage.MineSimple14) do
+   if (not kind or band.kind==kind) and (not index or band.top<=(tonumber(depth) or 0)) then index=i end
+  end
+  local shapes={"Aragonite","Bismuth","Galena","Silver","Stibnite","Cassiterite","Sphalerite","Chromite","Ilmenite","Obsidian","Realgar","Crocoite","Platinum","Iron"}
+  local lava=ore.key=="Terrain_Lava" or ore.key:match("^Melt%d+$")
+  mesh=lib:FindFirstChild(lava and "Realgar" or shapes[index] or "Galena")
+  tint=lava and "FF7539" or "FFFFFF"
+ end
+ if not mesh then return mineralIcon(cell,ore) end
+ local V,A=Vector3.new,CFrame.Angles
+ local view=display3D(cell,"Resource3D",5,3,56,48,V(.59,.55,1).Unit*4,Vector3.zero,24)
+ local function rock(source,x,y,z,d,rotation,shade)
+  local part=source:Clone()
+  part.Size=part.Size/math.max(part.Size.X,part.Size.Y,part.Size.Z)*d
+  part.CFrame=CFrame.new(view.CurrentCamera.CFrame:VectorToWorldSpace(V(x,y,z)))*rotation
+  part.Color=color(shade)
+  part.Parent=view
+ end
+ if ore.terrain then
+  rock(mesh,0,.11,0,1.16,A(.12,-.31,.16),tint)
+  rock(mesh,-.47,-.35,.26,.56,A(.25,1.7,-.28),"DBCFC2")
+  rock(mesh,.41,-.38,.36,.65,A(-.42,-1.25,.36),"F2EBDE")
+ else
+  rock(mesh,0,0,0,1.33,CFrame.identity,"FFFFFF")
+ end
+ return view
+end
 local function brightPanel()
  local bag=modal=="가방" or modal=="주머니"
  local petsOpen=modal=="펫 효과"
  local shop=modal=="상점"
-
- local colors=bag and packs[tier] or petsOpen and {"펫 효과","9659F2","6A37BC","F1E9FF","CEB2FF"}
-
-  or shop and {"Robux 상점","A650FF","51279C","FFF1CA","FFD248"}
-  or {"로비 이동","1CD8BE","008E99","D8FFF9","78F6DB"}
- local title,top,deep,paper,trim=table.unpack(colors)
- local ink,white="18335C","FFFFFF"
- local W,H=486,330
+ local title=bag and (unlimited() and "무제한 가방" or packs[tier][1].."  Lv."..tier)
+  or petsOpen and "펫 효과" or shop and "로벅스 전용 상점" or "로비 이동"
+ local ink,white,top,deep,paper,trimColor="182D49","FFFFFF","147C79","29445F","EDF4FB","CBDCEB"
+ local W,H=486,bag and 444 or 330
  local z=math.min(1.17,(w-22)/W,(h-22)/H)
  local a=btn(canvas,"Dialog",math.floor((w-W*z)/2),math.floor((h-H*z)/2),W,H,function()end)
  a.ZIndex=6;obj("UIScale",a,{Scale=z})
- local function raised(p,x,y,bw,bh,fill,bottom)
-  rect(p,x,y+3,bw,bh,ink,13)
-  rect(p,x,y,bw,bh,ink,13)
-  rect(p,x+3,y+3,bw-6,bh-5,bottom,10)
-  rect(p,x+3,y+3,bw-6,bh-10,fill,10)
-  rect(p,x+10,y+5,bw-20,3,white,2,0,.49)
+ local heading=trim.sheet(a,W,H,title,false)
+ if bag then
+  heading.Name="BagHeading"
+  heading.Size=off(258,46)
+  pouch(group(a,16,12,.6),tier)
+ elseif shop then
+  robuxSymbol(a,14,9,44)
+ else
+  emblem(group(a,16,12,.6),petsOpen and "펫" or "로비")
  end
  local function action(id,x,y,bw,fn,primary)
   local b=btn(a,id,x,y,bw,46,fn)
-  raised(b,0,0,bw,45,primary and "FFDA49" or white,primary and "F1941A" or "ADCDE2")
-  text(b,id,0,0,bw,42,18,ink)
+  skin.key(rect(b,0,0,bw,46,primary and "70E1C6" or "DCE8F2",11),primary and "45CAB3" or "94B4D3")
+  text(b,id,0,0,bw,46,17,ink)
  end
- local function lettering(s,x,y,bw,bh,size,fg,bg)
-  for _,v in ipairs({{2,1},{-2,1},{0,-2},{0,3}}) do text(a,s,x+v[1],y+v[2],bw,bh,size,bg) end
-  text(a,s,x,y,bw,bh,size,fg)
- end
- rect(a,0,4,W,H-4,ink,26)
- rect(a,0,0,W,H-5,ink,26)
- rect(a,4,4,W-8,H-14,deep,22)
- rect(a,5,5,W-10,H-21,top,21)
- rect(a,18,7,W-36,5,white,3,0,.53)
- rect(a,11,68,W-22,241,ink,17)
- rect(a,14,71,W-28,235,paper,14)
- dot(a,16,13,50,ink);dot(a,19,16,44,deep)
- if bag then pouch(group(a,20,16,.67),tier)
- else emblem(group(a,20,16,.67),petsOpen and "펫" or shop and "상점" or "로비") end
- if bag then
-  local heading=text(a,unlimited() and "무제한 가방" or (title.."  Lv."..tier),80,11,full and 245 or 315,48,24,white)
-  heading.Name="BagHeading"
-  obj("UIStroke",heading,{ApplyStrokeMode=Enum.ApplyStrokeMode.Contextual,Color=color(ink),Thickness=1.65,LineJoinMode=Enum.LineJoinMode.Round})
- else
-  lettering(title,100,13,286,46,26,white,ink)
- end
- local close=btn(a,"Close",426,14,45,45,function()show(nil)end)
- raised(close,0,0,45,43,"FF5968","C12651")
- for _,r in ipairs({45,-45}) do rect(close,10,18,25,6,white,3,r) end
  if bag then
   local cap=capacity()
   local full=usedSlots>=cap
@@ -1453,27 +1593,30 @@ local function brightPanel()
   for _,ore in catalog.goods do
    if (ores[ore.key] or 0)>0 then table.insert(items,ore) end
   end
-  local slots=math.min(math.max(cap,#items),math.max(12,math.ceil(#items/6)*6))
+  -- Stack tiles represent ore types. Capacity counts individual pieces.
+  local slots=math.max(36,math.ceil(#items/6)*6)
   local rows=math.ceil(slots/6)
-  local grid=obj("ScrollingFrame",a,{Name="BagOres",Position=off(25,80),Size=off(438,111),
+  local grid=obj("ScrollingFrame",a,{Name="BagOres",Position=off(25,80),Size=off(438,225),
    CanvasSize=off(0,rows*57-3),BackgroundTransparency=1,BorderSizePixel=0,
    Active=true,ScrollingEnabled=true,ClipsDescendants=true,ElasticBehavior=Enum.ElasticBehavior.Never,
-   ScrollBarThickness=7,ScrollBarImageColor3=color(deep),ScrollingDirection=Enum.ScrollingDirection.Y})
+   ScrollBarThickness=9,ScrollBarImageColor3=color(top),ScrollingDirection=Enum.ScrollingDirection.Y})
   local current
   for slot=1,slots do
    local ore=items[slot]
    local x,y=(slot-1)%6*71,math.floor((slot-1)/6)*57
-   local cell=rect(grid,x,y,68,54,ore and deep or trim,8)
+   local cell=rect(grid,x,y,68,54,ore and "599BAC" or trimColor,9)
    cell.Name=ore and ore.key.."Slot" or "EmptySlot"..slot
-   rect(cell,2,2,64,49,ore and white or paper,6)
+   skin.fade(rect(cell,1,1,66,52,ore and white or "E2EBF6",8),"FFFFFF","C9DAEC")
    if ore then
-    mineralIcon(cell,ore)
-    local wide=ores[ore.key]>=10
-    local q=(unlimited() or ores[ore.key]>=100) and 62 or (wide and 33 or 26)
-    rect(cell,65-q,3,q,18,ink,6)
-    local qty=text(cell,"X"..ores[ore.key],65-q,3,q,18,12,white)
+    trim.sample(cell,ore)
+    local count="X"..ores[ore.key]
+    local q=math.clamp(6+#count*7,21,62)
+    local badge=rect(cell,66-q,2,q,15,ink,3)
+    badge.Name="CountBadge"
+    local qty=text(badge,count,1,0,q-2,15,11,white)
     qty.Name="Quantity"
-    qty.TextScaled=unlimited() or ores[ore.key]>=100
+    qty.TextScaled=true
+    obj("UITextSizeConstraint",qty,{MaxTextSize=11,MinTextSize=7})
     local tag=rect(cell,1,32,66,20,ink,5)
     local l=text(tag,ore.label,2,0,62,20,12,white)
     l.TextScaled=true
@@ -1496,77 +1639,78 @@ local function brightPanel()
     end)
    end
   end
-  local offset=bagOffset
+  local offset=math.clamp(bagOffset,0,math.max(0,rows*57-228))
   task.defer(function()
    if not grid.Parent then return end
    grid.CanvasPosition=Vector2.new(0,offset)
    grid:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
     if grid.Parent then bagOffset=grid.CanvasPosition.Y end
+    if current then current.Visible=false current=nil end
    end)
   end)
   local price=not unlimited() and workshop.bagPrices[tier]
   local hint=if price then "도구 상점에서 "..workshop.capacity(tier+1,me).."칸으로 확장  ·  "..cash.format(price).." 코인"
       else "지형은 감정사 앞 민트색 원에 올라가면 판매돼요."
   local effects=workshop.effects(me)
-  text(a,hint,24,241,438,25,14,price and cash.less(coins,price) and "BC142A" or ink)
+  text(a,hint,24,355,438,25,14,price and cash.less(coins,price) and "BC142A" or ink).Name="BagUpgradeHint"
   local function drawEffects()
    local panel=a:FindFirstChild("PlotEffects")
    if panel then panel:Destroy() end
+   grid.ScrollingEnabled=not ui:GetAttribute("EffectsOpen")
    if not ui:GetAttribute("EffectsOpen") then return end
-   panel=rect(a,20,76,446,190,paper,10)
+   panel=rect(a,20,190,446,190,paper,10)
    panel.Name="PlotEffects"
    for i,r in ipairs(workshop.relics) do
     local active=bit32.btest(effects.mask,2^(i-1))
     local x,y=5+((i-1)%2)*220,4+math.floor((i-1)/2)*37
-    rect(panel,x,y,216,34,active and white or trim,7)
-    text(panel,active and r[3] or (r[2].."스터드  ·  미회수"),x+2,y,212,16,12,ink)
-    text(panel,r[4],x+2,y+15,212,18,13,active and "06765D" or "536080")
+    rect(panel,x,y,216,34,active and white or trimColor,7)
+    text(panel,active and r[3] or (r[2].."스터드  ·  미회수"),x+2,y,326,16,12,ink)
+    text(panel,r[4],x+2,y+15,326,18,13,active and "06765D" or "536080")
    end
    for _,child in panel:GetDescendants() do if child:IsA("GuiObject") then child.ZIndex+=10 end end
    panel.ZIndex+=10
    panel.Active=true
   end
-  local toggle=btn(a,"RelicEffects",28,269,246,31,function()
+  local toggle=btn(a,"RelicEffects",28,383,246,31,function()
    ui:SetAttribute("EffectsOpen",not ui:GetAttribute("EffectsOpen"))
    drawEffects()
   end)
   drawEffects()
-  rect(toggle,0,0,246,31,deep,9)
-  text(toggle,"부지 유물 효과   "..effects.count.." / 10   ·   보기 / 닫기",0,0,246,31,14,white)
-  local open=btn(a,"OpenAncientRelics",282,269,175,31,function()show("유물")end)
-  rect(open,0,0,175,31,"243752",9)
-  text(open,"고대 유물 도감",0,0,175,31,15,"FFE5A6")
-  rect(a,28,198,429,42,white,12)
-  local amountLabel=text(a,usedSlots.." / "..limitText(),30,198,102,42,20,full and "D53048" or deep)
+  skin.tab(toggle,246,31,false)
+  text(toggle,"부지 유물 효과   "..effects.count.." / 10   ·   보기 / 닫기",0,0,246,28,14,ink)
+  local open=btn(a,"OpenAncientRelics",282,383,175,31,function()show("유물")end)
+  skin.tab(open,175,31,true)
+  text(open,"고대 유물 도감",0,0,175,28,15,"125E56")
+  rect(a,28,312,429,42,white,4)
+  local amountLabel=text(a,usedSlots.." / "..limitText(),30,312,102,42,20,full and "D53048" or deep)
   amountLabel.Name="Capacity"
-  amountLabel.TextScaled=unlimited() or cap>=100
-  rect(a,132,209,314,20,ink,9)
-  rect(a,135,212,308,14,paper,6)
+  amountLabel.TextScaled=true
+  obj("UITextSizeConstraint",amountLabel,{MaxTextSize=18,MinTextSize=9})
+  rect(a,132,323,314,20,trimColor,4)
+  rect(a,135,326,308,14,paper,2)
   local width=math.round(308*math.clamp(usedSlots/cap,0,1))
   if width>0 then
-   rect(a,135,212,width,14,full and "FF5265" or top,5).Name="CapacityFill"
-   if width>8 then rect(a,139,214,width-8,3,white,2,0,.55) end
+   rect(a,135,326,width,14,full and "FF5265" or top,2).Name="CapacityFill"
+
   end
-  for k=1,9 do rect(a,134+308*k/10,212,1,14,ink,0,0,.68) end
+  for k=1,9 do rect(a,134+308*k/10,326,1,14,ink,0,0,.68) end
   if full then
-      rect(a,333,20,84,32,"AA2845",11)
+      rect(a,333,20,84,32,"A54231",4)
    text(a,"가득 참",333,20,84,32,15,white)
   end
  elseif petsOpen then
   if #equipped==0 then
-   dot(a,199,85,88,"D4ADFF");dot(a,204,90,78,deep)
-   emblem(group(a,210,96,1),"펫")
-   star(a,180,129,top);star(a,304,110,top)
+   skin.hex(a,243,131,76,"B5AFE6","1C3147")
+   emblem(group(a,211,99,1),"펫")
    text(a,"장착한 펫이 없어요",23,177,440,34,22,ink)
    text(a,"펫 도감에서 최대 3마리까지 장착할 수 있어요",21,210,444,25,15,deep)
   else
    for j=1,3 do
     local item=equipped[j]
     local y=80+(j-1)*55
-    local tone=item and ({"FFC771","79E7FF","FFA3BB"})[item[5]] or trim
-    rect(a,28,y+3,430,50,"D6BEFF",12)
-    rect(a,28,y,430,50,white,12)
-    rect(a,32,y+3,49,44,tone,10)
+    local tone=item and "E3DDCF" or trimColor
+    rect(a,28,y,430,50,white,4)
+    rect(a,32,y+3,49,44,tone,4)
     if item then
      picture(a,item,true,32,y,49)
      text(a,item[2],83,y,109,50,17,ink)
@@ -1574,45 +1718,19 @@ local function brightPanel()
      text(a,effects(item),197,y+7,252,36,17,ink)
     else
      text(a,"+",32,y,49,48,24,deep)
-     text(a,"빈 슬롯",83,y,109,50,16,"7959B3")
+     text(a,"빈 슬롯",83,y,109,50,16,deep)
     end
    end
   end
   action(#equipped>0 and "장착 관리" or "펫 도감 열기",116,248,254,function()show(#equipped>0 and "펫 장착" or "펫")end,true)
  elseif shop then
-  rect(a,18,75,450,227,"EF9B2B",13)
-  rect(a,21,78,444,220,"6931BB",11)
-  rect(a,25,82,436,212,"472397",9)
-  for i=1,16 do
-   local t=i*math.pi/8
-   rect(a,236+math.cos(t)*53,147+math.sin(t)*48,14,58,i%2==0 and "AB5CFF" or "8949E1",6,i*22.5-90,.33)
-  end
-  for _,side in ipairs({-1,1}) do
-   for i=0,2 do
-    local length=70-i*13
-    rect(a,243+side*(59+length/2)-length/2,120+i*18,length,13,"D47B16",5,-14*side)
-    rect(a,243+side*(59+length/2)-length/2,116+i*18,length,12,"FFE372",5,-14*side)
-   end
-   for _,v in ipairs({{165,123},{144,173},{82,96},{186,208}}) do star(a,243+side*v[1],v[2],"FFE65A") end
-  end
-  dot(a,189,88,108,"391566");dot(a,192,91,102,"FFCD37");dot(a,197,96,92,"A04CFF")
-  emblem(group(a,201,99,1.32),"상점")
-  rect(a,127,195,232,46,"FFDA43",20)
-  text(a,"판매 준비 중",127,196,232,42,22,ink)
-  text(a,"전설 등급 이상의 도구가 들어올 예정이에요",33,252,420,32,16,white)
+  trim.robux(a)
+  text(a,"판매 준비 중",23,219,440,38,24,ink)
+  text(a,"로벅스로만 구매할 수 있는 상품이 입고될 예정입니다",23,258,440,32,16,deep)
  else
-  rect(a,22,79,442,104,"7BDAFF",13)
-  dot(a,363,89,40,"FFF27E")
-  for _,x in ipairs({69,311}) do
-   dot(a,x,112,30,white);dot(a,x+17,101,40,white);rect(a,x-7,124,84,18,white,9)
-  end
-  rect(a,22,157,442,26,"6DD796",10)
-  rect(a,22,157,442,7,"AEF17C",3)
-  rect(a,175,162,136,14,"25AD98",7)
-  emblem(group(a,196,81,1.47),"로비")
-  star(a,180,127,white);star(a,309,97,white)
-  text(a,"로비로 이동할까요?",22,184,442,38,22,ink)
-  text(a,"진행상황은 저장됩니다",22,219,442,22,16,"246457").Name="LobbySaveNotice"
+  trim.exhibit(a,false)
+  text(a,"로비로 이동할까요?",22,188,442,32,21,ink)
+  text(a,"진행 상황은 저장됩니다",22,218,442,22,15,deep).Name="LobbySaveNotice"
   action("취소",42,248,176,function()show(nil)end,false)
   action("이동하기",231,248,213,function()
    remote:FireServer("lobby")
@@ -1633,59 +1751,72 @@ local function popup()
  if modal=="펫 뽑기" or modal=="펫 합성" then petLab.draw(modal,canvas,w,h,show,draw,btn,rect,text,obj,picture,pets,petStyles) return end
  if modal=="유물" or modal=="펫" or modal=="펫 장착" then book();return end
  if modal~="진행도" and modal~="깊이" then brightPanel();return end
- local zoom=math.min(1.12,(w-18)/426,(h-18)/264)
- local a=btn(canvas,"Dialog",math.floor((w-426*zoom)/2),math.floor((h-264*zoom)/2),426,264,function()end)
+ local W,H=portrait and 390 or 640,portrait and 514 or 422
+ local zoom=math.min(1.18,(w-18)/W,(h-18)/H)
+ local a=btn(canvas,"Dialog",(w-W*zoom)/2,(h-H*zoom)/2,W,H,function()end)
  a.ZIndex=6
  obj("UIScale",a,{Scale=zoom})
- card(a,0,0,426,261,EDGE)
- rect(a,3,3,420,51,"304752",6)
- rect(a,3,51,420,4,DARK)
- local accent=modal=="펫 효과" and "C7A2FF" or (modal=="진행도" or modal=="깊이") and CYAN or GOLD
- rect(a,174,51,78,3,accent,2)
- local names={["상점"]="Robux 상점",["유물"]="고대 유물 도감",["진행도"]="굴착 진행도",["깊이"]="굴착 진행도",["로비"]="로비 이동"}
- local title=text(a,names[modal] or modal,61,7,302,40,20)
- title.TextXAlignment=Enum.TextXAlignment.Center
- local close=btn(a,"Close",371,5,44,44,function()show(nil)end)
- for _,r in ipairs({45,-45}) do rect(close,12,20,20,4,WHITE,2,r) end
-
- do
-  local percent=math.clamp(currentDepth/total,0,1)
-  local globe=rect(a,23,82,154,154)
-  dot(globe,0,0,154,DARK)
-  dot(globe,3,3,148,"BF8F49")
-  dot(globe,6,6,142,DARK)
-  local outer=0
-  for i,layer in ipairs(zones) do
-   local radius=62*(1-outer/total)
-   dot(globe,77-radius,77-radius,radius*2,layer[3])
-   outer=layer[1]
-  end
-  for i=0,11 do
-   local r=i*math.pi/6
-   rect(globe,76+67*math.sin(r),74-67*math.cos(r),2,6,GOLD,1,30*i)
-  end
-  rect(globe,75,15,4,62,DARK,1)
-  local pin=rect(globe,70,8,14,14)
-  rect(pin,0,0,14,14,DARK,2,45);rect(pin,3,3,8,8,CYAN,1,45)
-  local locationTitle=text(a,"현재 깊이",184,75,219,26,15,"C2D5D9")
-  local depth=text(a,"",184,99,219,44,29)
-  rect(a,201,153,185,14,DARK,6)
-  local fill=rect(a,204,156,1,8,CYAN,4)
-  local ratio=text(a,"",184,169,219,25,15,CYAN)
-  local remain=text(a,"",184,194,219,23,14)
-  local recordLabel=text(a,"",174,221,239,23,14,"FFCF62")
-  recordLabel.Name="PlotRecord"
-  refreshCore=function(f)
-   pin.Position=off(70,8+62*currentDepth/total)
-   locationTitle.Text="현재 깊이  ·  "..zone(currentDepth)
-   depth.Text=scaleDepth.format(currentDepth).." km"
-   ratio.Text="현재 진행도  "..depthPercent(f)
-   recordLabel.Text="최대 굴착  "..scaleDepth.format(best).." km  ·  "..depthPercent(best/total)
-   fill.Visible=f>0;fill.Size=off(179*f,8)
-   remain.Text=currentDepth>=total and "지구 중심 도착" or "중심까지 "..scaleDepth.format(total-currentDepth).." km"
-  end
-  refreshCore(percent)
+ local bg=rect(a,0,0,W,H,"132438",20)
+ skin.edge(bg,"69D9CC",1.5,.18)
+ skin.fade(bg,"FFFFFF","939FC6",65)
+ skin.header(rect(a,0,0,W,60,"FFFFFF",17),"69D9CC")
+ local title=text(a,"굴착 진행도",23,6,192,48,25,WHITE)
+ title.TextXAlignment=Enum.TextXAlignment.Left
+ local close=btn(a,"Close",W-58,9,41,41,function()show(nil)end)
+ skin.key(rect(close,1,1,39,39,"EC526C",10),"FF9A9C")
+ for _,r in {45,-45} do rect(close,10,19,21,3,WHITE,1,r) end
+ local cx,cy=W/2,H/2+25
+ local dx,dy=portrait and 98 or 168,portrait and 105 or 76
+ local values={}
+ for i,row in {{"현재 깊이","7ED5FF"},{"현재 지층","F7BE79"},{"중심까지","AC9CF4"},{"최대 굴착","70E1C6"}} do
+  local x=cx+(i%2==1 and -dx or dx)
+  local y=cy+(i<3 and -dy or dy)
+  local c=row[2]
+  skin.link(a,cx,cy,x,y,c)
+  local node=skin.hex(a,x,y,132,c,"1C3147")
+  text(node,row[1],5,25,122,24,16,c)
+  local value=text(node,"",5,49,122,35,20,WHITE)
+  value.TextScaled=true
+  obj("UITextSizeConstraint",value,{MaxTextSize=21})
+  values[i]=value
+  for j=-1,1 do rect(node,63+12*j,95,6,6,c,1,45,j==0 and 0 or .58) end
  end
+ skin.hex(a,cx,cy,111,"E9BE70","14293E")
+ local globe=group(a,cx-49,cy-49,98/154)
+ dot(globe,0,0,154,DARK)
+ dot(globe,3,3,148,"BF8F49")
+ dot(globe,6,6,142,DARK)
+ local outer=0
+ for _,layer in ipairs(zones) do
+  local radius=62*(1-outer/total)
+  dot(globe,77-radius,77-radius,radius*2,layer[3])
+  outer=layer[1]
+ end
+ for i=0,11 do
+  local r=i*math.pi/6
+  rect(globe,76+67*math.sin(r),74-67*math.cos(r),2,6,GOLD,1,30*i)
+ end
+ rect(globe,75,15,4,62,DARK,1)
+ local pin=rect(globe,70,8,14,14)
+ rect(pin,0,0,14,14,DARK,2,45);rect(pin,3,3,8,8,CYAN,1,45)
+ text(a,"현재 진행도",12,68,105,22,15,"C0D6E9")
+ rect(a,120,75,W-219,9,"354B60",4)
+ local fill=rect(a,120,75,1,9,"FFFFFF",4)
+ skin.fade(fill,"29ACAD","83F3CD",0)
+ local ratio=text(a,"",W-97,65,80,27,17,"76F2D4")
+ local record=text(a,"",14,H-35,W-28,26,15,"F0CE8A")
+ record.Name="PlotRecord"
+ refreshCore=function(f)
+  pin.Position=off(70,8+62*currentDepth/total)
+  values[1].Text=scaleDepth.format(currentDepth).." km"
+  values[2].Text=zone(currentDepth)
+  values[3].Text=currentDepth>=total and "도착" or scaleDepth.format(total-currentDepth).." km"
+  values[4].Text=scaleDepth.format(best).." km"
+  ratio.Text=depthPercent(f)
+  record.Text="최대 굴착  ·  "..depthPercent(best/total)
+  fill.Visible=f>0;fill.Size=off((W-219)*math.clamp(f,0,1),9)
+ end
+ refreshCore(math.clamp(currentDepth/total,0,1))
 end
 
 local function distance()
@@ -1762,18 +1893,38 @@ draw=function()
  canvas=rect(ui,0,0,w,h)
  canvas.Name="FirstPlay"
  obj("UIScale",canvas,{Scale=scale})
- 
+
  refreshBalances()
  if modal=="로비" then
   flag=nil;popup();return
  end
- 
+
  if modal=="도구 상점" and workshopTab==5 then flag=nil popup() return end
  sides();vitals();depthGauge();hotbar()
  prev=nil;update()
  if modal then popup() end
 end
 local starterGui=game:GetService("StarterGui")
+function front.queueShower(value,position,age)
+  local entry={amount=value}
+  front.pendingSales[entry]=true
+  refreshBalances()
+  local listener
+  local function release(origin)
+   if not front.pendingSales[entry] then return end
+   listener:Disconnect()
+   local start=front.visibleCoins()
+   front.pendingSales[entry]=nil
+   local finish=front.visibleCoins()
+   refreshBalances()
+   front.module.payout(walletRow,imageIds.Coin,value,start,finish,origin)
+  end
+  listener=script.Parent:GetAttributeChangedSignal("LocalCoinShower"):Connect(function()
+   if os.clock()-entry.began>=3.75 then release(script.Parent:GetAttribute("ShowerOrigin") or position) end
+  end)
+  entry.began=os.clock()
+  task.delay(math.max(.1,4.25-age),release,position)
+end
 local function sync()
  -- The plot picker has no hotbar. Mining uses the custom inventory.
  if starterGui:GetCoreGuiEnabled(Enum.CoreGuiType.Backpack) then
@@ -1784,10 +1935,49 @@ local function sync()
 end
 
 petLab.bind(show,draw,function()return modal end)
+-- Rig payouts update the wallet and the separate rig inventory, not the bag or pet models.
+local function sameData(a,b)
+ if a==b then return true end
+ if type(a)~="table" or type(b)~="table" then return false end
+ for k,v in a do if not sameData(v,b[k]) then return false end end
+ for k in b do if a[k]==nil then return false end end
+ return true
+end
+local passiveFields={
+ RigStock=true,RigRemainder=true,RigStockRotation=true,RigRotation=true,
+ Coins=true,Gems=true,RunCoins=true,LifetimeCoins=true,BestDepth=true,
+ LampSeconds=true,MinePlaySeconds=true,Surface=true,TerrainRemainder=true
+}
+local function keepHUD(old,new)
+ if not hydrated or not ui.Enabled or not canvas or canvas.Parent~=ui then return false end
+ if modal and modal~="가방" and modal~="주머니" and modal~="펫 효과" and modal~="펫" and modal~="펫 장착" then
+  -- Shop buttons and price previews depend on the balance.
+  if not sameData(old.Coins,new.Coins) or not sameData(old.Gems,new.Gems) then return false end
+ end
+ for k,v in new do
+  if not passiveFields[k] and not sameData(old[k],v) then return false end
+ end
+ for k in old do
+  if not passiveFields[k] and new[k]==nil then return false end
+ end
+ return true
+end
 local function hydrate()
  local raw=me:GetAttribute("HUD16State")
  if not raw then return end
  local d=game.HttpService:JSONDecode(raw)
+ if keepHUD(petLab.data,d) then
+  petLab.data=d
+  coins,gems=d.Coins,d.Gems
+  refreshBalances()
+  if modal=="가방" or modal=="주머니" then
+   local dialog=canvas:FindFirstChild("Dialog")
+   local hint=dialog and dialog:FindFirstChild("BagUpgradeHint")
+   local price=not unlimited() and workshop.bagPrices[tier]
+   if hint and price then hint.TextColor3=color(cash.less(coins,price) and "BC142A" or "182D49") end
+  end
+  return
+ end
  if petLab.data.PetOwner~=d.PetOwner and (modal=="펫 뽑기" or modal=="펫 합성") then modal=nil ui:SetAttribute("Modal",nil) end
  if petLab.data.RigOwner~=d.RigOwner or myRigLevel~=(d.RigLevel or 1) then confirmRig=nil end
  -- GuestBagSwitchV1
@@ -1796,7 +1986,16 @@ local function hydrate()
  equipment=d.Tools
  myRigLevel=d.RigLevel or 1
  local before=ores
- coins=d.Coins gems=d.Gems tier=d.Bag ores=d.Ores owned=d.Pets
+ coins=d.Coins
+ local receipt=d.ShowerReceipt
+ if receipt and receipt.at~=front.lastShower then
+  front.lastShower=receipt.at
+  local age=math.max(0,workspace:GetServerTimeNow()-receipt.at)
+  if age<4 then
+   front.queueShower(receipt.amount,me.Character and me.Character:GetPivot().Position,age)
+  end
+ end
+ gems=d.Gems tier=d.Bag ores=d.Ores owned=d.Pets
  usedSlots=0
  for _,n in ores do usedSlots+=n end
  petStyles=d.PetStyles or {}
@@ -1810,7 +2009,7 @@ local function hydrate()
  if hydrated and ui.Enabled then
   for key,n in ores do
    local gained=n-(before[key] or 0)
-   if gained>0 and catalog.goodsByKey[key] then front.bagPickup(key,gained) end
+   if gained>0 then front.bagPickup(key,gained) end
   end
  end
  hydrated=true
@@ -1825,6 +2024,18 @@ game:GetService("RunService").Heartbeat:Connect(function()
  end
 end)
 remote.OnClientEvent:Connect(function(msg,value,position,oreKey)
+ if msg=="relicExposure" then
+  require(script:WaitForChild("RelicToast"))(value,position,nil,oreKey)
+  return
+ end
+ if msg=="rigRelicFound" then
+  require(script:WaitForChild("RelicToast"))(value,nil,position)
+  return
+ end
+ if msg=="relicRecovered" then
+  require(script:WaitForChild("RelicToast"))(value,position)
+  return
+ end
  if msg=="rigReceipt" then front.rigReceipt(value) return end
  if msg=="oresMined" then
   front.salePickup(value)
@@ -1855,14 +2066,25 @@ remote.OnClientEvent:Connect(function(msg,value,position,oreKey)
   return
  elseif msg=="terrainPaid" then
   showPickup("pad",nil,nil,value)
-  front.module.payout(walletRow,imageIds.Coin,value,nil,nil,position)
   return
 
  end
  local notice=text(ui,msg,0,0,1,1,16,WHITE)
- notice.BackgroundTransparency=.1 notice.BackgroundColor3=color(NAVY)
- notice.Position=UDim2.fromScale(.1,.3) notice.Size=UDim2.fromScale(.8,.09)
+ notice.AnchorPoint=Vector2.new(.5,.5)
+ notice.Position=UDim2.fromScale(.5,.20)
+ notice.Size=UDim2.new(.76,0,0,56)
+ notice.BackgroundColor3=color("11233C")
+ notice.BackgroundTransparency=.035
  notice.ZIndex=100 notice.TextWrapped=true
+ obj("UISizeConstraint",notice,{MaxSize=Vector2.new(490,65)})
+ obj("UICorner",notice,{CornerRadius=UDim.new(0,15)})
+ obj("UIPadding",notice,{PaddingLeft=UDim.new(0,18),PaddingRight=UDim.new(0,18)})
+ skin.edge(notice,"73E7D7",1.4,.16)
+ local tween=game:GetService("TweenService")
+ tween:Create(notice,TweenInfo.new(.19,Enum.EasingStyle.Quad),{Position=UDim2.fromScale(.5,.24)}):Play()
+ task.delay(2.7,function()
+  if notice.Parent then tween:Create(notice,TweenInfo.new(.22),{Position=UDim2.fromScale(.5,.19),TextTransparency=1}):Play() end
+ end)
  game.Debris:AddItem(notice,3)
 end)
 me:GetAttributeChangedSignal("BestDigDepth"):Connect(function() if ui.Enabled then update() end end)

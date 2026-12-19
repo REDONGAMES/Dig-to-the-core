@@ -879,28 +879,73 @@ local function award(m,e,index,player,fromDig,sell)
 end
 
 -- Recheck exposed ores after reconnects or freeing bag space, even without a new dig.
--- Only award a large artifact once its entire volume has been excavated.
-local function cleared(e)
+-- Cache projected surface samples on the actual relic collision mesh.
+local TARGET=70
+local function surface(e)
     local h=e.half
     if math.abs(math.sin(e.angle))>.5 then h=V(h.Z,h.Y,h.X) end
-    local region=Region3.new(e.pos-h,e.pos+h):ExpandToGrid(4)
-    local data=workspace.Terrain:ReadVoxelChannels(region,4,{"SolidOccupancy","LiquidOccupancy"})
-    for x,plane in data.SolidOccupancy do
-        for y,row in plane do
-            for z,n in row do
-                if n>0 or data.LiquidOccupancy[x][y][z]>0 then return false end
+    local region=Region3.new(e.pos-h-Vector3.one,e.pos+h+Vector3.one):ExpandToGrid(4)
+    local lo=region.CFrame.Position-region.Size*.5
+    local params=RaycastParams.new()
+    params.FilterType=Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances={e.model}
+    local cells,total={},0
+    local function sample(pos,weight)
+        local index=((pos-lo)/4):Floor()+Vector3.one
+        cells[index]=(cells[index] or 0)+weight
+        total+=weight
+    end
+    local axes={Vector3.xAxis,Vector3.yAxis,Vector3.zAxis}
+    for i,n in axes do
+        local u,v=axes[i%3+1],axes[(i+1)%3+1]
+        local a,b,c=h:Dot(u),h:Dot(v),h:Dot(n)
+        local nx=math.clamp(math.ceil(a/2),4,12)
+        local ny=math.clamp(math.ceil(b/2),4,12)
+        for x=1,nx do for y=1,ny do
+            local center=e.pos+u*(a*((2*x-1)/nx-1))+v*(b*((2*y-1)/ny-1))
+            for sign=-1,1,2 do
+                local offset=n*(sign*(c+1))
+                local hit=workspace:Raycast(center+offset,-2*offset,params)
+                if hit then sample(hit.Position+hit.Normal*.12,a*b/(nx*ny)) end
             end
+        end end
+    end
+    -- A non-queryable asset still has a measurable outer shell.
+    if total==0 then
+        for x=-2,2 do for y=-2,2 do for z=-2,2 do
+            if math.max(math.abs(x),math.abs(y),math.abs(z))==2 then sample(e.pos+h*V(x,y,z)*.5,1) end
+        end end end
+    end
+    return {region=region,lo=lo,cells=cells,total=total}
+end
+local function exposure(m,e)
+    e.surface=e.surface or surface(e)
+    local s=e.surface
+    local data=workspace.Terrain:ReadVoxelChannels(s.region,4,{"SolidOccupancy","LiquidOccupancy"})
+    local visible=0
+    for p,w in s.cells do
+        if -(s.lo.Y+4*p.Y-2)<=m.loaded then
+            local occupied=data.SolidOccupancy[p.X][p.Y][p.Z]+data.LiquidOccupancy[p.X][p.Y][p.Z]
+            visible+=w*math.clamp(1-occupied,0,1)
         end
     end
-    return true
+    local percent=math.clamp(math.floor(100*visible/s.total+1e-6),0,100)
+    e.exposed=percent
+    return percent
 end
 local function offer(m,e,index)
-    if not e.model or e.collected or e.offered then return end
-    if -e.pos.Y+e.half.Y>m.loaded or not cleared(e) then return end
+    if not e.model or e.collected then return end
+    local percent=exposure(m,e)
+    if e.offered then
+        e.recoveryPrompt.Enabled=percent>=TARGET
+        return
+    end
+    if percent<TARGET then return end
     e.offered=true
     local model=e.model
     local prompt=Instance.new("ProximityPrompt")
     prompt.Name="RecoverRelic"
+    e.recoveryPrompt=prompt
     prompt.ActionText=e.previouslyGranted and "전시용 회수" or "유물 회수"
     prompt.ObjectText=e.label
     prompt.HoldDuration=.35
@@ -917,7 +962,7 @@ local function offer(m,e,index)
         if not root or not hum or hum.Health<=0 then return end
         local p=root.Position
         if math.abs(p.X-m.x)>76 or math.abs(p.Z-m.z)>76 or (p-e.pos).Magnitude>235 then return end
-        if not cleared(e) then return end
+        if exposure(m,e)<TARGET then prompt.Enabled=false e.checked=nil return end
         award(m,e,index,player)
         if e.collected then
             exhibit(m,e.artifact,true)
@@ -937,18 +982,25 @@ local function offer(m,e,index)
     rim.Parent=model
 end
 
-local function scanRelics(m,depth)
+local function scanRelics(m,depth,player,origin)
     for i=math.max(0,math.floor((depth-235)/64)),math.floor((depth+235)/64) do
         local e=m.relics and m.relics[i]
-        if e and not e.offered and not e.collected and not e.checked and -e.pos.Y+e.half.Y<=m.loaded then
-            e.checked=true
-            offer(m,e,i)
+        if e and e.model and not e.collected and (origin-e.pos).Magnitude<=235 then
+            if not e.checked or e.checkedDepth~=m.loaded then
+                e.checked=true
+                e.checkedDepth=m.loaded
+                offer(m,e,i)
+            end
+            local rig=m.plot:FindFirstChild("VerticalExcavator1")
+            if (e.exposed or 0)>0 or (rig and rig:GetAttribute("BlockedRelic")==e.artifact) then
+                game.ReplicatedStorage.HUD16Action:FireClient(player,"relicExposure",e.artifact,e.exposed or 0,TARGET)
+            end
         end
     end
 end
 
 function M.pickupNearby(m,player,origin)
-    scanRelics(m,-origin.Y)
+    scanRelics(m,-origin.Y,player,origin)
     local depth=-origin.Y
     if depth<EARLY_DEPTH-10 then return end
     for i=math.max(0,math.floor((depth-10)/64)),math.floor((depth+10)/64) do

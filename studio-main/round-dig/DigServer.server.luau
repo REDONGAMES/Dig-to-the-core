@@ -1,3 +1,4 @@
+-- DTC ore auto sale and terrain 512 v1
 local hud=require(game.ServerScriptService:WaitForChild("HUDData"))
 local archive=require(script.Parent.MineArchive)
 local Players = game:GetService("Players")
@@ -85,7 +86,7 @@ local function bandSlot(layer,depth)
 end
 
 local geology=require(script:WaitForChild("Geology"))
-local LavaFlow=require(script:WaitForChild("LavaFlow"))
+-- Ordinary lava stays in its generated or saved cells until mined.
 local function inMoltenBand(d)
     return (d>=scale.LavaStart and d<scale.LavaEnd)
         or (d>=liquidTop-scale.BlendWidth and d<liquidBottom+scale.BlendWidth)
@@ -130,7 +131,6 @@ local function fillSection(m,top,height)
             local localX=x-1-(width-38)/2
             if m.archive and localX>=0 and localX<38 then
                 archive.apply(m.archive,depth,localX,row,solid[x][y],water[x][y])
-                if m.flow then m.flow:loadRow(localX,depth/4,water[x][y]) end
             end
         end
     end
@@ -216,7 +216,6 @@ for _,m in ipairs(all) do
         if p:GetAttribute("Occupant") ~= "" then return end
         m.owner,m.archive,m.ready=nil,nil,false
         m.turn=0
-        m.flow=nil
         m.wear=nil
         -- The next owner gets fresh ground. Rebuild deeper slices only on demand.
         for start = 0,m.loaded-1,1024 do
@@ -233,10 +232,9 @@ end
 task.spawn(function()
     while task.wait(.10) do
         for _,m in all do
-            if m.flow and m.ready and m.owner and hud.Mine(m.owner)==m.archive then
-                m.flow:step()
+            if m.wear and m.ready and m.owner and hud.Mine(m.owner)==m.archive then
                 local now=os.clock()
-                if m.wear and now>=(m.nextWearSweep or 0) then
+                if now>=(m.nextWearSweep or 0) then
                     m.nextWearSweep=now+.5
                     for point,hit in m.wear do
                         if now>=hit.expires then m.wear[point]=nil end
@@ -252,7 +250,6 @@ local function restoreMine(m,player,data)
     m.owner,m.archive,m.seed=player,data,data.seed
     m.turn=archive.bindPlot(data,m.plot)
     m.ready=false
-    m.flow=LavaFlow.new(m,archive,scale,terrain)
     m.wear={}
     data.damage={} -- Ignore unfinished strikes from older saves.
     deposits.reset(m)
@@ -283,7 +280,7 @@ rebirthRequest.OnServerEvent:Connect(function(pl,expected,confirmation)
         rebirthRequest:FireClient(pl,false,"내 부지에서 다시 시도해 주세요.")
         return
     end
-    local target=rules.surfaceCFrame(m.plot)
+    local target=rules.entranceCFrame(m.plot,ch)
     local data,reason=hud.Rebirth(pl,expected)
     if not data then rebirthRequest:FireClient(pl,false,reason) return end
     m.ready=false
@@ -357,7 +354,7 @@ local function protectLanding(player)
         local from=V(pos.X,-math.max(0,m.loaded-256),pos.Z)
         hit=workspace:Raycast(from,-Vector3.yAxis*260,solidRay)
         if not hit then
-            local surface=rules and rules.surfaceCFrame(m.plot)
+            local surface=rules and rules.entranceCFrame(m.plot,ch)
             if not surface then return end
             ch:PivotTo(surface)
             root.AssemblyLinearVelocity=Vector3.zero
@@ -483,7 +480,7 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
         local notice=game.ReplicatedStorage:FindFirstChild("HUD16Action")
         if not rigRegion and notice and player:GetAttribute("HUD16State") and now>=(bagNotice[player] or 0) then
             bagNotice[player]=now+3.2
-            notice:FireClient(player,"가방이 가득 찼어요. 광물 감정사에게 자원을 판매해 주세요.")
+            notice:FireClient(player,"가방이 가득 찼어요. 광물 감정사에게 지형을 판매해 주세요.")
         end
         return 0
     end
@@ -541,6 +538,8 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
                     local key=if liquid then (if -point.Y<scale.LavaEnd then "Terrain_Lava" else "Terrain_Liquid")
                         else resourceBySlot[cells.SolidMaterialIndex[x][y][z]]
                     if not key then cleared=false continue end
+                    -- Check each solid cell before wear, rim retries or inventory credit.
+                    if shovel and not liquid and key~="Terrain_Soil" then continue end
                     local radius=if liquid then spec.liquid or spec.rock elseif footprint then footprint
                         elseif key=="Terrain_Soil" then spec.soil else spec.rock
                     local offset=point-center
@@ -656,7 +655,6 @@ local function excavate(m, hit, player, spec, whole, rigRegion, level)
         for _,change in changes do
             local point=change[1]
             archive.write(m.archive,(point.X-m.cx+74)/4,(-point.Y-2)/4,(point.Z-m.cz+74)/4,change[2])
-            if m.flow then m.flow:cut(point,change[2]) end
         end
         if not rigRegion then commit() end
         m.archive.volume+=volume
@@ -861,7 +859,7 @@ control.Parent=prompt
             if (delta-V(0,y,0)).Magnitude>bitPrompt.MaxActivationDistance+5 then return end
         elseif (root.Position-mount.WorldPosition).Magnitude>prompt.MaxActivationDistance+1 then return end
         if blocked and not blocked.collected then
-            game.ReplicatedStorage.HUD16Action:FireClient(player,blocked.label.." 회수 후 시추를 재개할 수 있어요.")
+            game.ReplicatedStorage.HUD16Action:FireClient(player,"rigRelicFound",blocked.artifact,-blocked.pos.Y)
             return
         end
         blocked=nil
@@ -901,10 +899,9 @@ control.Parent=prompt
         if blocked then
             running=false
             show(d)
-            local message=string.format("시추 정지  ·  %s 발견!  (깊이 %d스터드)\n유물을 직접 회수한 뒤 시추를 재개하세요.",blocked.label,-blocked.pos.Y)
             for _,member in Players:GetPlayers() do
                 if hud.Host(member)==owner and member:GetAttribute("Site")==m.plot.Name then
-                    game.ReplicatedStorage.HUD16Action:FireClient(member,message)
+                    game.ReplicatedStorage.HUD16Action:FireClient(member,"rigRelicFound",blocked.artifact,-blocked.pos.Y)
                 end
             end
             return
@@ -979,13 +976,14 @@ remote.OnServerEvent:Connect(function(player,target,strikeId)
     end
     if not hit or hit.Instance~=terrain then return end
     if not player:GetAttribute("HUD16State") then return end
+    if tools.tools[id].row==1 and hit.Material and hit.Material~=Enum.Material.Water and hit.Material~=scale.Palette.Soil.material then return end
     local whole=id=="Master" and owner==player and hud.IsMineAdmin(player)
     timers[player]=math.max(due,now)+(if whole then .75 else period)
-    local volume,_,progress,wet,broken,cutKind=excavate(m,hit,player,tools.tools[id],whole,nil,level)
+    local volume,_,progress,wet,broken,cutKind,cutPoint=excavate(m,hit,player,tools.tools[id],whole,nil,level)
     if volume>0 or (progress and progress>0) then
         local tint=if hit.Material and hit.Material~=Enum.Material.Water then terrain:GetMaterialColor(hit.Material)
             elseif -hit.Position.Y<scale.LavaEnd then Color3.fromHex(scale.Palette.Lava.hex) else Color3.fromHex(scale.Palette.Liquid.hex)
-        remote:FireAllClients(ch,id,whole and .75 or period,hit.Position,hit.Normal,tint,progress,wet,broken,cutKind)
+        remote:FireAllClients(ch,id,whole and .75 or period,hit.Position,hit.Normal,tint,progress,wet,broken,cutKind,nil,cutPoint and -cutPoint.Y)
     end
 end)
 Players.PlayerRemoving:Connect(function(player) timers[player]=nil bagNotice[player]=nil end)

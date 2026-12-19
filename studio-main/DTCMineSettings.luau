@@ -85,26 +85,25 @@ function M.draw(canvas,w,h,show,btn,rect,text,dot,obj,group,emblem)
  a.ZIndex=6
  obj("UIScale",a,{Scale=z})
  local function raised(p,x,y,W,H,bg,edge,r)
-  rect(p,x,y+3,W,H,edge,r);rect(p,x,y,W,H,bg,r)
+  rect(p,x,y+3,W,H,edge,r);local face=rect(p,x,y,W,H,bg,r)
+  if W>40 then require(game.ReplicatedStorage.MineUITheme).fade(face,"FFFFFF","C6DAEB") end
  end
  local function label(p,s,x,y,W,H,size,c)
   local l=text(p,s,x,y,W,H,size,c);l.TextXAlignment=Enum.TextXAlignment.Left;return l
  end
- raised(a,0,0,480,356,ink,"0B2037",23)
- rect(a,4,4,472,348,"E8F6FF",19)
- local top=rect(a,4,4,472,64,sea,18)
- obj("UIGradient",top,{Color=ColorSequence.new(Color3.fromHex("16D8B8"),Color3.fromHex("0086B4"))})
- rect(a,4,57,472,11,"E8F6FF")
+ local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
+ skin.sheet(a,480,356,59,"EBB562")
  emblem(group(a,15,7,.72),"설정")
  label(a,"설정",71,5,175,49,26,white)
+ require(game.ReplicatedStorage.DTCLanguageMenu).button(a)
  local close=btn(a,"CloseSettings",426,10,40,38,function()show(nil)end)
  raised(close,1,0,37,34,"FF6868","A5384D",11)
  for _,r in {-45,45} do rect(close,9,15,21,5,white,3,r) end
  for n,s in {"소리","화면 표시","지층 연출"} do
   local b=btn(a,"Tab"..n,18+(n-1)*150,68,144,36,function() M.tab=n;show("설정") end)
   local active=n==M.tab
-  raised(b,0,0,144,33,active and ink or "D2E6F5",active and "081D38" or "B2CDE3",10)
-  text(b,s,0,0,144,33,17,active and white or ink)
+  skin.tab(b,144,36,active)
+  text(b,s,0,0,144,32,17,active and "125E56" or "365373")
  end
  local refresh={}
  local function toggle(parent,k,x,y)
@@ -127,6 +126,7 @@ function M.draw(canvas,w,h,show,btn,rect,text,dot,obj,group,emblem)
   for n,item in {{"Music","배경음악","197CE6"},{"Effects","효과음","8050D7"},{"Ambient","환경음","009C91"}} do
    local k,title,c=table.unpack(item)
    local row=rect(a,18,115+(n-1)*46,444,42,white,10)
+   skin.edge(row,"CAD5DE",1)
    rect(row,10,10,5,22,c,3)
    label(row,title,24,0,102,42,17,ink)
    local number=text(row,"",373,0,67,42,16,ink)
@@ -158,7 +158,7 @@ function M.draw(canvas,w,h,show,btn,rect,text,dot,obj,group,emblem)
   for i,row in {{"LayerShake","진입 연출 흔들림","지층 이름과 장식에 짧은 진동을 더해요."},{"LayerLight","화면 가장자리 빛","지층 색이 화면 양쪽으로 번져요."}} do
    local y=115+(i-1)*87
    local card=rect(a,18,y,444,79,white,12)
-   obj("UIStroke",card,{Color=Color3.fromHex("CAD5DE"),Thickness=1})
+   skin.edge(card,"CAD5DE",1)
    rect(card,12,14,5,51,i==1 and "D67B29" or "009C91",3)
    label(card,row[2],29,7,309,32,18,ink)
    label(card,row[3],29,39,326,26,14,"466381")

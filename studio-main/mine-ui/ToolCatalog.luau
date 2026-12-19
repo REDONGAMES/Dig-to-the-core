@@ -245,9 +245,11 @@ function shop.saleValue(total,pl,rig)
  local scaled=digits(cash.times(total,percent))
  return cash.add(total,pack(scaled:sub(1,-3)))
 end
+shop.coolerRates=table.freeze({35,60,80,90,96})
 function shop.movePercent(tier)
  local rank=math.clamp(tier or 0,0,#shop.movePrices)
- return math.min(rank,5)*5+math.max(rank-5,0)*2
+ -- Keep early movement precise, then give each late upgrade a larger gain.
+ return math.min(rank,5)*5 + math.clamp(rank-5,0,5)*10 + math.max(rank-10,0)*15
 end
 function shop.rangePercent(tier)
  local rank=math.clamp(tier or 0,0,#shop.rangePrices)
@@ -345,11 +347,10 @@ function shop.hits(item,key,depth,level)
  local minimum=if row==1 and key~="Terrain_Liquid" and key~="Terrain_Lava" then 2 else 1
  return math.max(minimum,math.ceil(hits/boost(level)-1e-9))
 end
--- A shovel swing has one footprint. The material of each affected
--- voxel determines its own resistance, never eligibility for the swing.
+-- Only soil contributes a solid shovel footprint.
 function shop.shovelRadius(item,material,soil)
- if item.row~=1 or not material or material==Enum.Material.Water then return nil end
- return if material==soil then item.soil else item.rock
+ if item.row==1 and material==soil then return item.soil end
+ return nil
 end
 -- Trim the long corners of starter triangles. A voxel centre can be
 -- sqrt(12) studs from the aim point, even in the nearest cell.
@@ -380,6 +381,39 @@ for id,item in shop.tools do
   if price then fees[id][level]=cash.purchasePrice(price) end
  end
  item.cost=cash.purchasePrice(item.cost)
+end
+-- DTC equipment purchase prices v1
+-- Final shop prices. The existing upgrade fees are computed before these apply.
+local equipmentPrices={
+ LargeSpade=300,
+ PowerSpade=1500,
+ Pick=2250,
+ Pulse=48000,
+ Steel=90000,
+ DiamondPick=210000,
+ Piston=700000,
+ Drill=2500000,
+ Truss=26000000,
+ Coil=72000000,
+ TurboDrill=300000000,
+ Griffin=820000000,
+ CoreDrill=22000000000,
+ Prism=26000000000,
+ TriCone=220000000000,
+ Caldera=700000000000,
+ Flywheel=2200000000000,
+ Manta="105000000000000",
+ Furnace="210000000000000",
+ Sol="740000000000000",
+ Rift="2200000000000000",
+ Scarab="4200000000000000",
+ Eclipse="54000000000000000",
+ Glacier="150000000000000000",
+ Inferno="580000000000000000",
+ Gravity="2400000000000000000",
+}
+for id,cost in equipmentPrices do
+ shop.tools[id].cost=cost
 end
 function shop.toolFee(id,level)
  if fees[id] then return fees[id][level] end

@@ -104,6 +104,7 @@ local function depart(p,ticket,data)
    if p:GetAttribute("GiftReady") then
     personal.AurumGift1={uid=p.UserId,days=p:GetAttribute("GiftDays"),club=p:GetAttribute("GiftClub")==true}
    end
+   personal.DTCLang=p:GetAttribute("DTCTransferLanguage")
    options:SetTeleportData(personal)
   -- Roblox restricts group teleports to one experience. Rendezvous in the mine.
   tp:TeleportAsync(target,{p},options)
@@ -159,7 +160,8 @@ act.OnServerEvent:Connect(function(p,op,a,b,pin)
  elseif op=='Leave' then
   if r then leave(p) sync() end
  elseif op=='Enter' then
-  if a~='Quick' and a~='Party' and a~='Browse' then return end
+  if a=='Browse' then toast(p,'아직 준비중입니다') return end
+  if a~='Quick' and a~='Party' then return end
   if a=='Party' and (not r or r.leader~=p) then toast(p,'파티장만 출발할 수 있어요');return end
   if r and a~='Party' then toast(p,'파티 입장 터널을 이용해 주세요');return end
   local party=r and table.clone(r.members) or {p}

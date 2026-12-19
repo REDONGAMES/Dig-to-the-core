@@ -166,14 +166,7 @@ local function hero(n,rank,nextRank,known)
 end
 local cinema=require(game.ReplicatedStorage:WaitForChild("RebirthCinema"))
 local function heading(title,showRanks)
- txt(panel,title,24,10,showRanks and W-339 or W-100,44,25,white,L)
- if showRanks then
-  key(panel,"WatchRebirth","연출 미리보기",W-309,14,120,36,"213D50",mint,function()
-   if mode~="home" or root:FindFirstChild("RebirthCinema") then return end
-   local count=p:GetAttribute(LOBBY and "Rebirth" or "RebirthCount") or preview
-   cinema(math.min(R.limit,count+1),nil,true)
-  end)
- end
+ txt(panel,title,24,10,showRanks and W-214 or W-100,44,25,white,L)
  if showRanks then key(panel,"Ranks","등급표  ›",W-178,14,103,36,"243752",gold,function()page("tiers")end) end
  if mode~="pending" then
   local x=key(panel,"Close","",W-57,14,37,36,"582E42","FFABB1",close)

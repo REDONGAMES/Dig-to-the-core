@@ -162,8 +162,9 @@ local function play(d,remote,preview)
  local skip=button(root,"건너뛰기  »",0,0,124,42,"172339",white,function() preview=12 end)
  skip.Position=UDim2.new(1,-150,1,-64)
  local start=time()
- if run:IsStudio() and not preview then
-  score=new("Sound",gui,{Name="CoreFinaleScore",SoundId="rbxasset://sounds/DTCFlow/CoreFinale.ogg"})
+ local finaleId=script:GetAttribute("FinaleAudioId")
+ if (run:IsStudio() or finaleId) and not preview then
+  score=new("Sound",gui,{Name="CoreFinaleScore",SoundId=finaleId or "rbxasset://sounds/DTCFlow/CoreFinale.ogg"})
   local function adjust()
    if score then score.Volume=.84*math.clamp(audio:GetAttribute("MineGainMusic") or 1,0,1) end
   end
@@ -187,10 +188,10 @@ local function play(d,remote,preview)
    task.delay(delay,function()
     if closed or preview then return end
     local s=game.SoundService:FindFirstChild("DTC_Stone_ASMR_0"..i,true)
-    if s and s:IsA("Sound") then
-     local hit=s:Clone()
-     hit.PlaybackSpeed=.95-i*.09 hit.Parent=gui hit:Play()
-    end
+    local hit=s and s:IsA("Sound") and s.IsLoaded and s:Clone() or Instance.new("Sound")
+    if hit.SoundId=="" then hit.SoundId=i==1 and "rbxasset://sounds/bass.mp3" or "rbxasset://sounds/electronicpingshort.wav" end
+    hit.Volume=(i==1 and .27 or .095)*(audio:GetAttribute("MineGainEffects") or 1)
+    hit.PlaybackSpeed=.95-i*.09 hit.Parent=gui hit:Play()
    end)
   end
  end

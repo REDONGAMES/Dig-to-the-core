@@ -251,7 +251,7 @@ do
         glow,source,origin=nil,nil,nil
         local used=0
         local closest,dist=nil,math.huge
-        if root and waterKind then
+        if root and waterKind=="Lava" then
             local lava=waterKind=="Lava"
             local top=if lava then scale.LavaStart else scale.Layers[2].bottom-scale.BlendWidth
             local bottom=if lava then scale.LavaEnd else scale.Layers[3].bottom+scale.BlendWidth
@@ -382,7 +382,7 @@ local function widget(class, label, x, y, width)
     w.BackgroundColor3 = Color3.fromRGB(19,36,42)
     w.BackgroundTransparency = .08
     w.TextColor3 = Color3.fromRGB(255,222,141)
-    w.Font = Enum.Font.GothamBold
+    w.Font = Enum.Font.BuilderSansBold
     w.TextSize = 15
     w.Text = label
     Instance.new("UICorner",w)
@@ -528,7 +528,6 @@ local function animateRig(plot)
         draw(depth)
     end
 end
-
 for _,id in {"PlotA","PlotB","PlotC","PlotD"} do
     task.spawn(animateRig,workspace:WaitForChild("Core52"):WaitForChild(id))
 end
@@ -587,8 +586,8 @@ do
         if not match then current=nil return end
         local same=current and not current.done and (current.pos-pos).Magnitude<1.5 and now<current.untilTime
         current={pos=pos,surface=match.surface,edges=match.edges,done=broken,confirmed=now,untilTime=now+(if broken then .17 else 3),
-            fill=if broken then 1 elseif same then current.fill else 0,
-            goal=if broken then 1 else math.clamp(value,0,1)}
+            fill=if same then current.fill else 0,
+            goal=if broken then (if same then current.fill else 0) else math.clamp(value,0,1)}
     end
     local function span(i,x,y,w,h,alpha)
         local strip=bands[i]
@@ -596,7 +595,7 @@ do
             strip=Instance.new("Frame")
             strip.Name="CutFill"
             strip.BorderSizePixel=0
-            strip.BackgroundColor3=Color3.new(1,1,1)
+            strip.BackgroundColor3=Color3.fromRGB(205,166,112)
             strip.Parent=overlay
             bands[i]=strip
         end
@@ -723,8 +722,9 @@ do
                 current=nil
             elseif camera and aim and live and #live>=6 and liveSurface==current.surface and (current.pos-aim).Magnitude<=.7 then
                 current.fill+=(current.goal-current.fill)*(1-math.exp(-32*dt))
-                local fade=math.clamp(left/(if current.done then .09 else .24),0,1)
-                local alpha=1-fade*(if current.done then .40 else .32)
+                local fade=math.clamp(left/(if current.done then .17 else .24),0,1)
+                local close=(camera.CFrame.Position-current.pos).Magnitude<8
+                local alpha=1-fade*(if close then .055 else .10)
                 if math.abs(current.goal-current.fill)<.001 then current.fill=current.goal end
                 if used>0 and lastCamera==camera.CFrame and lastSize==camera.ViewportSize
                     and lastFill==current.fill and lastAlpha==alpha and lastEdges==live then
@@ -883,18 +883,18 @@ local function fracture(point,normal,progress,broken,chipTint,kind)
     local count=if broken then 15 elseif metal then 8+phase else 5+phase
     if distance>38 then count=math.ceil(count*.4) end
     -- Short rays spread outward without covering the centre of the hit.
-    local rays=if distance>38 then 0 elseif broken then 7 else 4
+    local rays=if distance>38 or distance<8 then 0 elseif broken then 2 else 0
     local rotation=rng:NextNumber(0,math.pi*2)
     for i=1,math.min(count+rays,72-activeChips) do
         local ray=i>count
         local a=if ray then rotation+(i-count)*2*math.pi/rays+rng:NextNumber(-.16,.16)
             else i*2.4+rng:NextNumber(-.35,.35)
         local lateral=right*math.cos(a)+up*math.sin(a)
-        local spark=ray or not soil and i%(if metal then 2 else 5)==0
+        local spark=ray or (distance>=8 and not soil and i%(if metal then 5 else 9)==0)
         local size=(if broken then .36 else .19+.032*phase)*rng:NextNumber(.75,1.25)*visibility
         local shard=Instance.new(if soil or spark or i%4==0 then "Part" else "WedgePart")
         shard.Name=if ray then "MineBurst" elseif spark then "MineSpark" else "MineChip"
-        shard.Material=if spark then Enum.Material.Neon else material
+        shard.Material=if spark then Enum.Material.SmoothPlastic else material
         shard.Color=if ray then Color3.fromHex(if soil then "FFD587" elseif metal then "CAEEFF" else "FFF1C5")
             elseif spark then Color3.fromHex(if kind=="Lower" then "FF893B" else "FFEAA3")
             else chipTint:Lerp(if i%3==0 then Color3.new(1,1,1) else Color3.new(),rng:NextNumber(.16,.44))
@@ -933,7 +933,7 @@ local function fracture(point,normal,progress,broken,chipTint,kind)
                 local dir=velocity+gravity*(2*elapsed)
                 p.CFrame=if spark and dir.Magnitude>.01 then CFrame.lookAt(pos,pos+dir)
                     else CFrame.new(pos)*CFrame.Angles(a+t*5,t*3,a-t*4)
-                p.Transparency=math.clamp((t-.56)/.44,0,1)
+                p.Transparency=if spark then .48+.52*t else math.clamp((t-.42)/.58,0,1)
             end
         end
         if #chips==0 then connection:Disconnect() end
@@ -954,7 +954,9 @@ local function impact(point,normal,kind,strong,power)
     anchor.CFrame=CFrame.fromMatrix(point+normal*.16,tangent,normal)
     anchor.Parent=terrain
     game.Debris:AddItem(anchor,.92)
+    local close=(camera.CFrame.Position-point).Magnitude<8
     local function spray(texture,c1,c2,count,size,speed,gravity,emission,alpha)
+        if close and texture=="sparkles_main" then return end
         local e=Instance.new("ParticleEmitter")
         e.Enabled=false
         e.Rate=0
@@ -980,14 +982,14 @@ local function impact(point,normal,kind,strong,power)
         e:Emit(math.ceil(count*(if strong then 1 else .45)*math.min(power,2)))
     end
     if fluid then
-        spray("sparkles_main",Color3.fromHex("FFF399"),color,11,.68,12,32,.86,.05)
-        spray("smoke_main",color,Color3.fromHex("873838"),3,1.1,3,0,.38,.69)
+        spray("sparkles_main",Color3.fromHex("DB9C62"),color,3,.40,9,32,.12,.60)
+        spray("smoke_main",color,Color3.fromHex("873838"),2,.9,3,0,.06,.79)
     else
         spray("smoke_main",color:Lerp(Color3.new(1,1,1),.21),color,if soil then 11 else 6,
             if soil then 1.85 else 1.18,if soil then 6 else 5,0,.04,if soil then .58 else .64)
         if not soil then
             spray("sparkles_main",Color3.fromHex("FFF8C0"),Color3.fromHex("FF8638"),
-                if kind=="Iron" then 15 else 7,.62,15,36,.92,.05)
+                if kind=="Iron" then 4 else 2,.38,11,36,.12,.61)
         end
     end
 end
@@ -1099,7 +1101,7 @@ do
         local profile=profiles[tier]
         local spec=catalog.rigs[tier]
         if not camera or not profile or not spec or not scale.Palette[kind] then return end
-        if axis then rimBurst(axis,spec,kind,tier,camera) end
+        if axis and axis.Y==0 then rimBurst(axis,spec,kind,tier,camera) end
         axis=axis or point
         local distance=math.min((camera.CFrame.Position-point).Magnitude,(camera.CFrame.Position-axis).Magnitude)
         if distance>125 then return end
@@ -1302,7 +1304,7 @@ do
 end
 remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,wet,broken,kind)
     if ch and ch~=player.Character then swing(ch,id,interval) end
-    if (workspace.CurrentCamera.CFrame.Position-point).Magnitude>110 then return end
+    if ch~=player.Character and (workspace.CurrentCamera.CFrame.Position-point).Magnitude>110 then return end
     progress=progress or 0
     cutFill.hit(ch,point,progress,broken)
     if kind then
@@ -1320,10 +1322,11 @@ remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,
         if not intake then return end
         local motes={}
         local seed=os.clock()*8
-        for i=1,3+math.floor(progress*4) do
+        for i=1,2+math.floor(progress*2) do
             local drop=line("RailIntake",if i%2==0 then tint else Color3.fromRGB(104,237,255),.1)
             drop.Shape=Enum.PartType.Ball
-            drop.Size=Vector3.one*(.16+i*.035)
+            drop.Material=Enum.Material.SmoothPlastic
+            drop.Size=Vector3.one*(.14+i*.03)
             motes[i]=drop
             game.Debris:AddItem(drop,.6)
         end
@@ -1339,7 +1342,7 @@ remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,
                     local a=seed+i*2.4+7*t
                     local spread=(1-t)*(.6+.12*i+progress*.7)
                     drop.Position=point:Lerp(goal,t*t)+(frame.RightVector*math.cos(a)+frame.UpVector*math.sin(a))*spread
-                    drop.Transparency=.12+.88*t^5
+                    drop.Transparency=.52+.48*t^2
                 end
                 elapsed+=run.Heartbeat:Wait()
             end
@@ -1353,7 +1356,8 @@ remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,
         drop.Shape=Enum.PartType.Ball
         drop.Size=Vector3.one*(.12+.06*i)
         drop.Position=point
-        drop.Transparency=.2
+        drop.Material=Enum.Material.SmoothPlastic
+        drop.Transparency=.54
         local delta=normal*.8+Vector3.new(math.cos(i*2),.3,math.sin(i*2))
         tween:Create(drop,TweenInfo.new(.24),{Position=point+delta,Transparency=1}):Play()
         game.Debris:AddItem(drop,.27)
@@ -1529,7 +1533,7 @@ local function trace(hit,spec,whole,sent)
             bar.AnchorPoint=Vector2.new(.5,.5)
             bar.BorderSizePixel=0
             bar.BackgroundColor3=Color3.fromRGB(255,211,88)
-            bar.BackgroundTransparency=.08
+            bar.BackgroundTransparency=.29
             bar.Visible=false
             bar.Parent=overlay
             edge={bar=bar}
@@ -1596,6 +1600,10 @@ local function targetAt(ch,root,target,active,sent)
     end
     if not hit or hit.Instance~=terrain then return end
     local whole=id=="Master" and player:GetAttribute("MineAdmin")==true and plot:GetAttribute("Occupant")==player.Name
+    if spec.row==1 and hit.Material~=Enum.Material.Water and hit.Material~=scale.Palette.Soil.material then
+        hide()
+        return false
+    end
     trace(hit,spec,whole,sent)
     return whole
 end
@@ -1616,7 +1624,9 @@ local function strike(ch,tool,target,whole,repeated)
         if player.Character==ch and tool.Parent==ch and tool:GetAttribute("GearId")==id and not ch:GetAttribute("FocusUntil") and gui.Enabled then
             local hud=player.PlayerGui:FindFirstChild("FirstPlay16")
             local root=ch:FindFirstChild("HumanoidRootPart")
-            if root and not (hud and hud:GetAttribute("Modal")) and targetAt(ch,root,target,tool,true)~=nil then remote:FireServer(target,id) end
+            if root and not (hud and hud:GetAttribute("Modal")) and targetAt(ch,root,target,tool,true)~=nil then
+                remote:FireServer(target,id)
+            end
         end
     end)
 end

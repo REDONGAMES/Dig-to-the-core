@@ -53,6 +53,7 @@ end
 local function picture(p,id,x,y,d)
  return new("ImageLabel",p,{Position=U(x,y),Size=U(d,d),Image=id,ScaleType=Enum.ScaleType.Fit,BackgroundTransparency=1})
 end
+local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
 local function push(p,name,x,y,w,h,c,base,fn)
  local b=box(p,x+w/2,y+h/2,w,h,nil,nil,nil,"ImageButton")
  b.AnchorPoint=Vector2.new(.5,.5) b.Name=name b.AutoButtonColor=false
@@ -63,12 +64,14 @@ local function push(p,name,x,y,w,h,c,base,fn)
   local close=name=="Close"
   local tab=string.sub(name,1,11)=="WorkshopTab"
   local tone=close and "34465A" or tab and (c==gold and "D5F3EC" or "E8EEF4") or c==gold and "70E1C6" or c
-  local face=box(f,1,1,w-2,h-6,tone,6)
+  local face=box(f,1,1,w-2,h-6,close and "EC526C" or tone,10)
+  skin.fade(face,"FFFFFF","CAD9EB",82)
+  if not tab and c~=white then skin.edge(face,close and "FF9A9C" or "A3CFE1",1,.42) end
   if tab and c==gold then box(f,1,h-7,w-2,3,"149E8D",1)
   elseif c==white then new("UIStroke",face,{Color=C("CAD5DE"),Thickness=1}) end
  end
  if fn then
-  local function move(z,dy) tween(scale,.08,{Scale=z}) tween(f,.08,{Position=U(0,dy)}) end
+  local function move(z,dy) if name:sub(1,7)=='Upgrade' then return end tween(scale,.08,{Scale=z}) tween(f,.08,{Position=U(0,dy)}) end
   b.MouseEnter:Connect(function() move(1.04,0) end)
   b.MouseLeave:Connect(function() move(1,0) end)
   b.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.Touch or i.UserInputType==Enum.UserInputType.MouseButton1 then move(.95,3) end end)
@@ -188,12 +191,13 @@ local function maxed(p,x,y,w,caption)
  glyph(p,"check",x+22,y+19,23,"925018")
  label(p,caption or "MAX",x+37,y,w-42,38,21,"844309")
 end
-local function result(panel,W,H,str,ok)
+local function result(panel,W,H,str,ok,quiet)
  local width=math.min(W-34,500)
  local f=box(panel,(W-width)/2,H-61,width,47,ok and "006958" or "A52A3F",9)
  f.ZIndex=30
  if ok then glyph(f,"check",24,24,26,white) end
  label(f,str,ok and 42 or 6,2,width-(ok and 52 or 12),43,19,white)
+ if quiet then game.Debris:AddItem(f,2.1) return end
  if ok then
   for i=1,8 do
    local g=box(panel,W*.5,H*.61,10,10,i%2==0 and gold or "42DDB0",1,45)
@@ -423,7 +427,6 @@ local function short(d,amount,shared)
  local balance=if shared then d.gems else d.coins
  return balance~=nil and cash.less(balance,amount)
 end
-local skin=require(game.ReplicatedStorage:WaitForChild("MineUITheme"))
 local function upgradeTree(d)
  local compact=d.w/d.h<1.03
  local W,H=compact and 398 or 730,compact and 610 or 534
@@ -587,7 +590,7 @@ function api.render(d)
  local tall=d.w/d.h<1.14
  local W=if tall then 452 elseif sale then 754 else 816
  local H=if tall then (sale and 626 or 747) elseif sale then 460 else 516
- if not sale and d.tab==1 then H+=204 end
+ if not sale and d.tab==1 then H+=136 end
  local z=math.min(1.45,(d.w-18)/W,(d.h-18)/H)
  local a=box(d.canvas,d.w/2,d.h/2,W,H,nil,nil,nil,"ImageButton")
  a.ZIndex=6 a.Name="Dialog" a.AnchorPoint=Vector2.new(.5,.5) a.AutoButtonColor=false
@@ -596,16 +599,15 @@ function api.render(d)
  local dark=sale and "134849" or "182B3C"
  local light=sale and "69E2C4" or "EBB562"
  box(a,0,4,W,H,"0B1622",12).BackgroundTransparency=.67
- box(a,0,0,W,H,"F5F8FB",12)
- box(a,0,0,W,65,"142535",12)
- box(a,0,44,W,21,"142535")
+ skin.edge(box(a,0,0,W,H,"F5F8FB",16),light,1.5,.21)
+ skin.header(box(a,0,0,W,65,"FFFFFF",14),light)
  box(a,0,62,W,3,light)
  emblem(a,sale and "cart" or "pick",13,3,56)
  local title=sale and "지형 판매" or "도구 상점"
  label(a,title,82,6,W-160,50,28,white,true)
  local close=push(a,"Close",W-62,8,51,49,"FF5264","B72746",d.close)
  glyph(close,"x",25,22,31,white)
- if d.notice then result(a,W,H,d.notice,d.ok) end
+ if d.notice then result(a,W,H,d.notice,d.ok,not sale and d.tab~=2) end
 
  if sale then
   local total,_,inventory,quantity=ores.terrainSale(d.ores,d.stock,d.quarterCoin,game.Players.LocalPlayer)
@@ -744,9 +746,9 @@ function api.render(d)
   local frame=stage(model(lv),3)
   badge(frame,"현재 "..lv.."단계",10,10,106,"125B82")
   label(a,"부지 냉각기",ix,iy,iw,45,30,ink,true)
-  label(a,"가동 시 열기 상승과 용암 피해 감소",ix,iy+43,iw,25,17,"39607A",true)
-  stat(2,"cool","열기 상승", "−"..q.rate.."%",q.after and "−"..q.after.."%")
-  stat(3,"range","용암 피해","−"..q.rate.."%",q.after and "−"..q.after.."%")
+  label(a,"가동 시 적용  ·  용암 접촉 즉시 100°",ix,iy+43,iw,25,17,"39607A",true)
+  stat(2,"cool","온도 상승 속도", "−"..q.rate.."%",q.after and "−"..q.after.."%")
+  stat(3,"range","용암·액체철 피해","−"..q.rate.."%",q.after and "−"..q.after.."%")
   if not q.owner then label(a,"부지 소유자만 강화할 수 있어요",ix,iy+156,iw,54,18,ink)
   elseif q.price then
    buy("UpgradeCooler",ix,iy+156,iw,58,"강화",q.price,"up",function() d.send("coolerUpgrade",me.UserId,lv) end)
@@ -760,7 +762,9 @@ function api.render(d)
    if selected then box(a,x+2,y+3,span-4,123,"163852",6) end
    local m=model(i)
    if m then display(a,m,x+span/2-39,y+5,78,false,false) end
-   label(a,(selected and "현재 " or i==lv+1 and "다음 " or "")..i.."단계",x+4,y+83,span-8,32,19,selected and "83F8E2" or ink)
+   label(a,(selected and "현재 " or i==lv+1 and "다음 " or "")..i.."단계",x+4,y+79,span-8,21,15,selected and white or ink)
+   local rate=shop.coolerRates[i]
+   label(a,"−"..rate.."%",x+4,y+99,span-8,24,19,selected and "83F8E2" or "086C68")
    if i<5 and not tall then glyph(a,"right",x+span-1,y+51,16,"7595AB") end
   end
   return
@@ -871,35 +875,24 @@ function api.render(d)
    local width=tall and 191 or 261
    local owned=player:GetAttribute("InfiniteBattery")
    local x=W-26-width
-   box(a,18,y-204,W-36,62,"FFFFFF",7)
-   label(a,"광산모자  Lv."..rank,32,y-201,x-42,27,17,ink,true)
+   box(a,18,y-136,W-36,62,"FFFFFF",7)
+   label(a,"광산모자  Lv."..rank,32,y-133,x-42,27,17,ink,true)
    local duration=shop.lampSeconds[rank]/60 .."분"..(fee and " → "..shop.lampSeconds[rank+1]/60 .."분" or "")
-   label(a,owned and "무제한 배터리" or duration.." · 지상 충전",32,y-175,x-42,25,15,"925312",true)
-   if owned then maxed(a,W-166,y-192,135,"무제한")
+   label(a,owned and "무제한 배터리" or duration.." · 지상 충전",32,y-107,x-42,25,15,"925312",true)
+   if owned then maxed(a,W-166,y-124,135,"무제한")
    else
     local available=shop.batteryPass>0
     local span=available and width-69 or width
-    if fee then buy("UpgradeLamp",x,y-199,span,51,"강화",fee,"up",function() d.send("lampUpgrade",player.UserId,rank) end)
-    else maxed(a,x,y-192,span,"MAX") end
+    if fee then buy("UpgradeLamp",x,y-131,span,51,"강화",fee,"up",function() d.send("lampUpgrade",player.UserId,rank) end)
+    else maxed(a,x,y-124,span,"MAX") end
     if available then
-     local b=push(a,"InfiniteBattery",x+span+4,y-199,65,51,"97F0CC","1C9168",function()
+     local b=push(a,"InfiniteBattery",x+span+4,y-131,65,51,"97F0CC","1C9168",function()
       game:GetService("MarketplaceService"):PromptGamePassPurchase(player,shop.batteryPass)
      end)
      label(b,"∞ R$",0,0,65,44,17,ink)
     end
    end
   end
-  local rank=d.focusTier or 0
-  local fee=shop.focusPrices[rank+1]
-  local width=tall and 175 or 229
-  box(a,18,y-136,W-36,62,"FFFFFF",2)
-  box(a,18,y-136,5,62,"496B89",1)
-  glyph(a,"clock",52,y-105,31,"496B89")
-  label(a,"지상 복귀 시간",87,y-133,W-width-120,27,17,ink,true)
-  local reduction=(rank==0 and "0%" or "−"..shop.focusPercent(rank).."%")..(fee and " → −"..shop.focusPercent(rank+1).."%" or "")
-  label(a,reduction..(tall and "  ·  "..rank.."/"..#shop.focusPrices or ""),87,y-107,W-width-120,25,16,"5845A3",true)
-  if fee then buy("UpgradeFocus",W-26-width,y-131,width,51,"강화",fee,"up",function() d.send("focusUpgrade",d.rigOwner,rank) end)
-  else maxed(a,W-166,y-124,135,"MAX") end
   local tier=d.speedTier or 0
   local costAll=shop.speedPrices[tier+1]
   local bwAll=tall and 175 or 229
@@ -910,11 +903,10 @@ function api.render(d)
   local pct=(tier==0 and "0%" or "+"..shop.speedPercent(tier).."%")..(costAll and " → +"..shop.speedPercent(tier+1).."%" or "")
   label(a,pct..(tall and "  ·  "..tier.."/"..#shop.speedPrices or ""),87,y-39,W-bwAll-120,25,16,green,true)
   if not tall then
-   for _,r in {{rank,y-105,"496B89",#shop.focusPrices},{tier,y-37,"117668",#shop.speedPrices}} do
+   local r={tier,y-37,"117668",#shop.speedPrices}
     local step=165/math.max(1,r[4])
     for j=1,r[4] do box(a,326+(j-1)*step,r[2]-6,math.max(1,step-2),12,j<=r[1] and r[3] or "C4D5E4",2) end
     label(a,r[1].."/"..r[4],493,r[2]-14,57,28,17,ink)
-   end
   end
   if costAll then buy("UpgradeSpeed",W-26-bwAll,y-63,bwAll,51,"강화",costAll,"up",function() d.send("speedUpgrade",d.rigOwner,tier) end)
   else maxed(a,W-166,y-56,135,"MAX") end

@@ -22,7 +22,8 @@ local function get(pl)
  if s.rebirth~=count then s.heat=0 s.rebirth=count s.suitSite=nil end
  s.equipped=api.Equipped(pl)
  s.petPower=api.PetPower(pl)
- local _,percent=api.Cooler(pl)
+ local coolerTier,percent=api.Cooler(pl)
+ s.coolerTier=coolerTier
  local site=workspace.Core52:FindFirstChild(pl:GetAttribute("Site") or "")
  s.cooling=if site and site:GetAttribute("CoolingOn")==false then 0 else percent
  s.ark=require(game.ReplicatedStorage.ToolCatalog).effects(pl).heat
@@ -112,7 +113,7 @@ local function setBurning(s,on)
 end
 
 local contactSeconds={Liquid=2}
-local function tickHeat(s,d,dt,contact)
+local function tickHeat(s,d,dt,contact,shielded)
  local slow,cool,resist=0,0,0
  for _,id in ipairs(s.equipped) do
   local stat=pets[id]
@@ -122,14 +123,35 @@ local function tickHeat(s,d,dt,contact)
   elseif stat[1]==3 then resist+=power end
  end
  local fraction=math.clamp(d/mineScale.Studs,0,1)
- -- Keep shallow heat close to the original curve. At full depth, fill in 4s.
+ -- Base heat before equipment and environmental adjustments.
  local ambient=.35+2.15*fraction+(100/4-2.5)*fraction^4
- local seconds=contactSeconds[contact]
+ -- Suppress only the extra liquid heat. Retain physical contact for damage mitigation.
+ local exposure=contact
+ if shielded and contact=="Liquid" then exposure=nil end
+ local seconds=contactSeconds[exposure]
  if seconds then ambient=math.max(ambient,100/seconds) end
  local rate=if d<=0 then -18*(1+cool/100)
   else ambient*math.max(0,1-slow/100)
  local factor=1-(s.cooling or 0)/100
  if d>0 then rate*=factor*(s.ark or 1) end
+ -- Tier 5: use avatar depth only. The budget already includes cooling.
+ if s.coolerTier==5 and (s.cooling or 0)>0 and d>0 and not exposure then
+  local inner=math.clamp((d-16000)/4000,0,1)
+  local bonus=1-math.clamp(1-slow/100,0,1)*(s.ark or 1)
+  local secondsToCap=510-30*inner+30*math.clamp(bonus/.5,0,1)
+  local target=100/secondsToCap
+  local blend=math.clamp((fraction-.6)/.2,0,1)
+  blend=blend*blend*(3-2*blend)
+  rate=math.min(rate,target)*(1-blend)+target*blend
+  -- Approach the local equilibrium without resetting heat on depth changes.
+  if fraction<.5 then
+   local floor=200*fraction
+   local coolingSpeed=2*(1-2*fraction)*(1+cool/100)
+   if s.heat>=floor then s.heat=math.max(floor,s.heat-coolingSpeed*dt)
+   else s.heat=math.min(floor,s.heat+rate*dt) end
+   return 0
+  end
+ end
  local before=if contact=="Lava" then 100 else s.heat
  s.heat=math.clamp(before+rate*dt,0,100)
  if s.heat<100 then return 0 end
@@ -165,9 +187,7 @@ local function suitHeat(pl,s,d,dt,contact)
  local protected=ch:GetAttribute("DiveSuit")==true and contact~="Lava"
   and (contact=="Liquid" or mineScale.layerAt(d).liquid==true)
  if ch:GetAttribute("DiveShield")~=protected then ch:SetAttribute("DiveShield",protected) end
- -- Only remove the liquid contact boost. Depth heat and overheating still apply.
- if protected and contact=="Liquid" then contact=nil end
- return if api.InFinale(pl) then 0 else tickHeat(s,d,dt,contact)
+ return if api.InFinale(pl) then 0 else tickHeat(s,d,dt,contact,protected)
 end
 local function fail(pl)
  travelling[pl]=nil
@@ -466,7 +486,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
   if not currentCounter(pl,upgrades[pl]) then return end
   local message=api.ToolAction(pl,op,id,expected)
   remote:FireClient(pl,"workshopResult",message or "단계를 다시 확인해 주세요.")
- elseif op=="toolBuy" or op=="toolEquip" or op=="toolUpgrade" or op=="bagUpgrade" or op=="speedUpgrade" or op=="focusUpgrade" or op=="lampUpgrade" then
+ elseif op=="toolBuy" or op=="toolEquip" or op=="toolUpgrade" or op=="bagUpgrade" or op=="speedUpgrade" or op=="lampUpgrade" then
   if not currentCounter(pl,workshops[pl]) then return end
   local message=api.ToolAction(pl,op,id,expected)
   if message then remote:FireClient(pl,"workshopResult",message) end
@@ -517,7 +537,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
   if not config.LobbyPlaceId or config.LobbyPlaceId<=0 then fail(pl) return end
   travelling[pl]=true
   local host=api.Host(pl)
-  if (host~=pl and not api.save(host,false)) or not api.save(pl,false) or not pcall(function() Teleport:TeleportAsync(config.LobbyPlaceId,{pl}) end) then fail(pl) end
+  if (host~=pl and not api.save(host,false)) or not api.save(pl,false) or not pcall(function() local options=Instance.new("TeleportOptions") options:SetTeleportData({DTCLang=pl:GetAttribute("DTCTransferLanguage")}) Teleport:TeleportAsync(config.LobbyPlaceId,{pl},options) end) then fail(pl) end
  end
 end)
 -- MineExposureResetV1
@@ -590,8 +610,9 @@ local elapsed=0
        s.onSalePad=nil
       elseif s.onSalePad~=zone and hum.FloorMaterial~=Enum.Material.Air and not hum.Sit then
        s.onSalePad=zone
-       local amount=api.SellAll(pl)
-       if amount~=0 then remote:FireClient(pl,"terrainPaid",amount,zone.Position) end
+       local amount,samples=api.SellAll(pl)
+       if amount~=0 then remote:FireClient(pl,"terrainPaid",amount,zone.Position)
+        game.ReplicatedStorage.CoreBurst:FireAllClients(pl,zone.Parent.Parent.Name,samples,root.Position) end
       end
      end
      local d=measure(pl)
@@ -600,7 +621,7 @@ local elapsed=0
      local contact=moltenContact(s.char,d)
      if pl:GetAttribute("SfxContact")~=contact then pl:SetAttribute("SfxContact",contact) end
      local damage=suitHeat(pl,s,d,step,contact)
-     pl:SetAttribute("Heat",math.floor(s.heat))
+     pl:SetAttribute("Heat",math.max(math.sign(s.heat),math.floor(s.heat)))
      pl:SetAttribute("DTCDepth",d)
      if damage>0 then
       local struck=s.char
@@ -609,7 +630,7 @@ local elapsed=0
       if hum.Health<=0 and struck==pl.Character then
        api.TrackPosition(pl,struck)
       end
-     elseif d==0 and s.heat<100 and hum.Health<hum.MaxHealth then
+     elseif d==0 and s.heat==0 and hum.Health<hum.MaxHealth then
       hum.Health=math.min(hum.MaxHealth,hum.Health+REGEN*math.min(step,1))
      end
      if hum.Health<=0 then clearExposure(pl,s)
