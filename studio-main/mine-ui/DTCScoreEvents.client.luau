@@ -127,13 +127,6 @@ function S.attach(pl,pg,mine,cue,loop,zone,watch,connect,at,engine)
    elseif v>old and not charge and old<=95 then cue("DTC_ChargeStart",.17) charge=true
    elseif v<old then charge=false end
   end)
-  watch(pl,"RigCashAudio",function()
-   if not blocked() and pl:GetAttribute("MineReady") then
-    local p=plot()
-    local rig=p and p:FindFirstChild("VerticalExcavator1")
-    cue(rig and (rig:GetAttribute("RigMembers") or 1)>1 and 310 or 309,.115,nil,nil,nil,3.5)
-   end
-  end)
   watch(pl,"SaveMode",function(v,old) if old and v=="Temporary" then cue("DTC_SaveAlert",.18) end end)
   watch(pl,"PlotRelicMask",function(v,old) if old and v and v>old and pl:GetAttribute("MineReady") then cue(331,.13) end end)
   connect("PetStationAction",function(op,id,grade,reason,kind)
@@ -151,8 +144,11 @@ function S.attach(pl,pg,mine,cue,loop,zone,watch,connect,at,engine)
    end
    if kind=="fuse" then cue(448,.27) after(.37,grade==6 and 449 or 427,.16)
    else
-    cue(422,.14,nil,nil,nil,.35) after(.12,423,.14) after(.27,426,.18)
-    after(.42,427+math.clamp(grade or 1,1,6),.26)
+    local reveal=require(game.ReplicatedStorage.PetReel).duration
+    cue(422,.14,nil,nil,nil,.35)
+    after(.12,423,.14)
+    after(reveal-.33,426,.18)
+    after(reveal,427+math.clamp(grade or 1,1,6),.26)
    end
   end)
   connect("CoreRebirthRequest",function(ok) if not ok then cue(521,.16) end end)
