@@ -111,7 +111,7 @@ local function setBurning(s,on)
  end
 end
 
-local contactSeconds={Lava=3,Liquid=2}
+local contactSeconds={Liquid=2}
 local function tickHeat(s,d,dt,contact)
  local slow,cool,resist=0,0,0
  for _,id in ipairs(s.equipped) do
@@ -130,7 +130,7 @@ local function tickHeat(s,d,dt,contact)
   else ambient*math.max(0,1-slow/100)
  local factor=1-(s.cooling or 0)/100
  if d>0 then rate*=factor*(s.ark or 1) end
- local before=s.heat
+ local before=if contact=="Lava" then 100 else s.heat
  s.heat=math.clamp(before+rate*dt,0,100)
  if s.heat<100 then return 0 end
  -- Only charge the fraction of this step spent at the cap.

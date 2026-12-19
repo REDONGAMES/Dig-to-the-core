@@ -23,7 +23,14 @@ local src=server.HUDService.Source
 local first=assert(src:find("local contactSeconds",1,true))
 local last=assert(src:find("local function fail",first,true))
 local tickHeat=assert(loadstring("local mineScale,burnPerSecond,pets=... "..src:sub(first,last-1).."return tickHeat"))(scale,10,{})
-for kind,sec in {Lava=3,Liquid=2} do
+for _,initial in {0,50,99} do
+ local lava={heat=initial,equipped={}}
+ local cooled={heat=initial,equipped={},cooling=50}
+ assert(tickHeat(lava,600,.1,"Lava")==1 and lava.heat==100)
+ assert(tickHeat(cooled,600,.1,"Lava")==.5 and cooled.heat==100)
+ assert(tickHeat(lava,0,1)==0 and lava.heat==82)
+end
+for kind,sec in {Liquid=2} do
  local depth=kind=="Lava" and 600 or 13500
  local s={heat=0,equipped={}}
  local cool={heat=0,equipped={},cooling=50}

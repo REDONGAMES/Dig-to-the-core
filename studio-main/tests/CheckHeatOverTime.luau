@@ -16,11 +16,11 @@ return function(tickHeat)
  local dry={heat=0,equipped={}}
  local lava={heat=0,equipped={}}
  local outer={heat=0,equipped={}}
- assert(tickHeat(dry,350,1)==0 and tickHeat(lava,350,1,"Lava")==0)
- assert(math.abs(lava.heat-100/3)<.001)
+ assert(tickHeat(dry,350,1)==0 and tickHeat(lava,350,.1,"Lava")==1)
+ assert(lava.heat==100)
  assert(tickHeat(outer,12500,1,"Liquid")==0 and outer.heat==50)
- local partial=tickHeat({heat=99,equipped={}},350,1,"Lava")
- assert(math.abs(partial-9.7)<.001)
+ local partial=tickHeat({heat=99,equipped={}},12500,1,"Liquid")
+ assert(math.abs(partial-9.8)<.001)
  local cap={heat=100,equipped={}}
  assert(tickHeat(cap,350,1)==10)
  assert(tickHeat(cap,0,1)==0 and cap.heat<100)

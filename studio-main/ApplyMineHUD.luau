@@ -2015,7 +2015,7 @@ local function measure(pl)
   return math.max(0,math.floor(pad.Size.Y/2-feet+.5))
  end
  local mineScale=require(game.ReplicatedStorage:WaitForChild('MineScale'))
-local contactHeat={Lava=22,Liquid=30}
+local contactHeat={Liquid=30}
 local burnPerSecond=5
 local REGEN=4
 
@@ -2100,7 +2100,7 @@ local function tickHeat(s,d,dt,contact)
   else (.35+2.15*fraction+(contactHeat[contact] or 0))*math.max(0,1-slow/100)
  local factor=1-(s.cooling or 0)/100
  if d>0 then rate*=factor*(s.ark or 1) end
- local before=s.heat
+ local before=if contact=="Lava" then 100 else s.heat
  s.heat=math.clamp(before+rate*dt,0,100)
  if s.heat<100 then return 0 end
  -- Only charge the fraction of this step spent at the cap.

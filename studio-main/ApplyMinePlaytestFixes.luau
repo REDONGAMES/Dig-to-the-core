@@ -21,7 +21,11 @@ end
 -- DTC_MinerHelmetEquip already handles appearance loading and respawns.
 edit(hud,"local function fitHelmet(ch)","local function measure(pl)","")
 edit(hud,"     fitHelmet(s.char)\n",nil,"")
-edit(hud,"local function tickHeat(s,d,dt,contact)",nil,[==[local contactSeconds={Lava=3,Liquid=2}
+if hud.Source:find("local contactSeconds={Lava=3,Liquid=2}",1,true) then
+ edit(hud,"local contactSeconds={Lava=3,Liquid=2}",nil,"local contactSeconds={Liquid=2}")
+ edit(hud,"local before=s.heat",nil,'local before=if contact=="Lava" then 100 else s.heat')
+end
+edit(hud,"local function tickHeat(s,d,dt,contact)",nil,[==[local contactSeconds={Liquid=2}
 local function tickHeat(s,d,dt,contact)]==])
 edit(hud," local rate=if d<=0 then -18"," s.heat=math.clamp(before+rate*dt,0,100)",[==[ local seconds=contactSeconds[contact]
  if seconds then ambient=math.max(ambient,100/seconds) end
@@ -29,7 +33,7 @@ edit(hud," local rate=if d<=0 then -18"," s.heat=math.clamp(before+rate*dt,0,100
   else ambient*math.max(0,1-slow/100)
  local factor=1-(s.cooling or 0)/100
  if d>0 then rate*=factor*(s.ark or 1) end
- local before=s.heat
+ local before=if contact=="Lava" then 100 else s.heat
 ]==])
 -- Material blending stays noisy near the surface. Ore and lava RNG are unchanged.
 edit(geo,"local band=scale.BlendWidth",nil,[==[local band=scale.BlendWidth
