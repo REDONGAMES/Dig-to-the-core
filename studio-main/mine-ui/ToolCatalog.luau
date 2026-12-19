@@ -64,7 +64,7 @@ local shop={
   {"Pulse","Coil","Prism","Flywheel","Manta","Furnace","Sol","Rift"},
  },
  tools={
-  Master={name="마스터 곡괭이",cost=0,soil=4.5,rock=4.5,interval=.4},
+
   Spade={name="일반 삽",cost=0,soil=2.7,rock=2.25},
   LargeSpade={name="큰 삽",cost=225,soil=3.24,rock=2.52},
   PowerSpade={name="강화 삽",cost=1350,soil=3.87,rock=2.79},
@@ -119,7 +119,7 @@ function shop.toolFee(id,level)
  local s=digits(cash.times(item.cost,({25,50,85,140})[level]))
  return pack(s:sub(1,-3))
 end
-shop.order={"Master"}
+shop.order={}
 for row,track in ipairs(shop.tracks) do
  for stage,id in ipairs(track) do
   local item=shop.tools[id]
@@ -138,7 +138,7 @@ end
 -- A family always has the same key, even while earlier families are locked.
 function shop.quickKey(id)
  local item=shop.tools[id]
- if id=="Master" then return 5 end
+
  return item and item.row
 end
 function shop.quickTool(gear,key)
@@ -149,7 +149,7 @@ function shop.quickTool(gear,key)
 end
 -- Preserve the strongest upgrade and highest model of each family.
 function shop.normalize(gear)
- local levels={Master=gear.levels.Master}
+ local levels={}
  local best={}
  for row,track in ipairs(shop.tracks) do
   local level=0
@@ -166,9 +166,9 @@ function shop.normalize(gear)
  for row=1,#shop.tracks do
   if best[row] then table.insert(slots,best[row]) end
  end
- table.insert(slots,"Master")
+
  local active=shop.tools[gear.active]
- gear.active=(active and best[active.row]) or "Master"
+ gear.active=(active and best[active.row]) or slots[1]
  gear.slots,gear.levels=slots,levels
 end
 -- Base strikes per second and damage multipliers, indexed by family / stage.
@@ -228,14 +228,17 @@ function shop.effects(pl)
  cached[mask]=table.freeze(b)
  return cached[mask]
 end
+local function petBonus(pl,key)
+ return (pl and pl.GetAttribute and pl:GetAttribute("Pet"..key)) or 0
+end
 function shop.capacity(tier,pl)
- return math.floor(shop.bags[tier]*shop.effects(pl).bag+.5)
+ return math.floor(shop.bags[tier]*shop.effects(pl).bag*(1+petBonus(pl,"Bag")/100)+.5)
 end
 local rebirth=require(game.ReplicatedStorage:WaitForChild("CoreRebirth"))
 function shop.saleValue(total,pl,rig)
  local b=shop.effects(pl)
  local n=rebirth.count(pl and pl.GetAttribute and pl:GetAttribute("RebirthCount"))
- local percent=b.sale+(if rig then b.rig else 0)
+ local percent=b.sale+(if rig then b.rig+petBonus(pl,"Rig") else petBonus(pl,"Sale"))
  if n>0 then
   local amount=digits(cash.times(total,(100+percent)*(2+n)*5))
   return pack(amount:sub(1,-4))
@@ -257,7 +260,7 @@ function shop.rangePercent(tier)
 end
 function shop.radius(spec,pl)
  if not spec.row then return spec end
- local range=shop.effects(pl).range*(1+shop.rangePercent(pl and pl:GetAttribute("MiningRangeTier"))/100)
+ local range=shop.effects(pl).range*(1+petBonus(pl,"Range")/100)*(1+shop.rangePercent(pl and pl:GetAttribute("MiningRangeTier"))/100)
  if range==1 then return spec end
  local out=table.clone(spec)
  out.soil*=range
@@ -281,7 +284,7 @@ function shop.focusPercent(tier)
 end
 function shop.focusSeconds(depthFraction,tier,pl)
  local base=1.5+78.5*math.clamp(depthFraction,0,1)
- return base*(1-shop.focusPercent(tier)/100)*shop.effects(pl).focus,base
+ return base*(1-shop.focusPercent(tier)/100)*shop.effects(pl).focus*(1-petBonus(pl,"Focus")/100),base
 end
 function shop.speedPercent(tier)
  return math.clamp(tier or 0,0,#shop.speedPrices)*2
@@ -293,7 +296,7 @@ function shop.interval(id,level,pl)
  if item.row==1 then seconds=math.max(seconds,1/3) end
  if item.row==2 then seconds=math.max(seconds,1/4) end
  local tier=pl and pl.GetAttribute and pl:GetAttribute("MiningSpeedTier")
- return seconds/(1+shop.speedPercent(if type(tier)=="number" then tier else 0)/100)
+ return seconds/(1+petBonus(pl,"Speed")/100)/(1+shop.speedPercent(if type(tier)=="number" then tier else 0)/100)
 end
 function shop.power(item,level)
  return (item.power or 1)*boost(level)

@@ -109,7 +109,7 @@ function panel.draw(mode,canvas,w,h,show,draw,btn,rect,text,obj,picture,items,st
   picture(face,item,true,0,0,130,nil,styles[id] or "Original")
   local shown=grade
   label(item[2].."  ·  "..lab.names[shown],26,209,184,26,17)
-  label("보유 "..lab.count(data,id,shown).."마리",27,235,182,22,14,tone)
+  label(lab.describe(id,shown,"\n"),20,233,195,31,13,tone)
   if untilTime and untilTime>os.clock() then
    local scale=obj("UIScale",face,{Scale=.65})
    game:GetService("TweenService"):Create(scale,TweenInfo.new(.36,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}):Play()
@@ -125,9 +125,9 @@ function panel.draw(mode,canvas,w,h,show,draw,btn,rect,text,obj,picture,items,st
    end)
   end
   local count=lab.count(data,id,grade)
-  local textInfo=grade==6 and "전설은 최고 등급이에요." or ("5마리 → "..lab.names[grade+1].." 1마리  ·  효과 "..(lab.values[grade+1]-1).."%")
+  local textInfo=grade==6 and "전설은 최고 등급이에요." or ("5마리 → "..lab.names[grade+1].."  ·  "..lab.describe(id,grade+1))
   label(message or (award and "합성 성공!  "..item[2].."  ·  "..lab.names[grade] or textInfo),20,245+20,454,30,16,message and "BF2546" or ink)
-  label("합성 펫은 기본 효과보다 1%p 낮아요. 가장 높은 등급이 장착돼요.",22,292,450,20,13)
+  label("같은 펫은 보유한 최고 등급의 효과가 적용돼요.",22,292,450,20,13)
   button("Back","장착 관리",24,318,146,42,"426597",function()show("펫 장착")end)
   local ok=grade<6 and count>=5
   button("FusePet",grade==6 and "최고 등급" or ("5마리 합성   ·   "..count.." / 5"),179,318,290,42,ok and tone or "8194B1",function()

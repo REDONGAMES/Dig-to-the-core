@@ -398,6 +398,9 @@ local function reset(releaseOnly)
     if autoTool then script:SetAttribute("SfxMotor",nil) end
     autoTool,autoId,autoMode,autoPoint=nil,nil,nil,nil
 end
+player:GetAttributeChangedSignal("DigCursorFree"):Connect(function()
+    if player:GetAttribute("DigCursorFree") then reset() end
+end)
 input.WindowFocusReleased:Connect(reset)
 game:GetService("GuiService").MenuOpened:Connect(reset)
 input.TextBoxFocused:Connect(reset)
@@ -1308,7 +1311,7 @@ remote.OnClientEvent:Connect(function(ch,id,interval,point,normal,tint,progress,
     progress=progress or 0
     cutFill.hit(ch,point,progress,broken)
     if kind then
-        impact(point,normal,kind,broken or id=="Master",if id=="Master" then 2 else 1)
+        impact(point,normal,kind,broken,1)
         tint=Color3.fromHex(scale.Palette[kind].hex)
     end
 
@@ -1484,6 +1487,19 @@ surfaceRay.FilterType=Enum.RaycastFilterType.Include
 surfaceRay.FilterDescendantsInstances={terrain}
 surfaceRay.IgnoreWater=true
 local prevAim,prevId
+local ironPoint=Instance.new("Frame")
+ironPoint.Name="IronCutCenter"
+ironPoint.AnchorPoint=Vector2.new(.5,.5)
+ironPoint.Size=UDim2.fromOffset(6,6)
+ironPoint.BackgroundColor3=Color3.fromRGB(230,187,99)
+ironPoint.BorderSizePixel=0
+ironPoint.Visible=false
+ironPoint.ZIndex=3
+Instance.new("UICorner",ironPoint).CornerRadius=UDim.new(1,0)
+local rim=Instance.new("UIStroke",ironPoint)
+rim.Color=Color3.fromRGB(53,28,20)
+rim.Thickness=1.5
+ironPoint.Parent=overlay
 local function circle(hit,radius)
     local n=hit.Normal
     local axis=math.abs(n.Y)>.85 and Vector3.zAxis or Vector3.yAxis
@@ -1549,7 +1565,13 @@ end
 run:BindToRenderStep("DTC_CutProjection",Enum.RenderPriority.Camera.Value+2,function(dt)
     local camera=workspace.CurrentCamera
     cutFill.render(camera,dt)
+    ironPoint.Visible=false
     if shown==0 or not camera then return end
+    if prevAim and -prevAim.Y>=scale.Layers[2].bottom-scale.BlendWidth and -prevAim.Y<scale.Layers[3].bottom+scale.BlendWidth then
+        local center,onScreen=camera:WorldToViewportPoint(prevAim)
+        ironPoint.Position=UDim2.fromOffset(center.X,center.Y)
+        ironPoint.Visible=onScreen
+    end
     local size=camera.ViewportSize
     for i=1,shown do
         local edge=outline[i]
@@ -1595,11 +1617,12 @@ local function targetAt(ch,root,target,active,sent)
         or (depth>=scale.Layers[2].bottom-scale.BlendWidth and depth<scale.Layers[3].bottom+scale.BlendWidth)
     local hum=inLiquid and ch:FindFirstChildOfClass("Humanoid")
     if hum and hum:GetState()==Enum.HumanoidStateType.Swimming and (not hit or hit.Distance>6) then
-        hide()
-        return false
+        if depth<scale.Layers[2].bottom-scale.BlendWidth then hide() return false end
+        -- Mirror DigServer's submerged strike rather than hiding the preview.
+        hit={Instance=terrain,Material=Enum.Material.Water,Position=root.Position+dir.Unit*5,Normal=-dir.Unit}
     end
     if not hit or hit.Instance~=terrain then return end
-    local whole=id=="Master" and player:GetAttribute("MineAdmin")==true and plot:GetAttribute("Occupant")==player.Name
+    local whole=false
     if spec.row==1 and hit.Material~=Enum.Material.Water and hit.Material~=scale.Palette.Soil.material then
         hide()
         return false
@@ -1647,6 +1670,18 @@ local function aimAt(root,mode,point)
         local hit=workspace:Raycast(view.Origin,view.Direction*100,params)
         target=hit and hit.Position
         direction=view.Direction
+        local depth=-root.Position.Y
+        if depth>=scale.Layers[2].bottom-scale.BlendWidth and depth<scale.Layers[3].bottom+scale.BlendWidth then
+            local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+            if hum and hum:GetState()==Enum.HumanoidStateType.Swimming and hit and hit.Material==Enum.Material.Water
+                and direction.Y<-.1 and target.Y>=root.Position.Y-.1 then
+                -- Aim past the surface under the lens. The swimmer's root sits below that surface.
+                local offset=view.Origin-root.Position
+                local along=offset:Dot(direction)
+                local disc=25-offset:Dot(offset)+along*along
+                if disc>0 then target=view.Origin+direction*(math.sqrt(disc)-along) end
+            end
+        end
     end
     if target and (target-root.Position).Magnitude<20 then return target end
     local depth=-root.Position.Y
@@ -1663,6 +1698,7 @@ local function aimAt(root,mode,point)
     return target
 end
 local function activate(mode,point,touch)
+    if player:GetAttribute("DigCursorFree") then return end
     if not gui.Enabled then return end
     local ch=player.Character
     local tool=ch and ch:FindFirstChildOfClass("Tool")

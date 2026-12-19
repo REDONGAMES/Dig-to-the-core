@@ -99,11 +99,16 @@ function M.draw(canvas,w,h,show,btn,rect,text,dot,obj,group,emblem)
  local close=btn(a,"CloseSettings",426,10,40,38,function()show(nil)end)
  raised(close,1,0,37,34,"FF6868","A5384D",11)
  for _,r in {-45,45} do rect(close,9,15,21,5,white,3,r) end
- for n,s in {"소리","화면 표시","지층 연출"} do
-  local b=btn(a,"Tab"..n,18+(n-1)*150,68,144,36,function() M.tab=n;show("설정") end)
+ for n,s in {"소리","화면 표시","지층 연출","부지 권한 관리"} do
+  local b=btn(a,"Tab"..n,18+(n-1)*112,68,108,36,function()
+   if n==4 then require(game.ReplicatedStorage:WaitForChild("PlotAccessMenu")).open() return end
+   M.tab=n show("설정")
+  end)
   local active=n==M.tab
-  skin.tab(b,144,36,active)
-  text(b,s,0,0,144,32,17,active and "125E56" or "365373")
+  skin.tab(b,108,36,active)
+  local caption=text(b,s,3,0,102,32,n==4 and 14 or 16,n==4 and "006C67" or active and "125E56" or "365373")
+  caption.TextScaled=true
+  obj("UITextSizeConstraint",caption,{MaxTextSize=n==4 and 14 or 16})
  end
  local refresh={}
  local function toggle(parent,k,x,y)

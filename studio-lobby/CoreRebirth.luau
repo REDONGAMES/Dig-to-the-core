@@ -38,6 +38,7 @@ function R.reset(d,fresh)
  fresh.Rebirth=R.count(d.Rebirth)+1
  fresh.Clears=math.max(d.Clears or 0,fresh.Rebirth)
  fresh.HighestDepth=math.max(d.HighestDepth or 0,d.BestDepth or 0)
+ fresh.PlotAccess=d.PlotAccess
  fresh.RigLevel=0
  fresh.EquippedRig=0
  fresh.CoolerTier=1

@@ -14,6 +14,46 @@ for rank=1,6 do
  for i=M.first[rank],M.first[rank+1]-1 do native["pet"..i]=rank end
 end
 M.native=native
+local roles={"Speed","Move","Bag","Focus","Sale","Resist","Luck","Cool",
+ "Cool","Resist","Speed","Bag","Sale","Heat","Focus","Luck","Move","Rig",
+ "Heat","Bag","Rig","Range","Sale","Rig","Speed","Range","Luck","Resist","Speed","Sale"}
+local secondary={pet27="Heat",pet28="Range",pet29="Luck"}
+local labels={Speed="채굴 속도 +",Move="이동 속도 +",Bag="가방 용량 +",Focus="복귀 시간 −",Sale="직접 판매 +",Resist="과열 피해 −",Luck="광석 코인 2배 확률 +",Cool="냉각 속도 +",Heat="온도 상승 −",Rig="시추 수익 +",Range="채굴 반경 +"}
+local weights={Speed=.6,Range=.25,Move=.8,Luck=.5,Sale=.75}
+local caps={Speed=24,Range=10,Move=32,Luck=20,Sale=30,Rig=40,Heat=40,Cool=40,Resist=40,Bag=40,Focus=40}
+function M.effect(id,rank)
+ local key=roles[tonumber(id:sub(4))+1]
+ local power=M.values[rank]
+ local v=math.max(1,math.round(power*(weights[key] or 1))-(rank>native[id] and 1 or 0))
+ if key=="Range" then v=power/4-(rank>native[id] and .25 or 0) end
+ if key=="Luck" then v=power/2-(rank>native[id] and .5 or 0) end
+ if key=="Speed" then v=math.round(power*6)/10-(rank>native[id] and .6 or 0) end
+ local sub=secondary[id]
+ return key,v,sub,({pet27=8,pet28=4,pet29=8})[id]
+end
+function M.describe(id,rank,sep,d)
+ local k,n,b,v=M.effect(id,rank)
+ local function line(key,num)
+  local info=labels[key]..num.."%"
+  if d and M.bonuses(d)[key]>=caps[key] then info..=" (합산 한도 "..caps[key].."%)" end
+  return info
+ end
+ return line(k,n)..(b and ((sep or " · ")..line(b,v)) or "")
+end
+function M.bonuses(d)
+ local totals={}
+ for k in caps do totals[k]=0 end
+ for _,id in ipairs(d.Equipped or {}) do
+  local rank=M.best(d,id)
+  if rank>0 then
+   local k,n,b,v=M.effect(id,rank)
+   totals[k]+=n
+   if b then totals[b]+=v end
+  end
+ end
+ for k,n in totals do totals[k]=math.min(n,caps[k]) end
+ return totals
+end
 function M.valid(d)
  if d.PetRevision~=nil and (type(d.PetRevision)~="number" or d.PetRevision%1~=0 or d.PetRevision<0) then return false end
  if d.PetStacks==nil then return true end
@@ -39,7 +79,7 @@ end
 function M.best(d,id)
  for rank=6,1,-1 do
   if M.count(d,id,rank)>0 then
-   return rank,M.values[rank]-(if rank>native[id] then 1 else 0)
+   local _,value=M.effect(id,rank) return rank,value
   end
  end
  return 0,0

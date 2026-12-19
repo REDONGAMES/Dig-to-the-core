@@ -866,7 +866,7 @@ local function award(m,e,index,player,fromDig,sell)
         e.collected=true
     elseif sell and e.name~="SharedGem" then
         if not sell(e) then return end
-    elseif not hud.Collect(player,e,fromDig) then
+    elseif not hud.Collect(player,e,fromDig,sell~=nil) then
         return
     else
         notifyOre(player,e)

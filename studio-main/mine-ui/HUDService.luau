@@ -6,7 +6,7 @@ local Run=game:GetService("RunService")
 local Teleport=game:GetService("TeleportService")
 local api=require(script.Parent.HUDData)
 local config=require(script.Parent.HUDConfig)
-local pets=api.PetStats
+
 local rules=require(script.Parent.PlotRules)
 local remote=game.ReplicatedStorage:WaitForChild("HUD16Action")
 local REGEN=4
@@ -20,8 +20,9 @@ local function get(pl)
  end
  local count=pl:GetAttribute("RebirthCount")
  if s.rebirth~=count then s.heat=0 s.rebirth=count s.suitSite=nil end
- s.equipped=api.Equipped(pl)
- s.petPower=api.PetPower(pl)
+ s.petHeat=pl:GetAttribute("PetHeat") or 0
+ s.petCool=pl:GetAttribute("PetCool") or 0
+ s.petResist=pl:GetAttribute("PetResist") or 0
  local coolerTier,percent=api.Cooler(pl)
  s.coolerTier=coolerTier
  local site=workspace.Core52:FindFirstChild(pl:GetAttribute("Site") or "")
@@ -114,14 +115,7 @@ end
 
 local contactSeconds={Liquid=2}
 local function tickHeat(s,d,dt,contact,shielded)
- local slow,cool,resist=0,0,0
- for _,id in ipairs(s.equipped) do
-  local stat=pets[id]
-  local power=(s.petPower and s.petPower[id]) or stat[2]
-  if stat[1]==1 then slow+=power
-  elseif stat[1]==2 then cool+=power
-  elseif stat[1]==3 then resist+=power end
- end
+ local slow,cool,resist=s.petHeat or 0,s.petCool or 0,s.petResist or 0
  local fraction=math.clamp(d/mineScale.Studs,0,1)
  -- Base heat before equipment and environmental adjustments.
  local ambient=.35+2.15*fraction+(100/4-2.5)*fraction^4
@@ -161,6 +155,23 @@ local function tickHeat(s,d,dt,contact,shielded)
 end
 
 local suitTools=require(game.ReplicatedStorage.ToolCatalog).tracks[4]
+local function holdingRailgun(pl,ch)
+ local key,level=api.ActiveTool(pl)
+ if not key or not level or level<1 or not table.find(suitTools,key) then return false end
+ local tool=ch:FindFirstChildOfClass("Tool")
+ return tool~=nil and tool:GetAttribute("MasterDig")==true and tool:GetAttribute("GearId")==key
+end
+local function removeSuit(ch)
+ ch:SetAttribute("DiveCooling",false)
+ ch:SetAttribute("DiveShield",false)
+ ch:SetAttribute("DiveSuit",false)
+end
+local function checkSuitSelection(pl)
+ local ch=pl.Character
+ if ch and ch:GetAttribute("DiveSuit") and not table.find(suitTools,api.ActiveTool(pl) or "") then
+  removeSuit(ch)
+ end
+end
 local function setDiveSuit(pl,wanted)
  if typeof(wanted)~="boolean" or not pl:GetAttribute("MineReady") then return end
  local ch=pl.Character
@@ -169,25 +180,32 @@ local function setDiveSuit(pl,wanted)
  local s=get(pl)
  if os.clock()<(s.nextSuit or 0) then return end
  if wanted then
-  local tool=ch:FindFirstChildOfClass("Tool")
-  local key,level=api.ActiveTool(pl)
-  if not tool or not tool:GetAttribute("MasterDig") or not table.find(suitTools,key)
-   or tool:GetAttribute("GearId")~=key or not level or level<1 then return end
+  if not holdingRailgun(pl,ch) then return end
   s.suitSite=pl:GetAttribute("Site")
  end
  s.nextSuit=os.clock()+.35
- ch:SetAttribute("DiveSuit",wanted)
- if not wanted then ch:SetAttribute("DiveShield",false) end
+ if wanted then ch:SetAttribute("DiveSuit",true) else removeSuit(ch) end
 end
 local function suitHeat(pl,s,d,dt,contact)
  local ch=s.char
- if ch:GetAttribute("DiveSuit") and (s.suitSite~=pl:GetAttribute("Site") or not pl:GetAttribute("MineReady")) then
-  ch:SetAttribute("DiveSuit",false)
+ if ch:GetAttribute("DiveSuit") and (s.suitSite~=pl:GetAttribute("Site") or not pl:GetAttribute("MineReady")
+  or not holdingRailgun(pl,ch)) then
+  removeSuit(ch)
  end
+ local outer=mineScale.layerAt(d).liquid==true
  local protected=ch:GetAttribute("DiveSuit")==true and contact~="Lava"
-  and (contact=="Liquid" or mineScale.layerAt(d).liquid==true)
+  and (outer or contact=="Liquid")
+ local finale=api.InFinale(pl)
+ local cooling=protected and outer and not finale
  if ch:GetAttribute("DiveShield")~=protected then ch:SetAttribute("DiveShield",protected) end
- return if api.InFinale(pl) then 0 else tickHeat(s,d,dt,contact,protected)
+ if ch:GetAttribute("DiveCooling")~=cooling then ch:SetAttribute("DiveCooling",cooling) end
+ if finale then return 0 end
+ if cooling then
+  -- Fixed net cooling in the outer core, independent of other equipment.
+  s.heat=math.max(0,s.heat-dt)
+  return 0
+ end
+ return tickHeat(s,d,dt,contact,protected)
 end
 local function fail(pl)
  travelling[pl]=nil
@@ -446,6 +464,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
   if not hum or hum.Health<=0 or os.clock()<(nextSwitch[pl] or 0) then return end
   nextSwitch[pl]=os.clock()+.05
   if not api.SelectSlot(pl,id) then return end
+  checkSuitSelection(pl)
   local bag=pl:FindFirstChildOfClass("Backpack")
   if bag then
    for _,tool in bag:GetChildren() do
@@ -489,6 +508,7 @@ remote.OnServerEvent:Connect(function(pl,op,id,expected)
  elseif op=="toolBuy" or op=="toolEquip" or op=="toolUpgrade" or op=="bagUpgrade" or op=="speedUpgrade" or op=="lampUpgrade" then
   if not currentCounter(pl,workshops[pl]) then return end
   local message=api.ToolAction(pl,op,id,expected)
+  if op=="toolEquip" or op=="toolBuy" then checkSuitSelection(pl) end
   if message then remote:FireClient(pl,"workshopResult",message) end
  elseif op=="restore" and type(id)=="string" and #id<=32 then
   api.Restore(pl,id)
@@ -545,6 +565,7 @@ local function clearExposure(pl,s)
  if s.char and s.char:GetAttribute("DiveSuit") then
   s.char:SetAttribute("DiveSuit",false)
   s.char:SetAttribute("DiveShield",false)
+  s.char:SetAttribute("DiveCooling",false)
  end
  setBurning(s,false)
  s.heat=0
@@ -556,6 +577,11 @@ local function startProfile(pl)
  local function watch(ch)
   local hum=ch:WaitForChild("Humanoid",10)
   if not hum or ch~=pl.Character then return end
+  ch.ChildRemoved:Connect(function(item)
+   if item:IsA("Tool") and item:GetAttribute("MasterDig") and ch:GetAttribute("DiveSuit") and not holdingRailgun(pl,ch) then
+    removeSuit(ch)
+   end
+  end)
   hum.Died:Once(function() api.TrackPosition(pl,ch) end)
  end
  pl.CharacterAdded:Connect(watch)

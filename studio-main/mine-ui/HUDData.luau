@@ -13,36 +13,7 @@ if persistent then store=DSS:GetDataStore(Config.Store..(studio and "_Studio" or
 local profiles,loading={},{}
 local closing=false
 local api={}
-local pets={["pet0"]={1,5},
-["pet1"]={2,5},
-["pet2"]={3,5},
-["pet3"]={1,5},
-["pet4"]={2,5},
-["pet5"]={3,5},
-["pet6"]={1,5},
-["pet7"]={2,5},
-["pet8"]={2,8},
-["pet9"]={3,8},
-["pet10"]={1,8},
-["pet11"]={2,8},
-["pet12"]={3,8},
-["pet13"]={3,10},
-["pet14"]={1,10},
-["pet15"]={2,10},
-["pet16"]={3,10},
-["pet17"]={1,10},
-["pet18"]={1,12},
-["pet19"]={2,12},
-["pet20"]={3,12},
-["pet21"]={1,12},
-["pet22"]={2,12},
-["pet23"]={2,15},
-["pet24"]={3,15},
-["pet25"]={1,15},
-["pet26"]={2,15},
-["pet27"]={3,20},
-["pet28"]={1,20},
-["pet29"]={2,20}}
+local pets=require(game.ReplicatedStorage:WaitForChild("PetProgression")).native
 
 local catalog={"rusted_coin","blue_sherd","clay_foot","jug_handle","slotted_lid","open_jar","coin_jar","brass_tank","braided_wick","smoke_glass","enamel_shade","hanging_bail","wick_lamp","patrol_lantern","brass_key","swirl_marble","bearing_dial","magnet_needle","open_compass","return_compass","antique_gear","crankshaft","power_coil","spiral_bit","drive_spindle","prototype_head","founder_badge","laurel_frame","amber_grip","founder_sealplate","grand_seal"}
 local recipes=require(game.ReplicatedStorage:WaitForChild("RelicRecipes"))
@@ -61,20 +32,33 @@ local function integer(n)
 end
 local shop=require(game.ReplicatedStorage:WaitForChild("ToolCatalog"))
 local function startingTools()
- return {active="Spade",levels={Master=1,Spade=1}}
+ return {active="Spade",levels={Spade=1}}
 end
 local cash=shop.cash
 local rebirth=require(game.ReplicatedStorage:WaitForChild("CoreRebirth"))
 local function restoreSlots(gear,pl)
  shop.normalize(gear)
- if not api.IsMineAdmin(pl) then
-  if gear.active=="Master" then gear.active=gear.slots[1] end
-  table.remove(gear.slots)
- end
+
 end
 local function validTools(tools)
+ if type(tools)=="table" and type(tools.levels)=="table" then
+  local levels=tools.levels
+  levels.Master=nil
+  if tools.active=="Master" then
+   tools.active="Spade"
+   for _,key in ipairs(shop.tracks[1]) do
+    if levels[key] then tools.active=key end
+   end
+   levels[tools.active]=levels[tools.active] or 1
+  end
+  if type(tools.slots)=="table" then
+   for i=#tools.slots,1,-1 do
+    if tools.slots[i]=="Master" then table.remove(tools.slots,i) end
+   end
+  end
+ end
  if type(tools)~="table" or type(tools.levels)~="table" or not shop.tools[tools.active]
-  or not tools.levels[tools.active] or not tools.levels.Master then return false end
+  or not tools.levels[tools.active] then return false end
  for id,lv in tools.levels do
   if not shop.tools[id] or not integer(lv) or lv<1 or lv>#shop.upgrades+1 then return false end
  end
@@ -164,6 +148,9 @@ local function sync(pl)
  local active=profiles[s.host or pl]
  local mask=bit32.bor(shop.relicMask(Archive,active and active.mine),active and active.home.RebirthRelics or 0)
  pl:SetAttribute("PlotRelicMask",mask)
+ for key,value in petLab.bonuses(d) do
+  if pl:GetAttribute("Pet"..key)~=value then pl:SetAttribute("Pet"..key,value) end
+ end
  pl:SetAttribute("MiningMoveTier",d.MoveTier or 0)
  pl:SetAttribute("MiningRangeTier",d.RangeTier or 0)
  pl:SetAttribute("MiningSpeedTier",d.SpeedTier or 0)
@@ -171,14 +158,17 @@ local function sync(pl)
  pl:SetAttribute("MiningFocusTier",d.FocusTier or 0)
  d=table.clone(d)
  d.ReturnSpot=nil
+ d.PlotAccess=nil
  d.ShowerReceipt=s.showerReceipt
  d.PlotRelicMask=mask
+ -- Session-only total, sent atomically with the host's gem balance.
+ d.RigGemCredits=active and active.rigGemCredits or 0
  d.PetOwner=(s.host or pl).UserId
  d.RigOwner=active and (s.host or pl).UserId
  d.RigLevel=active and active.home.RigLevel or 1
  d.EquippedRig=active and active.home.EquippedRig or d.RigLevel
  d.RigDepths=nil
- pl:SetAttribute("BagVisualTier",if api.IsMineAdmin(pl) then #shop.bags else d.Bag)
+ pl:SetAttribute("BagVisualTier",d.Bag)
  pl:SetAttribute("HUD16State",H:JSONEncode(d))
 end
 function api.RefreshRelics(owner,id)
@@ -406,7 +396,7 @@ function api.load(pl)
   if pl.Parent==P then pl:Kick("데이터를 안전하게 열지 못했습니다. 잠시 뒤 다시 접속해 주세요.") end
   return
  end
- if not data.Tools and api.IsMineAdmin(pl) then data.Tools={active="Master",levels={Master=1}} end
+
  data.Tools=data.Tools or startingTools()
  -- Steel predates the entry-level pickaxe.
  if data.Tools.levels.Steel and not data.Tools.levels.Pick then data.Tools.levels.Pick=1 end
@@ -578,6 +568,17 @@ arrival.Parent=game.ReplicatedStorage
 local depthLimit=require(game:GetService("ReplicatedStorage"):WaitForChild("MineScale")).Studs
 -- A guest account is part of the owner's snapshot, alongside the changed terrain.
 -- Only the active wallet is replicated. No invitation survives a server change.
+-- Owner preferences belong to the home profile, never a visitor wallet.
+function api.PlotAccess(pl)
+ local s=profiles[pl]
+ if not s or s.closing then return end
+ local access=s.home.PlotAccess
+ if type(access)~="table" or type(access.ids)~="table" then
+  access={mode="private",ids={}}
+  s.home.PlotAccess=access
+ end
+ return access,store~=nil and s.session~=nil
+end
 function api.Host(pl)
  local s=profiles[pl]
  return s and s.host or pl
@@ -763,7 +764,7 @@ local function syncSharedBalance(pl)
  sync(pl)
  for member,s in profiles do if s.host==pl then sync(member) end end
 end
-function api.ChangeCurrency(pl,key,amount)
+function api.ChangeCurrency(pl,key,amount,fromRig)
  if key=="Gems" then pl=api.Host(pl) end
  local d=get(pl)
  if not d or (key~="Coins" and key~="Gems") or type(amount)~="number" or not integer(math.abs(amount)) then return false end
@@ -776,6 +777,10 @@ function api.ChangeCurrency(pl,key,amount)
  else
   if not integer(d.Gems+amount) then return false end
   d.Gems+=amount
+  if fromRig and amount>0 then
+   local owner=profiles[pl]
+   owner.rigGemCredits=(owner.rigGemCredits or 0)+amount
+  end
  end
  if key=="Gems" then syncSharedBalance(pl) else sync(pl) end
  return true
@@ -913,12 +918,12 @@ function api.ToolAction(pl,op,id,expected)
   return "전체 장비 타격 속도 +"..shop.speedPercent(d.SpeedTier).."% 강화 완료"
  end
  if not d or type(id)~="string" or not shop.tools[id] then return end
- if id=="Master" and (not api.IsMineAdmin(pl) or op=="toolUpgrade") then return end
+
  local gear=d.Tools
  local lv=gear.levels[id] or 0
  local cost,message
  if op=="bagUpgrade" then
-  if api.IsMineAdmin(pl) then return end
+
   cost=shop.bagPrices[d.Bag]
   if not cost or expected~=d.Bag then return end
   message="가방 Lv."..(d.Bag+1).."  ·  "..shop.capacity(d.Bag+1,pl).."칸으로 늘어났어요."
@@ -952,7 +957,7 @@ function api.SelectSlot(pl,slot)
  local d=get(pl)
  if not d then return false end
  local id=shop.quickTool(d.Tools,slot)
- if not id or (id=="Master" and not api.IsMineAdmin(pl)) then return false end
+ if not id then return false end
  if id~=d.Tools.active then
   d.Tools.active=id
   sync(pl)
@@ -986,7 +991,7 @@ function api.Restore(pl,id)
  return true
 end
 local function available(d,pl)
- if api.IsMineAdmin(pl) then return math.huge end
+
  local free=shop.capacity(d.Bag,pl)
  for _,n in d.Ores do free-=n end
  return math.max(0,free)
@@ -1127,7 +1132,11 @@ function api.BeginRig(owner,site)
   local total=0
   -- Credit the host once, before syncing any member's shared balance.
   if shared>0 then
-   if integer(d.Gems+shared) then d.Gems+=shared else shared=0 end
+   if integer(d.Gems+shared) then
+    d.Gems+=shared
+    local state=profiles[owner]
+    state.rigGemCredits=(state.rigGemCredits or 0)+shared
+   else shared=0 end
   end
   local first=d.RigRotation or 0
   d.RigRotation=(first+extra)%#party
@@ -1138,9 +1147,6 @@ function api.BeginRig(owner,site)
    if value~=0 then
     local wallet=profiles[pl].d
     trackCoins(pl,value)
-    -- Replicated sound marker only. No additional persistence or wallet changes.
-    local stamp=os.clock()
-    if stamp-(pl:GetAttribute("RigCashAudio") or -5)>3.5 then pl:SetAttribute("RigCashAudio",stamp) end
     wallet.Coins=cash.add(wallet.Coins,value)
    end
    if value~=0 or shared>0 or next(stored[pl]) then
@@ -1219,7 +1225,7 @@ function api.SellAll(pl,expected)
  sync(pl)
  return payout,samples
 end
-local function collect(pl,entry,batch,fromDig)
+local function collect(pl,entry,batch,fromDig,fromRig)
  local d=get(pl)
  if not d or entry.collected then return false end
  if pl.Character and profiles[pl].dead==pl.Character then return false end
@@ -1227,7 +1233,7 @@ local function collect(pl,entry,batch,fromDig)
   -- ChangeCurrency routes gems to the host and syncs all current guests.
   entry.collected=true
   local payout=1
-  if api.ChangeCurrency(pl,"Gems",payout) then
+  if api.ChangeCurrency(pl,"Gems",payout,fromRig) then
    entry.gemPayout=payout
    return true
   end
@@ -1239,7 +1245,9 @@ local function collect(pl,entry,batch,fromDig)
   d.Relics[entry.artifact]=true
  elseif oreCatalog.byKey[entry.name] then
   local units=entry.units or 1
-  local payout=shop.saleValue(cash.times(oreCatalog.byKey[entry.name].price,units),pl)
+  local luck=pl:GetAttribute("PetLuck") or 0
+  local paidUnits=if not batch and luck>0 and randomPet:NextInteger(1,1000)<=luck*10 then units*2 else units
+  local payout=shop.saleValue(cash.times(oreCatalog.byKey[entry.name].price,paidUnits),pl)
   local balance=cash.add(d.Coins,payout)
   if not cash.valid(balance) then return false end
   entry.collected=true
@@ -1265,8 +1273,8 @@ local function collect(pl,entry,batch,fromDig)
  if not batch then sync(pl) end
  return true
 end
-function api.Collect(pl,entry,fromDig)
- return collect(pl,entry,false,fromDig)
+function api.Collect(pl,entry,fromDig,fromRig)
+ return collect(pl,entry,false,fromDig,fromRig)
 end
 function api.CollectLayer(pl,entries)
  if not api.IsMineAdmin(pl) or api.Host(pl)~=pl then return end

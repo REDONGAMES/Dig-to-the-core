@@ -977,7 +977,7 @@ remote.OnServerEvent:Connect(function(player,target,strikeId)
     if not hit or hit.Instance~=terrain then return end
     if not player:GetAttribute("HUD16State") then return end
     if tools.tools[id].row==1 and hit.Material and hit.Material~=Enum.Material.Water and hit.Material~=scale.Palette.Soil.material then return end
-    local whole=id=="Master" and owner==player and hud.IsMineAdmin(player)
+    local whole=false
     timers[player]=math.max(due,now)+(if whole then .75 else period)
     local volume,_,progress,wet,broken,cutKind,cutPoint=excavate(m,hit,player,tools.tools[id],whole,nil,level)
     if volume>0 or (progress and progress>0) then
@@ -1010,7 +1010,7 @@ local shape={
     Auger_60798b={V(-0.006050,-0.390069,0.443721),V(0.932990,0.158341,0.247403)},
 }
 local styles={
-    Master={"Pick",1.20,{["38bed0"]="EF9D22",b1f3f4="FFE68D",["8ce7ed"]="FFE59A",["25496a"]="482D59"}},
+
     Pick={"Pick",.93,{["38bed0"]="687888",b1f3f4="C1D1DD",["25496a"]="633E2C",["8ce7ed"]="C99A62"}},
     Steel={"Pick",1.04,{["38bed0"]="869EB8",b1f3f4="EDF6FF",["8ce7ed"]="BCD0E8"}},
     DiamondPick={"Pick",1.13,{}},
@@ -1021,16 +1021,14 @@ local styles={
     TurboDrill={"Auger",1.05,{e6ad42="0097B8",ffdc81="66F9FF",["293d4d"]="184C75"}},
     CoreDrill={"Auger",1.15,{e6ad42="D53143",ffdc81="FF9155",["293d4d"]="54344A"}},
 }
-local function dress(tool,id,level,admin)
+local function dress(tool,id,level)
     if tool:GetAttribute("GearId")==id and tool:GetAttribute("GearLevel")==level then return end
     tool:SetAttribute("GearId",id)
     tool:SetAttribute("GearLevel",level)
     tool.Name=tools.tools[id].name
     local control=if tools.tools[id].row==3 then "클릭 또는 탭으로 켜기/끄기" else "누르는 동안 채굴"
     tool.ToolTip=tool.Name.." Lv."..level.." · "..control
-    if admin and id=="Master" then
-        tool.ToolTip="관리자 · 내 부지 전체 64스터드 채굴 · "..control
-    end
+
     tool:SetAttribute("SwingInterval",tools.interval(id,level))
     local previous=tool.Handle:FindFirstChild("Intake")
     if previous then previous:Destroy() end
@@ -1161,7 +1159,7 @@ local function setupMaster(player)
         local bag=player:FindFirstChildOfClass("Backpack")
         local tool=miningTool(ch) or miningTool(bag)
         local id,level=hud.ActiveTool(player)
-        if tool and tool:GetAttribute("MasterDig") and id then dress(tool,id,level,hud.IsMineAdmin(player)) end
+        if tool and tool:GetAttribute("MasterDig") and id then dress(tool,id,level) end
     end
     player:GetAttributeChangedSignal("HUD16State"):Connect(refresh)
     local function equip()
@@ -1171,7 +1169,7 @@ local function setupMaster(player)
         local bag = player:WaitForChild("Backpack", 8)
         if not hum or not bag or miningTool(ch) then return end
         -- Profile sync may already have renamed the tool to the player's active tier.
-        local tool=miningTool(bag) or bag:WaitForChild("마스터 곡괭이",8)
+        local tool=miningTool(bag) or bag:WaitForChild("일반 삽",8)
         if tool and tool:GetAttribute("MasterDig") and player.Character == ch and hum.Health > 0 then
             hum:EquipTool(tool)
             refresh()

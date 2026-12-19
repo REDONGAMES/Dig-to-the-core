@@ -50,7 +50,7 @@ return function(canvas,w,h,y,compact,portrait,remote,rect,text,obj)
  title.TextXAlignment=Enum.TextXAlignment.Left
  local tag=rect(face,177,9,40,20,"0D1C31",7)
  local state=label(tag,"대기",1,0,38,20,12,"99E5FF")
- local note=label(face,"외핵 액체 추가 가열 차단",70,33,150,22,14,"B1DAE6")
+ local note=label(face,"외핵에서 초당 1% 냉각",70,33,150,22,14,"B1DAE6")
  note.TextXAlignment=Enum.TextXAlignment.Left
  local key=obj("TextButton",face,{Name="SuitToggle",Position=off(227,9),Size=off(78,48),BackgroundTransparency=1,Text="",AutoButtonColor=false})
  rect(key,0,3,78,45,"061522",11)
@@ -75,13 +75,17 @@ return function(canvas,w,h,y,compact,portrait,remote,rect,text,obj)
    card.Visible=true
   end
   local on=worn and ch:GetAttribute("DiveShield")
+  local cooling=on and ch:GetAttribute("DiveCooling")
   local confirm=on and os.clock()<confirmUntil
   local accent=confirm and "FFAE85" or on and "57F5BD" or worn and "91C5FF" or "74E2FF"
   outline.Color=C(accent)
   led.BackgroundColor3=C(accent)
   state.TextColor3=C(accent)
-  state.Text=on and "보호" or worn and "착용" or "대기"
-  note.Text=confirm and "해제 시 액체 가열 증가" or on and "액체 보호 · 기본 열 적용" or worn and "외핵 진입 시 자동 보호" or "외핵 액체 추가 가열 차단"
+  state.Text=cooling and "냉각" or on and "보호" or worn and "착용" or "대기"
+  note.Text=confirm and (cooling and "해제 시 냉각 중단" or "해제 시 액체 가열 증가")
+   or cooling and "열기 초당 1% 감소"
+   or on and "액체 보호 · 기본 열 적용"
+   or worn and "외핵 진입 시 자동 냉각" or "외핵에서 초당 1% 냉각"
   paint.Color=ColorSequence.new(C(worn and (confirm and "FFDAB8" or "DBEBF5") or "BBFAFF"),C(worn and (confirm and "FF936B" or "92AEC6") or "52DCF7"))
   action.Text=os.clock()<waiting and "적용 중" or confirm and "해제 확인" or worn and "해제" or "착용"
  end
@@ -103,6 +107,7 @@ return function(canvas,w,h,y,compact,portrait,remote,rect,text,obj)
  local function watch(signal,fn) table.insert(links,signal:Connect(fn)) end
  watch(ch:GetAttributeChangedSignal("DiveSuit"),function() waiting=0 confirmUntil=0 refresh() end)
  watch(ch:GetAttributeChangedSignal("DiveShield"),refresh)
+ watch(ch:GetAttributeChangedSignal("DiveCooling"),refresh)
  watch(player:GetAttributeChangedSignal("MineReady"),refresh)
  local gear
  local function bind()

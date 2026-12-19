@@ -99,7 +99,7 @@ end
 local function pouch(p,n)
  local kit=game.ReplicatedStorage:FindFirstChild("FoundryBags")
  local display=kit and kit:FindFirstChild("Display")
- if display and require(display).icon(p,me:GetAttribute("MineAdmin") and #workshop.bags or n) then return end
+ if display and require(display).icon(p,n) then return end
  if n==1 then
   rect(p,14,5,35,20,DARK,6,-7);rect(p,17,8,29,15,"FF9E22",4,-7)
   rect(p,24,6,9,14,"FFF18B",2,-18)
@@ -146,9 +146,9 @@ end
 local usedSlots=0
 local cash=require(game.ReplicatedStorage:WaitForChild("ToolCatalog")).cash
 local bagCatalog=require(game.ReplicatedStorage:WaitForChild("OreCatalog"))
-local function unlimited() return me:GetAttribute("MineAdmin")==true end
-local function capacity() return unlimited() and math.huge or workshop.capacity(tier,me) end
-local function limitText() return unlimited() and "∞" or tostring(capacity()) end
+
+local function capacity() return workshop.capacity(tier,me) end
+local function limitText() return tostring(capacity()) end
 local function gauge(a,x,y,width,value,c)
  rect(a,x,y,width,14,"34485B",5)
  if value>0 then rect(a,x+3,y+3,(width-6)*value,8,c,4) end
@@ -446,8 +446,9 @@ local equipped,owned,petPage={}, {},1
 feedback=nil
 local petLab=require(game.ReplicatedStorage:WaitForChild("PetPanel"))
 local function effects(item)
- local _,_,value=petLab.summary(item[1])
- return ({"온도 상승 속도 −","지상 냉각 속도 +","과열 피해 −"})[item[5]]..(value>0 and value or item[6]).."%"
+ local _,rank=petLab.summary(item[1])
+ local lab=require(game.ReplicatedStorage.PetProgression)
+ return lab.describe(item[1],rank>0 and rank or lab.native[item[1]],"\n",petLab.data)
 end
 local function equip(item,style)
  local id=item[1]
@@ -612,7 +613,7 @@ end
  bagIcon.AnchorPoint=Vector2.one*.5
  bagIcon.Position=off(38.4,39.4)
  pouch(bagIcon,tier)
- local name=text(bag,full and "가방 가득 참" or (unlimited() and "무제한 가방" or palette[1]),77,18,91,25,16,full and "FF9483" or WHITE)
+ local name=text(bag,full and "가방 가득 참" or (palette[1]),77,18,91,25,16,full and "FF9483" or WHITE)
  name.TextScaled=true
  obj("UITextSizeConstraint",name,{MaxTextSize=16})
  local qty=text(bag,usedSlots.." / "..limitText(),170,18,69,25,16,WHITE)
@@ -1348,15 +1349,22 @@ local function toolIcon(a,kind,x,y)
   view.Parent=frame
  end
 end
+local confirmRailSwap=require(game.ReplicatedStorage:WaitForChild("RailgunWarning"))
 local function selectSlot(slot)
  if not equipment or not ui.Enabled or modal or input:GetFocusedTextBox() then return end
  local id=workshop.quickTool(equipment,slot)
- if id then remote:FireServer("quickSlot",slot) end
+ if id then
+  confirmRailSwap(ui,id,function()
+   if equipment and workshop.quickTool(equipment,slot)==id and ui.Enabled and not modal then
+    remote:FireServer("quickSlot",slot)
+   end
+  end)
+ end
 end
 local numericKeys={Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,
  Enum.KeyCode.Five,Enum.KeyCode.Six,Enum.KeyCode.Seven,Enum.KeyCode.Eight,Enum.KeyCode.Nine,Enum.KeyCode.Zero}
 input.InputBegan:Connect(function(key,processed)
- if processed or key.UserInputType~=Enum.UserInputType.Keyboard then return end
+ if processed or key.UserInputType~=Enum.UserInputType.Keyboard or ui:FindFirstChild("RailgunWarning") then return end
  if key.KeyCode==Enum.KeyCode.E and activeCounter and modal=="도구 상점" then
   if not input:GetFocusedTextBox() and not front.closing and front.close then front.close() end
   return
@@ -1381,7 +1389,7 @@ local function hotbar()
   trim.slot(b,active)
   toolIcon(b,id,8,0)
   local key=text(b,tostring(slot%10),-2,-3,20,22,18,"FFFFFF")
-  local caption=text(b,id=="Master" and unlimited() and "전체 채굴" or workshop.tools[id].name,0,47,65,19,13,"FFFFFF")
+  local caption=text(b,workshop.tools[id].name,0,47,65,19,13,"FFFFFF")
   caption.TextScaled=true
   obj("UITextSizeConstraint",caption,{MaxTextSize=13,MinTextSize=7})
   local hint=({
@@ -1454,8 +1462,14 @@ local function workshopPanel()
  local plot=workspace.Core52:FindFirstChild(me:GetAttribute("Site") or "")
  local rig=plot and plot:FindFirstChild("VerticalExcavator1")
  local owner=rig and petLab.data.RigOwner~=nil
- local function send(op,id,ver)
+ local function send(op,id,ver,confirmed)
   if front.pending or front.closing or os.clock()-(front.sent or 0)<.26 then return end
+  if not confirmed and (op=="toolEquip" or op=="toolBuy") then
+   confirmRailSwap(ui,id,function()
+    if modal=="도구 상점" and ui.Enabled then send(op,id,ver,true) end
+   end,op=="toolBuy")
+   return
+  end
   local req={op=op,coins=coins}
   front.pending=req front.sent=os.clock()
   if op=="toolEquip" then remote:FireServer(op,id)
@@ -1478,7 +1492,7 @@ local function workshopPanel()
  end
  front.close=close
  front.module.render({
-  w=w,h=h,canvas=canvas,sale=false,tab=workshopTab,row=front.row or 1,gear=equipment,admin=unlimited(),
+  w=w,h=h,canvas=canvas,sale=false,tab=workshopTab,row=front.row or 1,gear=equipment,
   ore=function(row,item) mineralIcon(group(row,-1,0,1.13),item) end,
   bag=function(parent,x,y) pouch(group(parent,x,y,.84),tier) end,
   tier=tier,moveTier=petLab.data.MoveTier,rangeTier=petLab.data.RangeTier,speedTier=petLab.data.SpeedTier,focusTier=petLab.data.FocusTier,rigOwner=petLab.data.RigOwner,ores=ores,stock=petLab.data.RigStock,quarterCoin=petLab.data.QuarterCoin,used=usedSlots,paid=front.paid,coin=imageIds.Coin,gem=imageIds[currency[2][1]],
@@ -1564,7 +1578,7 @@ local function brightPanel()
  local bag=modal=="가방" or modal=="주머니"
  local petsOpen=modal=="펫 효과"
  local shop=modal=="상점"
- local title=bag and (unlimited() and "무제한 가방" or packs[tier][1].."  Lv."..tier)
+ local title=bag and (packs[tier][1].."  Lv."..tier)
   or petsOpen and "펫 효과" or shop and "로벅스 전용 상점" or "로비 이동"
  local ink,white,top,deep,paper,trimColor="182D49","FFFFFF","147C79","29445F","EDF4FB","CBDCEB"
  local W,H=486,bag and 444 or 330
@@ -1648,7 +1662,7 @@ local function brightPanel()
     if current then current.Visible=false current=nil end
    end)
   end)
-  local price=not unlimited() and workshop.bagPrices[tier]
+  local price=workshop.bagPrices[tier]
   local hint=if price then "도구 상점에서 "..workshop.capacity(tier+1,me).."칸으로 확장  ·  "..cash.format(price).." 코인"
       else "지형은 감정사 앞 민트색 원에 올라가면 판매돼요."
   local effects=workshop.effects(me)
@@ -1715,7 +1729,7 @@ local function brightPanel()
      picture(a,item,true,32,y,49)
      text(a,item[2],83,y,109,50,17,ink)
      rect(a,197,y+7,252,36,tone,10,0,.44)
-     text(a,effects(item),197,y+7,252,36,17,ink)
+     local effectLabel=text(a,effects(item),197,y+7,252,36,15,ink) effectLabel.TextScaled=true obj("UITextSizeConstraint",effectLabel,{MaxTextSize=15})
     else
      text(a,"+",32,y,49,48,24,deep)
      text(a,"빈 슬롯",83,y,109,50,16,deep)
@@ -1944,7 +1958,7 @@ local function sameData(a,b)
  return true
 end
 local passiveFields={
- RigStock=true,RigRemainder=true,RigStockRotation=true,RigRotation=true,
+ RigStock=true,RigRemainder=true,RigStockRotation=true,RigRotation=true,RigGemCredits=true,
  Coins=true,Gems=true,RunCoins=true,LifetimeCoins=true,BestDepth=true,
  LampSeconds=true,MinePlaySeconds=true,Surface=true,TerrainRemainder=true
 }
@@ -1973,7 +1987,7 @@ local function hydrate()
   if modal=="가방" or modal=="주머니" then
    local dialog=canvas:FindFirstChild("Dialog")
    local hint=dialog and dialog:FindFirstChild("BagUpgradeHint")
-   local price=not unlimited() and workshop.bagPrices[tier]
+   local price=workshop.bagPrices[tier]
    if hint and price then hint.TextColor3=color(cash.less(coins,price) and "BC142A" or "182D49") end
   end
   return

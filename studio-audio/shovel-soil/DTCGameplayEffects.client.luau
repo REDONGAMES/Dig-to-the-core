@@ -482,11 +482,14 @@ if mine then
    end
   end
   if d.Bag>prev.Bag then cue(369)
-  elseif not player:GetAttribute("MineAdmin") then
+  else
    if used>=cap and before<cap then cue(367)
    elseif used>=cap*.9 and before<cap*.9 then cue(366,.16) end
   end
-  if d.Gems~=prev.Gems then cue(d.Gems>prev.Gems and 322 or 323,.25) end
+  -- Multiple payouts can arrive in one snapshot. Exclude only the rig's share.
+  local rigGain=math.max(0,(d.RigGemCredits or 0)-(prev.RigGemCredits or 0))
+  local gemDelta=d.Gems-prev.Gems-rigGain
+  if gemDelta~=0 then cue(gemDelta>0 and 322 or 323,.25) end
   if (d.RigLevel or 1)>(prev.RigLevel or 1) then cue(770) end
   for k,v in d.Relics do
    if v and not prev.Relics[k] and not table.find(relics,k) then
@@ -540,8 +543,7 @@ if mine then
    local loadId=({Soil=233,Stone=234,Upper=235,Lower=235,Lava=236,Liquid=236,Iron=237})[kind]
    loop("load",row==3 and loadId or 252,.075)
   end
-  if id=="Master" then action,n="Through",2
-  elseif broken then action,n="Break",4
+  if broken then action,n="Break",4
   elseif (progress or 0)<.28 then action,n="Light",3
   elseif (progress or 0)>.76 then action,n="Heavy",3 end
   if kind=="Soil" then

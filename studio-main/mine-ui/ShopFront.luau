@@ -829,10 +829,10 @@ function api.render(d)
  local pos=if buying then d.row else table.find(choices,gear.active) or 1
  local id=choices[pos]
  local item=shop.tools[id]
- local master=id=="Master" and d.admin
+
  local function grade(key)
   local t=shop.tools[key]
-  return key=="Master" and 5 or math.min(5,math.ceil((t.stage or 1)*5/#shop.tracks[t.row]))
+  return math.min(5,math.ceil((t.stage or 1)*5/#shop.tracks[t.row]))
  end
  local level=grade(id)
  local stagePanel=stage(id,level)
@@ -841,17 +841,13 @@ function api.render(d)
  end
  if #choices>1 then arrows(stagePanel,function(delta) choose((pos-1+delta)%#choices+1) end) end
  local lv=gear.levels[id] or (buying and gear.levels[shop.tracks[pos][item.stage-1]]) or 1
- local cost=not master and shop.toolFee(id,lv)
+ local cost=shop.toolFee(id,lv)
  local function rate(l) return math.round(10/shop.interval(id,l,game.Players.LocalPlayer))/10 .."회" end
  local function power(l) return "×"..math.round(shop.power(item,l)*shop.effects(game.Players.LocalPlayer).power*100)/100 end
  local badgeColors={"4C6680","14825F","246CBE","7742AF","AB5618"}
- badge(a,master and "관리자" or id=="Master" and "마스터" or item.stage.."단계",ix,iy+9,81,badgeColors[level])
+ badge(a,item.stage.."단계",ix,iy+9,81,badgeColors[level])
  label(a,item.name,ix+92,iy,iw-96,44,28,ink,true)
- if master then
-  stat(1,"pick","고유 능력","전체 굴착")
-  stat(2,"clock","채굴 간격","0.75초")
-  stat(3,"range","굴착 범위","64스터드")
- else
+ do
   local nextLv=not buying and cost and lv+1
   local ground=item.row==1 and "흙" or item.row==4 and "액체" or "암석"
   local effective=shop.radius(item,game.Players.LocalPlayer)
@@ -865,7 +861,7 @@ function api.render(d)
   if shop.offer(gear.levels,pos) then buy("Select"..id,ix,iy+156,iw,58,"구매",item.cost,"cart",function() d.send("toolBuy",id,0) end)
   else maxed(a,ix+67,iy+164,iw-134,"구매 완료") end
  elseif cost then buy("UpgradeTool",ix,iy+156,iw,58,"강화",cost,"up",function() d.send("toolUpgrade",id,lv) end)
- else maxed(a,ix+73,iy+164,iw-146,master and "고정 성능" or "MAX") end
+ else maxed(a,ix+73,iy+164,iw-146,"MAX") end
  local y=H-(tall and 171 or 157)
  if not buying then
   do
@@ -913,13 +909,13 @@ function api.render(d)
   box(a,18,y,W-36,62,"FFFFFF",2)
   box(a,18,y,5,62,"375575",1)
   d.bag(a,23,y+4)
-  local price=not d.admin and shop.bagPrices[d.tier]
-  local cap=d.admin and "관리자 전용" or shop.capacity(d.tier,game.Players.LocalPlayer).."칸"..(price and " → "..shop.capacity(d.tier+1,game.Players.LocalPlayer).."칸" or "")
-  label(a,d.admin and "무제한 가방" or "가방 용량",87,y+3,tall and 151 or 219,28,18,ink,true)
+  local price=shop.bagPrices[d.tier]
+  local cap=shop.capacity(d.tier,game.Players.LocalPlayer).."칸"..(price and " → "..shop.capacity(d.tier+1,game.Players.LocalPlayer).."칸" or "")
+  label(a,"가방 용량",87,y+3,tall and 151 or 219,28,18,ink,true)
   label(a,cap,87,y+29,161,27,17,green,true)
   local bw=tall and 175 or 229
   if price then buy("UpgradeBag",W-26-bw,y+5,bw,51,"확장",price,"up",function() d.send("bagUpgrade",id,d.tier) end)
-  else maxed(a,W-166,y+12,135,d.admin and "무제한" or "MAX") end
+  else maxed(a,W-166,y+12,135,"MAX") end
  else
   label(a,"장비 구매",24,y+3,120,31,21,ink,true)
   label(a,"구매하면 바로 장착돼요",145,y+4,W-169,30,17,"48627D",true)
